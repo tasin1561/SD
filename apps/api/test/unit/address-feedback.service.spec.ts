@@ -16,8 +16,12 @@ const CHECK = {
 const SCAN_AT = new Date('2026-10-28T11:04:00.000Z');
 
 function event(status: ShipmentStatus, over: Record<string, unknown> = {}) {
+  const eventAt = (over.eventAt as Date | undefined) ?? SCAN_AT;
   return {
-    eventAt: SCAN_AT,
+    id: 'te-1',
+    eventAt,
+    // Received a minute after the scan — the ordinary case.
+    createdAt: new Date(eventAt.getTime() + 60_000),
     status,
     courierCode: 'delhivery',
     // The join to the courier's remark: a webhook-sourced scan matches
@@ -232,5 +236,62 @@ describe('AddressFeedbackService — a quiet check never blocks the queue (26 No
     const { svc, feedback } = makeService({ checks: [] });
     await expect(svc.sweep()).resolves.toEqual({ checks: 0, sent: 0 });
     expect(feedback).not.toHaveBeenCalled();
+  });
+});
+
+describe('AddressFeedbackService — a bad date or a 422 never blocks an order (29 Nov 2026)', () => {
+  const LATER = new Date(SCAN_AT.getTime() + 3_600_000);
+  const swapped = () =>
+    event(ShipmentStatus.OUT_FOR_DELIVERY, {
+      id: 'te-bad',
+      // Received 12 Sep, stored as 9 Dec: the day/month swap.
+      eventAt: new Date('2026-12-09T04:18:14.000Z'),
+      createdAt: new Date('2026-09-12T04:18:14.229Z'),
+    });
+
+  it('never sends a scan dated after we received it, and never moves the watermark onto it', async () => {
+    const { svc, feedback, update } = makeService({
+      events: [event(ShipmentStatus.IN_TRANSIT), swapped()],
+    });
+    await expect(svc.sweep()).resolves.toEqual({ checks: 1, sent: 1 });
+    expect(feedback).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { feedbackWatermarkAt: SCAN_AT } }),
+    );
+  });
+
+  it('a 422 is logged and skipped; the scans after it are still sent', async () => {
+    const { svc, feedback, update } = makeService({
+      events: [
+        event(ShipmentStatus.IN_TRANSIT, { id: 'te-1' }),
+        event(ShipmentStatus.DELIVERED, { id: 'te-2', eventAt: LATER, createdAt: LATER }),
+      ],
+    });
+    feedback.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('HTTP 422'), { status: 422, requestId: 'r1' });
+    });
+    await expect(svc.sweep()).resolves.toEqual({ checks: 1, sent: 1 });
+    expect(feedback).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { feedbackWatermarkAt: LATER } }),
+    );
+  });
+
+  it('a transient failure keeps what was sent and retries the rest next sweep', async () => {
+    const { svc, feedback, update } = makeService({
+      events: [
+        event(ShipmentStatus.IN_TRANSIT, { id: 'te-1' }),
+        event(ShipmentStatus.DELIVERED, { id: 'te-2', eventAt: LATER, createdAt: LATER }),
+      ],
+    });
+    feedback
+      .mockImplementationOnce(async () => undefined)
+      .mockImplementationOnce(async () => {
+        throw Object.assign(new Error('HTTP 503'), { status: 503 });
+      });
+    await expect(svc.sweep()).resolves.toEqual({ checks: 1, sent: 0 });
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { feedbackWatermarkAt: SCAN_AT } }),
+    );
   });
 });

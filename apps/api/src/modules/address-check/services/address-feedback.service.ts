@@ -53,6 +53,19 @@ const FEEDBACK_STATUS: Record<ShipmentStatus, FeedbackInput['status'] | null> = 
 const MAX_CHECKS_PER_SWEEP = 100;
 const MAX_EVENTS_PER_CHECK = 50;
 
+/** A scan dated more than this after we RECEIVED it is a parse error, not
+ *  a scan (see `isAfterReceipt`). One day absorbs any timezone slip. */
+const IMPOSSIBLE_AFTER_RECEIPT = '1 day';
+const IMPOSSIBLE_AFTER_RECEIPT_MS = 24 * 60 * 60 * 1000;
+
+function isAfterReceipt(e: { eventAt: Date; createdAt: Date }): boolean {
+  return e.eventAt.getTime() > e.createdAt.getTime() + IMPOSSIBLE_AFTER_RECEIPT_MS;
+}
+
+function isValidationRefusal(err: unknown): boolean {
+  return err !== null && typeof err === 'object' && (err as { status?: unknown }).status === 422;
+}
+
 /**
  * Tell Solustation what the courier did with an address.
  *
@@ -113,6 +126,7 @@ export class AddressFeedbackService {
                  JOIN order_shipments os ON os.shipment_id = te.shipment_id
                 WHERE os.order_id = ac.order_id
                   AND (ac.feedback_watermark_at IS NULL OR te.event_at > ac.feedback_watermark_at)
+                  AND te.event_at <= te.created_at + ${IMPOSSIBLE_AFTER_RECEIPT}::interval
              )
        ORDER BY ac.feedback_watermark_at ASC NULLS FIRST
        LIMIT ${MAX_CHECKS_PER_SWEEP}`;
@@ -162,7 +176,9 @@ export class AddressFeedbackService {
           : { eventAt: { gt: check.feedbackWatermarkAt } }),
       },
       select: {
+        id: true,
         eventAt: true,
+        createdAt: true,
         status: true,
         courierCode: true,
         // The two halves of the join to the courier's REMARK — see
@@ -183,16 +199,33 @@ export class AddressFeedbackService {
     let sent = 0;
     let watermark = check.feedbackWatermarkAt;
     for (const e of events) {
+      if (isAfterReceipt(e)) {
+        /*
+          A scan cannot happen after we were told about it. Twelve
+          Shiprocket pushes received on 12 Sep 2026 carry 9 Dec 2026,
+          the day/month swap fixed on 13 Sep (`parseIstTimestamp`).
+          `tracking_events` is insert-only, so the row stays wrong; it is
+          never sent (Solustation refuses event_time > 1 day ahead, and a
+          wrong date is a false training signal) and never moves the
+          watermark, which would hide every real scan until December.
+        */
+        this.logger.warn(
+          { checkId: check.id, trackingEventId: e.id, eventAt: e.eventAt, receivedAt: e.createdAt },
+          'feedback skipped: scan dated after we received it',
+        );
+        continue;
+      }
       const status = FEEDBACK_STATUS[e.status];
       // Nothing to say about this scan — but it is still PAST, so the
       // watermark moves and the next sweep does not re-read it.
       if (status !== null && e.shipment?.awbNumber != null) {
-        await this.http.feedback({
-          validationId: check.validationId,
-          courier: e.courierCode ?? e.shipment.courierCode,
-          awb: e.shipment.awbNumber,
-          status,
-          /*
+        try {
+          await this.http.feedback({
+            validationId: check.validationId,
+            courier: e.courierCode ?? e.shipment.courierCode,
+            awb: e.shipment.awbNumber,
+            status,
+            /*
             The courier's OWN words, and only for a failed attempt.
 
             This is `delivery_attempts.failure_notes` — the remark text
@@ -206,21 +239,50 @@ export class AddressFeedbackService {
             An NDR with no remark sends `[]`, not nothing: see
             `buildFeedbackBody`.
           */
-          ...(status === 'ndr' ? { ndrReasons: remarks.for(e) } : {}),
-          eventTime: e.eventAt.toISOString(),
-        });
-        sent += 1;
+            ...(status === 'ndr' ? { ndrReasons: remarks.for(e) } : {}),
+            eventTime: e.eventAt.toISOString(),
+          });
+          sent += 1;
+        } catch (err) {
+          if (isValidationRefusal(err)) {
+            // 422: THIS event will never be accepted, so retrying it is
+            // a loop that blocks every later scan of the order. Log it
+            // with enough to find the row, and move past it.
+            this.logger.warn(
+              {
+                checkId: check.id,
+                trackingEventId: e.id,
+                eventAt: e.eventAt,
+                requestId: (err as { requestId?: unknown }).requestId,
+                err: err instanceof Error ? err.message : String(err),
+              },
+              'feedback refused by Solustation (422) — skipped, not retried',
+            );
+          } else {
+            // Transient (5xx, 429, network): keep what was sent, retry
+            // the rest on the next sweep.
+            await this.saveWatermark(check.id, watermark, check.feedbackWatermarkAt);
+            throw err;
+          }
+        }
       }
       watermark = e.eventAt;
     }
 
-    if (watermark !== null) {
-      await this.prisma.client.addressCheck.update({
-        where: { id: check.id },
-        data: { feedbackWatermarkAt: watermark },
-      });
-    }
+    await this.saveWatermark(check.id, watermark, check.feedbackWatermarkAt);
     return sent;
+  }
+
+  private async saveWatermark(
+    checkId: string,
+    watermark: Date | null,
+    previous: Date | null,
+  ): Promise<void> {
+    if (watermark === null || watermark === previous) return;
+    await this.prisma.client.addressCheck.update({
+      where: { id: checkId },
+      data: { feedbackWatermarkAt: watermark },
+    });
   }
 
   /**
