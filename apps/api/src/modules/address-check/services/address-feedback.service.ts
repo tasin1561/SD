@@ -90,8 +90,40 @@ export class AddressFeedbackService {
   async sweep(): Promise<{ checks: number; sent: number }> {
     if (!(await this.http.isLive())) return { checks: 0, sent: 0 };
 
+    /*
+      ONLY checks that have a scan newer than their watermark.
+
+      This used to take the 100 oldest watermarks outright. A check with
+      no new scan never moves its watermark (nothing was sent, so there
+      is nothing to mark past), so once the 100 oldest were all quiet —
+      delivered, cancelled, or never shipped — every sweep re-read the
+      same 100 rows and sent nothing, forever. That happened at 09:36 UTC
+      on 26 Nov 2026: 309 checks had unsent scans and none of them was in
+      the 100 being read. Selecting on "has something to send" makes the
+      head of the queue always a row that will move.
+    */
+    const due = await this.prisma.client.$queryRaw<Array<{ id: string }>>`
+      SELECT ac.id
+        FROM address_checks ac
+       WHERE ac.order_id IS NOT NULL
+         AND ac.validation_id IS NOT NULL
+         AND EXISTS (
+               SELECT 1
+                 FROM tracking_events te
+                 JOIN order_shipments os ON os.shipment_id = te.shipment_id
+                WHERE os.order_id = ac.order_id
+                  AND (ac.feedback_watermark_at IS NULL OR te.event_at > ac.feedback_watermark_at)
+             )
+       ORDER BY ac.feedback_watermark_at ASC NULLS FIRST
+       LIMIT ${MAX_CHECKS_PER_SWEEP}`;
+    if (due.length === 0) return { checks: 0, sent: 0 };
+
     const checks = await this.prisma.client.addressCheck.findMany({
-      where: { orderId: { not: null }, validationId: { not: null } },
+      where: {
+        id: { in: due.map((d) => d.id) },
+        orderId: { not: null },
+        validationId: { not: null },
+      },
       select: { id: true, orderId: true, validationId: true, feedbackWatermarkAt: true },
       // Oldest watermark first, so a backlog drains in order rather
       // than the same rows being re-read every sweep.
