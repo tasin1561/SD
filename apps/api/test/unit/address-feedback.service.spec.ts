@@ -52,6 +52,10 @@ function makeService(
   const update = jest.fn(async () => ({}));
   const prisma = {
     client: {
+      // The due-list query: every check the test hands in counts as due.
+      $queryRaw: jest.fn(async () =>
+        ((opts.checks ?? [CHECK]) as Array<{ id: string }>).map((c) => ({ id: c.id })),
+      ),
       addressCheck: { findMany: jest.fn(async () => opts.checks ?? [CHECK]), update },
       trackingEvent: { findMany: jest.fn(async () => opts.events ?? []) },
       deliveryAttempt: { findMany: jest.fn(async () => opts.attempts ?? []) },
@@ -220,5 +224,13 @@ describe('AddressFeedbackService — the watermark', () => {
     expect(result.checks).toBe(2);
     // The second one still went.
     expect(feedback).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('AddressFeedbackService — a quiet check never blocks the queue (26 Nov 2026)', () => {
+  it('asks only for checks with a scan past their watermark, and stops when none are due', async () => {
+    const { svc, feedback } = makeService({ checks: [] });
+    await expect(svc.sweep()).resolves.toEqual({ checks: 0, sent: 0 });
+    expect(feedback).not.toHaveBeenCalled();
   });
 });
