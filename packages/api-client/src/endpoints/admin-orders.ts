@@ -25,6 +25,8 @@ export interface ListOrdersQuery {
   readonly placedFrom?: string;
   /** ISO instant, inclusive upper bound on `placedAt`. */
   readonly placedTo?: string;
+  /** Courier on the live parcel: `delhivery`, `shiprocket`, … or `manual`. */
+  readonly courier?: string;
   readonly page?: number;
   readonly pageSize?: number;
 }

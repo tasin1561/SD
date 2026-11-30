@@ -274,6 +274,16 @@ export interface ListOrdersQuery {
   /** ISO instants. Both optional — either end alone is a valid filter. */
   placedFrom?: string;
   placedTo?: string;
+  /** Courier on the live parcel — a courier code, or `manual`. */
+  courier?: string;
+}
+
+/** Orders whose LIVE parcel is with this courier (`manual` = placed by
+ *  hand). A superseded attempt is history, not the current carrier. */
+export function courierFilter(courier: string): Prisma.OrderWhereInput {
+  return {
+    orderShipments: { some: { shipment: { courierCode: courier, supersededAt: null } } },
+  };
 }
 
 export interface AdminListOrdersQuery extends ListOrdersQuery {
@@ -1954,6 +1964,7 @@ export class OrderService {
     // `where.sellerId` is already set — so a store belonging to somebody
     // else matches nothing rather than leaking a row.
     if (query.storeId) where.storeId = query.storeId;
+    if (query.courier) Object.assign(where, courierFilter(query.courier));
     if (query.search) {
       where.OR = [
         { orderNumber: { contains: query.search, mode: 'insensitive' } },
@@ -2014,6 +2025,7 @@ export class OrderService {
     // already narrowing to that seller — the admin list does not need
     // both, and supplying a mismatched pair correctly returns nothing.
     if (query.storeId) where.storeId = query.storeId;
+    if (query.courier) Object.assign(where, courierFilter(query.courier));
     if (query.search) {
       where.OR = [
         { orderNumber: { contains: query.search, mode: 'insensitive' } },
