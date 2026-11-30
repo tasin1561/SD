@@ -21,7 +21,7 @@ import {
   OrderWriteService,
   SELLER_CANCELLABLE_STATES,
 } from '../../order/services/order-write.service';
-import { CONTENTS_EDITABLE_STATUSES } from '../../order/services/order.service';
+import { CONTENTS_EDITABLE_STATUSES, courierFilter } from '../../order/services/order.service';
 import { DELIVERY_ACTION_STATUSES } from '../../delivery-action/delivery-action-stages';
 import { ResellerStoreActionPolicyService } from '../../reseller-store/services/reseller-store-action-policy.service';
 import type { ClientContext } from '../../seller-auth/seller-auth.service';
@@ -284,12 +284,19 @@ export class StoreOrdersService {
   async list(
     storeId: string,
     viewer: StoreOrderViewer,
-    query: { page?: number; pageSize?: number; status?: OrderStatus; search?: string },
+    query: {
+      page?: number;
+      pageSize?: number;
+      status?: OrderStatus;
+      search?: string;
+      courier?: string;
+    },
   ): Promise<{ items: StoreOrderListItem[]; total: number; page: number; pageSize: number }> {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
     const where: Prisma.OrderWhereInput = { ...ownedBy(storeId, viewer) };
     if (query.status !== undefined) where.status = query.status;
+    if (query.courier) Object.assign(where, courierFilter(query.courier));
     const search = query.search?.trim();
     if (search !== undefined && search !== '') {
       where.OR = [
