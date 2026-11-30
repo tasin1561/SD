@@ -136,6 +136,8 @@ export interface Paged<T> {
 
 export interface StoreOrdersQuery {
   readonly status?: OrderStatus;
+  /** Who carries the live parcel: `delhivery`, `shiprocket` or `manual`. */
+  readonly courier?: string;
   readonly search?: string;
   readonly page?: number;
   readonly pageSize?: number;
@@ -258,7 +260,7 @@ export function useStoreOrders(query: StoreOrdersQuery): UseQueryResult<Paged<St
     queryKey: [...ORDERS, 'list', query],
     queryFn: () =>
       client.request<Paged<StoreOrderListItem>>(
-        `/api/store/orders${qs({ status: query.status, search: query.search, page: query.page, pageSize: query.pageSize })}`,
+        `/api/store/orders${qs({ status: query.status, courier: query.courier, search: query.search, page: query.page, pageSize: query.pageSize })}`,
       ),
   });
 }

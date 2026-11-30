@@ -125,6 +125,8 @@ export interface Paged<T> {
 
 export interface MyOrdersQuery {
   readonly status?: OrderStatus;
+  /** Who carries the live parcel: `delhivery`, `shiprocket` or `manual`. */
+  readonly courier?: string;
   readonly search?: string;
   readonly page?: number;
   readonly pageSize?: number;
@@ -203,6 +205,7 @@ export function useMyOrders(query: MyOrdersQuery): UseQueryResult<Paged<MyOrderL
       client.request<Paged<MyOrderListItem>>(
         `/api/store/orders${qs({
           status: query.status,
+          courier: query.courier,
           search: query.search,
           page: query.page,
           pageSize: query.pageSize,

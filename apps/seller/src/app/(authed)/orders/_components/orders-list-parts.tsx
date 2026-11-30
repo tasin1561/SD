@@ -110,6 +110,9 @@ export function MoreFilters({
   status,
   statuses,
   onStatus,
+  courier,
+  couriers,
+  onCourier,
   from,
   to,
   onFrom,
@@ -122,6 +125,10 @@ export function MoreFilters({
   readonly status: string;
   readonly statuses: ReadonlyArray<{ readonly value: string; readonly label: string }>;
   readonly onStatus: (value: string) => void;
+  /** Who carries the live parcel; '' is all couriers. */
+  readonly courier: string;
+  readonly couriers: ReadonlyArray<{ readonly value: string; readonly label: string }>;
+  readonly onCourier: (value: string) => void;
   readonly from: string;
   readonly to: string;
   readonly onFrom: (value: string) => void;
@@ -181,6 +188,22 @@ export function MoreFilters({
                   onClick={() => onStatus(s.value)}
                 >
                   {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="ord-more__group" role="group" aria-label={t('orderList.filterByCourier')}>
+            <span className="ord-more__h">{t('orderList.courier')}</span>
+            <div className="ord-more__list">
+              {[{ value: '', label: t('orderList.allCouriers') }, ...couriers].map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  className="ord-more__opt"
+                  aria-pressed={courier === c.value}
+                  onClick={() => onCourier(c.value)}
+                >
+                  {c.label}
                 </button>
               ))}
             </div>

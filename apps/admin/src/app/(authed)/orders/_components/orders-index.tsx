@@ -65,10 +65,14 @@ import { serverVerdict } from '@/lib/server-verdict';
 const STATUSES = Object.values(OrderStatus);
 const SOURCES = Object.values(OrderSource);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** Who carries the live parcel. Courier names are brands, not translated. */
+const COURIERS = ['delhivery', 'shiprocket', 'manual'] as const;
+type CourierFilter = (typeof COURIERS)[number];
 
 interface QueryParams {
   readonly status: OrderStatus | '';
   readonly source: OrderSource | '';
+  readonly courier: CourierFilter | '';
   readonly search: string;
   readonly sellerId: string;
   /** IST calendar day, YYYY-MM-DD, or ''. */
@@ -80,11 +84,13 @@ interface QueryParams {
 function parseParams(sp: URLSearchParams): QueryParams {
   const status = sp.get('status') as OrderStatus | null;
   const source = sp.get('source') as OrderSource | null;
+  const courier = sp.get('courier') as CourierFilter | null;
   const from = sp.get('from') ?? '';
   const to = sp.get('to') ?? '';
   return {
     status: status && (STATUSES as string[]).includes(status) ? status : '',
     source: source && (SOURCES as string[]).includes(source) ? source : '',
+    courier: courier && (COURIERS as readonly string[]).includes(courier) ? courier : '',
     search: sp.get('search') ?? '',
     sellerId: sp.get('sellerId') ?? '',
     from: DAY.test(from) ? from : '',
@@ -111,6 +117,7 @@ export function OrdersIndex(): ReactElement {
       const nextSp = new URLSearchParams();
       if (merged.status) nextSp.set('status', merged.status);
       if (merged.source) nextSp.set('source', merged.source);
+      if (merged.courier) nextSp.set('courier', merged.courier);
       if (merged.search) nextSp.set('search', merged.search);
       if (merged.sellerId) nextSp.set('sellerId', merged.sellerId);
       if (merged.from) nextSp.set('from', merged.from);
@@ -133,6 +140,7 @@ export function OrdersIndex(): ReactElement {
   const listFilter = {
     ...(params.status ? { status: params.status } : {}),
     ...(params.source ? { source: params.source } : {}),
+    ...(params.courier ? { courier: params.courier } : {}),
     ...(params.search ? { search: params.search } : {}),
     ...(params.sellerId ? { sellerId: params.sellerId } : {}),
     ...(placedFrom === undefined ? {} : { placedFrom }),
@@ -168,11 +176,18 @@ export function OrdersIndex(): ReactElement {
   const sellerMissing =
     params.sellerId !== '' && !sellerOptions.some((s) => s.id === params.sellerId);
   const filtered =
-    params.status || params.source || params.search || params.sellerId || params.from || params.to;
+    params.status ||
+    params.source ||
+    params.courier ||
+    params.search ||
+    params.sellerId ||
+    params.from ||
+    params.to;
 
   const activeFilters = [
     params.status,
     params.source,
+    params.courier,
     params.search,
     params.sellerId,
     params.from,
@@ -210,6 +225,7 @@ export function OrdersIndex(): ReactElement {
           updateUrl({
             status: '',
             source: '',
+            courier: '',
             search: '',
             sellerId: '',
             from: '',
@@ -262,6 +278,21 @@ export function OrdersIndex(): ReactElement {
                 {chipWords(statusLabel(s, locale))}
               </option>
             ))}
+          </Select>
+        </FilterField>
+        <FilterField>
+          <Select
+            label={t('ordersList.courier')}
+            aria-label={t('ordersList.courier')}
+            value={params.courier}
+            onChange={(e) =>
+              updateUrl({ courier: (e.target.value as CourierFilter | '') || '', page: 1 })
+            }
+          >
+            <option value="">{t('ordersList.allCouriers')}</option>
+            <option value="delhivery">{t('ordersList.courierDelhivery')}</option>
+            <option value="shiprocket">{t('ordersList.courierShiprocket')}</option>
+            <option value="manual">{t('ordersList.courierManual')}</option>
           </Select>
         </FilterField>
         <FilterField>

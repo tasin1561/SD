@@ -178,6 +178,8 @@ const RETURNING: readonly OrderStatus[] = [
 
 interface QueryParams {
   readonly status: OrderStatus | '';
+  /** Who carries the live parcel. */
+  readonly courier: CourierFilter | '';
   readonly search: string;
   /** Which shopfront. Empty means all of them. */
   readonly storeId: string;
@@ -190,11 +192,17 @@ interface QueryParams {
   readonly pageSize: number | null;
 }
 
+/** Courier names are brands, not translated; `manual` is placed by hand. */
+const COURIERS = ['delhivery', 'shiprocket', 'manual'] as const;
+type CourierFilter = (typeof COURIERS)[number];
+
 function parseParams(sp: URLSearchParams): QueryParams {
   const status = sp.get('status') as OrderStatus | null;
+  const courier = sp.get('courier') as CourierFilter | null;
   const size = Number(sp.get('pageSize'));
   return {
     status: status && (STATUSES as string[]).includes(status) ? status : '',
+    courier: courier && (COURIERS as readonly string[]).includes(courier) ? courier : '',
     search: sp.get('search') ?? '',
     storeId: sp.get('storeId') ?? '',
     range: RANGES.some((r) => r.key === (sp.get('range') ?? '')) ? (sp.get('range') ?? '') : '',
@@ -260,6 +268,7 @@ export function OrdersIndex(): ReactElement {
       const merged: QueryParams = { ...params, ...next };
       const nextSp = new URLSearchParams();
       if (merged.status) nextSp.set('status', merged.status);
+      if (merged.courier) nextSp.set('courier', merged.courier);
       if (merged.search) nextSp.set('search', merged.search);
       if (merged.storeId) nextSp.set('storeId', merged.storeId);
       if (merged.range) nextSp.set('range', merged.range);
@@ -295,6 +304,7 @@ export function OrdersIndex(): ReactElement {
   // exactly this, so the file holds what the list is showing.
   const listFilter = {
     ...(params.status ? { status: params.status } : {}),
+    ...(params.courier ? { courier: params.courier } : {}),
     ...(params.search ? { search: params.search } : {}),
     ...(params.storeId ? { storeId: params.storeId } : {}),
     ...(placedFrom === undefined ? {} : { placedFrom }),
@@ -326,11 +336,16 @@ export function OrdersIndex(): ReactElement {
   const mayBulk = bulkActions.length > 0;
 
   const filtered =
-    params.status !== '' || params.search !== '' || params.range !== '' || params.storeId !== '';
+    params.status !== '' ||
+    params.courier !== '' ||
+    params.search !== '' ||
+    params.range !== '' ||
+    params.storeId !== '';
   // How many filter controls are narrowing the list — what the filter
   // bar's count and its Reset read. The same four `filtered` is made of.
   const activeFilters = [
     params.status !== '',
+    params.courier !== '',
     params.search !== '',
     params.range !== '',
     params.storeId !== '',
@@ -478,6 +493,7 @@ export function OrdersIndex(): ReactElement {
             // summoned it.
             updateUrl({
               status: '',
+              courier: '',
               search: '',
               range: '',
               from: '',
@@ -490,7 +506,9 @@ export function OrdersIndex(): ReactElement {
             <MoreFilters
               open={moreOpen}
               setOpen={setMoreOpen}
-              activeCount={(params.status !== '' ? 1 : 0) + (custom ? 1 : 0)}
+              activeCount={
+                (params.status !== '' ? 1 : 0) + (params.courier !== '' ? 1 : 0) + (custom ? 1 : 0)
+              }
               status={params.status}
               statuses={STATUSES.map((s) => ({
                 value: s,
@@ -498,6 +516,16 @@ export function OrdersIndex(): ReactElement {
               }))}
               onStatus={(v) => {
                 updateUrl({ status: (v as OrderStatus | '') || '', page: 1 });
+                setMoreOpen(false);
+              }}
+              courier={params.courier}
+              couriers={[
+                { value: 'delhivery', label: t('orderList.courierDelhivery') },
+                { value: 'shiprocket', label: t('orderList.courierShiprocket') },
+                { value: 'manual', label: t('orderList.courierManual') },
+              ]}
+              onCourier={(v) => {
+                updateUrl({ courier: (v as CourierFilter | '') || '', page: 1 });
                 setMoreOpen(false);
               }}
               from={params.from}

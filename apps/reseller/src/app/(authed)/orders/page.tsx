@@ -83,6 +83,14 @@ export default function OrdersPage(): ReactElement {
 }
 
 /** Read a status from the URL, ignoring anything that is not one. */
+/** Who carries the live parcel. Courier names are brands, not translated. */
+const COURIERS = ['delhivery', 'shiprocket', 'manual'] as const;
+type CourierFilter = (typeof COURIERS)[number];
+
+function courierParam(raw: string | null): CourierFilter | '' {
+  return (COURIERS as readonly string[]).includes(raw ?? '') ? (raw as CourierFilter) : '';
+}
+
 function statusParam(v: string | null): OrderStatus | '' {
   return v !== null && (STATUSES as readonly string[]).includes(v) ? (v as OrderStatus) : '';
 }
@@ -100,16 +108,24 @@ function OrdersList(): ReactElement {
   const pathname = usePathname();
   const params = useSearchParams();
   const status = statusParam(params.get('status'));
+  const courier = courierParam(params.get('courier'));
   const search = params.get('search')?.trim() ?? '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const [searchInput, setSearchInput] = useState(search);
 
-  function go(next: { status?: OrderStatus | ''; search?: string; page?: number }): void {
+  function go(next: {
+    status?: OrderStatus | '';
+    courier?: CourierFilter | '';
+    search?: string;
+    page?: number;
+  }): void {
     const sp = new URLSearchParams();
     const s = next.status ?? status;
+    const c = next.courier ?? courier;
     const q = next.search ?? search;
     const p = next.page ?? page;
     if (s !== '') sp.set('status', s);
+    if (c !== '') sp.set('courier', c);
     if (q !== '') sp.set('search', q);
     if (p > 1) sp.set('page', String(p));
     const qs = sp.toString();
@@ -120,6 +136,7 @@ function OrdersList(): ReactElement {
   // exactly this, so the file holds what the list is showing.
   const listFilter = {
     ...(status === '' ? {} : { status }),
+    ...(courier === '' ? {} : { courier }),
     ...(search === '' ? {} : { search }),
   };
   // Rows per page: this person's own choice for this list, kept on the device.
@@ -202,10 +219,10 @@ function OrdersList(): ReactElement {
         <div className="ro-filterrow">
           <FilterBar
             className="ro-filterbar"
-            activeCount={[status !== '', search !== ''].filter(Boolean).length}
+            activeCount={[status !== '', courier !== '', search !== ''].filter(Boolean).length}
             onReset={() => {
               setSearchInput('');
-              go({ status: '', search: '', page: 1 });
+              go({ status: '', courier: '', search: '', page: 1 });
             }}
           >
             <FilterField wide>
@@ -247,6 +264,19 @@ function OrdersList(): ReactElement {
                     {chipWords(statusLabel(s, locale))}
                   </option>
                 ))}
+              </Select>
+            </FilterField>
+            <FilterField>
+              <Select
+                label={t('orders.courier')}
+                aria-label={t('orders.filterByCourier')}
+                value={courier}
+                onChange={(e) => go({ courier: courierParam(e.target.value), page: 1 })}
+              >
+                <option value="">{t('orders.allCouriers')}</option>
+                <option value="delhivery">{t('orders.courierDelhivery')}</option>
+                <option value="shiprocket">{t('orders.courierShiprocket')}</option>
+                <option value="manual">{t('orders.courierManual')}</option>
               </Select>
             </FilterField>
           </FilterBar>

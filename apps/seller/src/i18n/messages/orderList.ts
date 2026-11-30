@@ -41,6 +41,13 @@ export const orderList = defineMessages({
   'orderList.status': ['Status', 'স্ট্যাটাস'],
   'orderList.filterByStatus': ['Filter by status', 'স্ট্যাটাস অনুযায়ী ফিল্টার'],
   'orderList.allStatuses': ['All statuses', 'সব স্ট্যাটাস'],
+  'orderList.courier': ['Courier', 'কুরিয়ার'],
+  'orderList.filterByCourier': ['Filter by courier', 'কুরিয়ার অনুযায়ী ফিল্টার'],
+  'orderList.allCouriers': ['All couriers', 'সব কুরিয়ার'],
+  'orderList.courierManual': ['Manual', 'ম্যানুয়াল'],
+  // Brand names: the same word in both languages.
+  'orderList.courierDelhivery': ['Delhivery', 'Delhivery'],
+  'orderList.courierShiprocket': ['Shiprocket', 'Shiprocket'],
   'orderList.loadingOrders': ['Loading orders…', 'অর্ডার লোড হচ্ছে…'],
   'orderList.failedToLoadOrders': ['Failed to load orders.', 'অর্ডার লোড করা যায়নি।'],
   'orderList.noOrdersMatchThat': ['No orders match that', 'এর সাথে কোনো অর্ডার মেলেনি'],

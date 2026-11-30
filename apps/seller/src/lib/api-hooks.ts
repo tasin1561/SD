@@ -100,6 +100,9 @@ async function fetchOrders(
 ): Promise<OrderListResponse> {
   const sp = new URLSearchParams();
   if (query.status) sp.set('status', query.status);
+  // Who carries the live parcel. Named here or it would be carried in the
+  // query and never sent — the trap the store filter fell into below.
+  if (query.courier) sp.set('courier', query.courier);
   if (query.search) sp.set('search', query.search);
   if (query.placedFrom) sp.set('placedFrom', query.placedFrom);
   if (query.placedTo) sp.set('placedTo', query.placedTo);

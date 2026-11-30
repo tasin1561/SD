@@ -25,6 +25,13 @@ export const orders = defineMessages({
   'orders.status': ['Status', 'অবস্থা'],
   'orders.filterByStatus': ['Filter by status', 'অবস্থা অনুযায়ী ফিল্টার'],
   'orders.allStatuses': ['All statuses', 'সব অবস্থা'],
+  'orders.courier': ['Courier', 'কুরিয়ার'],
+  'orders.filterByCourier': ['Filter by courier', 'কুরিয়ার অনুযায়ী ফিল্টার'],
+  'orders.allCouriers': ['All couriers', 'সব কুরিয়ার'],
+  'orders.courierManual': ['Manual', 'ম্যানুয়াল'],
+  // Brand names: the same word in both languages.
+  'orders.courierDelhivery': ['Delhivery', 'Delhivery'],
+  'orders.courierShiprocket': ['Shiprocket', 'Shiprocket'],
   'orders.empty.none': ['No orders yet', 'এখনও কোনো অর্ডার নেই'],
   'orders.empty.noMatch': ['Nothing matches', 'কিছু মেলেনি'],
   'orders.empty.firstOrder': [

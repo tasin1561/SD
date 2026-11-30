@@ -339,6 +339,7 @@ async function fetchOrders(client: ApiClient, query: ListOrdersQuery): Promise<O
   const sp = new URLSearchParams();
   if (query.status) sp.set('status', query.status);
   if (query.source) sp.set('source', query.source);
+  if (query.courier) sp.set('courier', query.courier);
   if (query.search) sp.set('search', query.search);
   if (query.sellerId) sp.set('sellerId', query.sellerId);
   if (query.placedFrom) sp.set('placedFrom', query.placedFrom);

@@ -23,6 +23,12 @@ export const orders = defineMessages({
   'ordersList.search.button': ['Search', 'খুঁজুন', 'खोजें'],
   'ordersList.status': ['Status', 'স্ট্যাটাস', 'स्टेटस'],
   'ordersList.allStatuses': ['All statuses', 'সব স্ট্যাটাস', 'सभी स्टेटस'],
+  'ordersList.courier': ['Courier', 'কুরিয়ার', 'कूरियर'],
+  'ordersList.allCouriers': ['All couriers', 'সব কুরিয়ার', 'सभी कूरियर'],
+  'ordersList.courierManual': ['Manual', 'ম্যানুয়াল', 'मैनुअल'],
+  // Brand names: the same word in every language.
+  'ordersList.courierDelhivery': ['Delhivery', 'Delhivery', 'Delhivery'],
+  'ordersList.courierShiprocket': ['Shiprocket', 'Shiprocket', 'Shiprocket'],
   'ordersList.source': ['Source', 'সোর্স', 'सोर्स'],
   'ordersList.allSources': ['All sources', 'সব সোর্স', 'सभी सोर्स'],
   'ordersList.client': ['Client', 'ক্লায়েন্ট', 'क्लाइंट'],
