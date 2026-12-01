@@ -32,9 +32,26 @@ import type { MessageKey } from '@/i18n/catalog';
  *  (courier-pickup.service). The list does not return the dedupe key. */
 const AUTO_PICKUP_SOURCE = 'courier-pickup.auto';
 
+/** The public tracking site (CON-1: generated links point at .global). */
+const TRACK_URL = process.env.NEXT_PUBLIC_TRACK_URL ?? 'https://track.skydrop.global';
+
 function orderIdOf(metadata: unknown): string | null {
   if (metadata === null || typeof metadata !== 'object') return null;
   const v = (metadata as { orderId?: unknown }).orderId;
+  return typeof v === 'string' && v !== '' ? v : null;
+}
+
+/**
+ * The parcel's waybill, when the metadata names one (2026-12-01). A
+ * duplicate-scan hold names the parcel but not its order, and the 12 open on
+ * 1 Dec sat "being looked at" for 26h with no way from the card to the
+ * parcel. The order search matches waybills, and the tracking page shows
+ * where the courier says the parcel is — usually the whole answer.
+ */
+function awbOf(metadata: unknown): string | null {
+  if (metadata === null || typeof metadata !== 'object') return null;
+  const m = metadata as { awbNumber?: unknown; awb?: unknown };
+  const v = m.awbNumber ?? m.awb;
   return typeof v === 'string' && v !== '' ? v : null;
 }
 
@@ -287,6 +304,7 @@ export function SystemIssuesIndex(): ReactElement {
                   ? Info
                   : AlertTriangle;
             const orderId = orderIdOf(r.metadata);
+            const awb = awbOf(r.metadata);
             return (
               <li key={r.id} className="si-row" data-severity={closed ? 'closed' : severity}>
                 <span className="si-row__icon" aria-hidden>
@@ -339,12 +357,32 @@ export function SystemIssuesIndex(): ReactElement {
                   </div>
                   {/* An issue about an order says which one; the link
                       saves copying the number into the search box. */}
-                  {(orderId !== null || (r.source === AUTO_PICKUP_SOURCE && canManagePickups)) && (
+                  {(orderId !== null ||
+                    awb !== null ||
+                    (r.source === AUTO_PICKUP_SOURCE && canManagePickups)) && (
                     <div className="si-links">
                       {orderId !== null && (
                         <Link href={`/orders/${orderId}`} className="af-link si-link">
                           {t('systemIssuesSystemIssuesIndex.openTheOrder')}
                         </Link>
+                      )}
+                      {orderId === null && awb !== null && (
+                        <Link
+                          href={`/orders?search=${encodeURIComponent(awb)}`}
+                          className="af-link si-link"
+                        >
+                          {t('systemIssuesSystemIssuesIndex.findTheOrder')}
+                        </Link>
+                      )}
+                      {awb !== null && (
+                        <a
+                          href={`${TRACK_URL}/${encodeURIComponent(awb)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="af-link si-link"
+                        >
+                          {t('systemIssuesSystemIssuesIndex.trackTheParcel')}
+                        </a>
                       )}
                       {/* A box that asked for no van (CUR-10 amendment #3).
                           A failed day is not retried by itself — the pickups

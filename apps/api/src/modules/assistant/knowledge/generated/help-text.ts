@@ -301,6 +301,8 @@ export const PORTAL_TEXT_ADMIN: ReadonlyArray<TextRow> = [
   ["ezQueue.statusInfo","Open: every call still to be made, waiting or with an agent.\nWaiting: nobody has picked it up yet.\nWith an agent: an agent is holding it now.\nFinished: the call was made and an outcome was recorded.\nTimed out: an agent held it too long without calling, so it went back to waiting.\nAll: everything, finished ones included."],
   ["ezAwaiting.sendInfo","Puts the chosen orders into the call queue.\nAn agent phones each customer, and the order is confirmed only if the customer says yes."],
   ["ezNsa.nightInfo","How many evenings the parcel has been out for delivery without being delivered.\n\n1st night: it went out today and did not arrive.\n2nd night: still out a day later.\n3rd night or more: chase these first."],
+  ["ezDelivery.ndrInfo","Parcels on Delhivery's NDR panel with the last delivery attempt left, or the NDR deadline today or tomorrow. Act on them before the parcel goes back: call the customer, or approve a re-attempt in the list below.\n\nRead from Delhivery's panel, so it is as fresh as the last read shown on each row. Nothing here changes the parcel."],
+  ["ezDelivery.ndrLast","Last attempt left · {failed}/{max} failed"],
   ["ezDelivery.isApproved","Approved. The action has not finished yet."],
   ["ezDelivery.isExecuted","Approved and sent: it reached the courier, or the call queue."],
   ["ezDelivery.isFailed","Approved, but the courier refused it. The reason is shown in red."],

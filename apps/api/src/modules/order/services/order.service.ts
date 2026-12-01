@@ -1985,6 +1985,16 @@ export class OrderService {
             some: { shipment: { awbNumber: { contains: query.search, mode: 'insensitive' } } },
           },
         },
+        // The PARCEL number (SH-…), 2026-12-01. Scan holds, labels and the
+        // warehouse benches name the parcel, and staff copying one from the
+        // system issues board into this search found nothing.
+        {
+          orderShipments: {
+            some: {
+              shipment: { shipmentNumber: { contains: query.search, mode: 'insensitive' } },
+            },
+          },
+        },
       ];
     }
     // Placed between. Both ends optional, so "everything since the
@@ -2039,6 +2049,16 @@ export class OrderService {
         {
           orderShipments: {
             some: { shipment: { awbNumber: { contains: query.search, mode: 'insensitive' } } },
+          },
+        },
+        // The PARCEL number (SH-…), 2026-12-01. Scan holds, labels and the
+        // warehouse benches name the parcel, and staff copying one from the
+        // system issues board into this search found nothing.
+        {
+          orderShipments: {
+            some: {
+              shipment: { shipmentNumber: { contains: query.search, mode: 'insensitive' } },
+            },
           },
         },
       ];

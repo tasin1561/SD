@@ -579,6 +579,12 @@ export const inv = defineMessages({
   'systemIssuesSystemIssuesIndex.notifyUnannounced': ['Notify unannounced', 'অঘোষিতদের জানান'],
   'systemIssuesSystemIssuesIndex.openTheOrder': ['Open the order', 'অর্ডার খুলুন'],
   'systemIssuesSystemIssuesIndex.openPickups': ['Open pickups', 'পিকআপ খুলুন'],
+  'systemIssuesSystemIssuesIndex.findTheOrder': ['Find the order', 'অর্ডার খুঁজুন', 'ऑर्डर खोजें'],
+  'systemIssuesSystemIssuesIndex.trackTheParcel': [
+    'Where the courier says it is',
+    'কুরিয়ার বলছে পার্সেল কোথায়',
+    'कूरियर के अनुसार पार्सल कहाँ है',
+  ],
   'systemIssuesSystemIssuesIndex.firstSeen': ['first seen {value}', 'প্রথম দেখা {value}'],
   'systemIssuesSystemIssuesIndex.last': ['last {value}', 'শেষ {value}'],
   'systemIssuesSystemIssuesIndex.times': ['{occurrenceCount} times', '{occurrenceCount} বার'],
