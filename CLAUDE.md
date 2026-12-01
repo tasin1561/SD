@@ -48,6 +48,20 @@ A second agent (Claude, cloud session) also works here and pushes to `main`. To 
    the owner.
 5. **Deploys.** Do not push to `main` while a CI + Deploy run started by the other agent is still
    running; wait for it to finish, then pull and push.
+6. **Roles (owner, 2026-12-01): the cloud session is PRIMARY, Claude Code is SECONDARY.**
+   - **Primary does the work** — screens, server, shared code, the lot. It plans, builds, tests and
+     ships, and it alone sets the layout of `AGENT_LOCKS.md` and `AGENT_TASKS.md`.
+   - **Secondary does what primary asks.** When primary needs something done by Claude Code, it
+     writes the task in `AGENT_TASKS.md` (what, which files, how to check it, what to report back).
+     **At the start of every session Claude Code reads `AGENT_TASKS.md` from `origin/main` first**,
+     does the open tasks in order, and marks each one done there with its commit or PR. It does not
+     start other work of its own; a task the owner gives it directly is the one exception.
+   - Secondary claims only the paths its current task names. If primary has an open claim on a
+     path, primary's claim wins.
+   - A claim already in progress is still respected by both until its work merges. Neither edits
+     the other's claimed paths; if primary needs one, it writes a task asking secondary to finish
+     or release it.
+   - Rules 1–5 apply to both, unchanged.
 
 ## Hard rules (every turn)
 
