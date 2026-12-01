@@ -663,6 +663,33 @@ jobs:
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-
 
+      # Next's own compile cache, for the apps turbo DOES rebuild (2026-12-01).
+      # Turbo skips an unchanged app outright, but a changed one compiled from
+      # nothing every run: turbo.json drops `.next/cache` from its outputs, so
+      # nothing carried it over. Measured on 438941e: Build 141s for four
+      # changed apps. ONLY `.next/cache` (see the browser job's note: the
+      # output directory itself must never be restored), and the Package step
+      # already leaves `./cache` out of every archive, so nothing shipped
+      # changes. The `next-build-` prefix keeps it apart from the browser
+      # job's older `next-` entries, which were saved after a download, not a
+      # build, and hold no compile cache. Restored on every run; SAVED only by
+      # pushes to main, so PR runs start from main's cache without each one
+      # adding its own copy.
+      - name: Restore Next build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            apps/admin/.next/cache
+            apps/seller/.next/cache
+            apps/track/.next/cache
+            apps/marketing/.next/cache
+            apps/reseller/.next/cache
+            apps/associate/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            next-build-${{ runner.os }}-
+
       - name: Build
         env:
           NODE_OPTIONS: --max-old-space-size=4096
@@ -693,6 +720,19 @@ jobs:
           for A in $APPS; do FILTERS="$FILTERS --filter=@skydrop/$A"; done
           echo "building: api $APPS"
           pnpm turbo run build $FILTERS --concurrency=100%
+
+      - name: Save Next build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            apps/admin/.next/cache
+            apps/seller/.next/cache
+            apps/track/.next/cache
+            apps/marketing/.next/cache
+            apps/reseller/.next/cache
+            apps/associate/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
       - name: Package
         run: |
