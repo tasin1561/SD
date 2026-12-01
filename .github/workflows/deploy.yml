@@ -100,9 +100,49 @@ jobs:
       # build even within that run. Without run-id the action takes the
       # newest matching artifact in the repository, which during
       # concurrent merges is somebody else's code.
+      # MARKDOWN-ONLY SINCE THE LAST SHIP? Then there is nothing to ship
+      # (2026-12-01). Measured against the last commit a Deploy actually
+      # SHIPPED — its "Ship and deploy" step succeeded — not the previous
+      # commit, so a deploy that failed or was skipped earlier is never
+      # stepped over: its changes are in this diff and this run ships them.
+      # Same rule as CI's `docs_only`: every file *.md, none under
+      # docs/invariants/. A manual dispatch, an unknown or non-ancestor last
+      # ship, an API error or any other file means ship, as before.
+      - name: Anything to ship?
+        id: need
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ship() { echo "ship=true" >> "$GITHUB_OUTPUT"; echo "→ ship ($1)"; exit 0; }
+          [ "${{ github.event_name }}" = "workflow_dispatch" ] && ship "manual dispatch"
+          LAST=""
+          RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=30" \
+            -q '.workflow_runs[] | "\(.id) \(.head_sha)"' 2>/dev/null)" || ship "could not list deploys"
+          while read -r RID RSHA; do
+            [ -z "$RID" ] && continue
+            N="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RID}/jobs" \
+              -q '[.jobs[].steps[]? | select(.name == "Ship and deploy (one connection)" and .conclusion == "success")] | length' 2>/dev/null || echo 0)"
+            if [ "$N" != "0" ]; then LAST="$RSHA"; break; fi
+          done <<<"$RUNS"
+          [ -n "$LAST" ] || ship "no shipped deploy found"
+          git merge-base --is-ancestor "$LAST" "$SHA" 2>/dev/null || ship "last ship ${LAST:0:7} is not an ancestor"
+          FILES="$(git diff --name-only "$LAST" "$SHA")"
+          [ -n "$FILES" ] || ship "empty diff from ${LAST:0:7}"
+          while IFS= read -r F; do
+            [ -z "$F" ] && continue
+            case "$F" in
+              docs/invariants/*) ship "$F feeds the help index" ;;
+              *.md) ;;
+              *) ship "$F changed since ${LAST:0:7}" ;;
+            esac
+          done <<<"$FILES"
+          echo "ship=false" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Nothing to ship::Only Markdown changed since ${LAST:0:7}; the droplet is left as it is."
+
       - name: Download CI's build
         id: artifact
-        if: github.event.workflow_run.id != ''
+        if: steps.need.outputs.ship == 'true' && github.event.workflow_run.id != ''
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
@@ -122,7 +162,7 @@ jobs:
       # indistinguishable from the happy path is a fallback that hides
       # the bug it is compensating for.
       - name: Build (only if CI's artifact was unavailable)
-        if: steps.artifact.outcome != 'success'
+        if: steps.need.outputs.ship == 'true' && steps.artifact.outcome != 'success'
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: |
@@ -139,6 +179,7 @@ jobs:
           done
 
       - name: Check what we are about to ship
+        if: steps.need.outputs.ship == 'true'
         run: |
           set -euo pipefail
           echo "── archive check ──"
@@ -204,6 +245,7 @@ jobs:
       # decision for a person. The two are told apart by ssh's own
       # message, which it prints only when it cannot connect at all.
       - name: Ship and deploy (one connection)
+        if: steps.need.outputs.ship == 'true'
         run: |
           set -euo pipefail
           attempt=1
