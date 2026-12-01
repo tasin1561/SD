@@ -96,6 +96,7 @@ jobs:
       # the matrix plus the denominator for --shard=N/TOTAL.
       browser_shards: ${{ steps.f.outputs.browser_shards }}
       browser_total: ${{ steps.f.outputs.browser_total }}
+      docs_only: ${{ steps.f.outputs.docs_only }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -133,6 +134,27 @@ jobs:
           # the suites that would have caught it are skipped and CI goes
           # green. Loud failures are survivable; this one is silent.
           match() { grep -qE "$1" <<<"$FILES"; }
+
+          # DOCS ONLY (2026-12-01): every changed file is Markdown, and none
+          # is under docs/invariants/ (those feed the assistant's help index,
+          # so they take the full road). Such a commit skips `static` and
+          # `unit` (see the note above `static`), and Deploy skips shipping.
+          # Anything else, including an empty diff, is NOT docs-only. When
+          # the base is unavailable the branch above has already exited
+          # without setting this, which reads as "not docs-only" downstream.
+          # A herestring again, for the reason given above.
+          DOCS_ONLY=true
+          [ -z "$FILES" ] && DOCS_ONLY=false
+          while IFS= read -r F; do
+            [ -z "$F" ] && continue
+            case "$F" in
+              docs/invariants/*) DOCS_ONLY=false ;;
+              *.md) ;;
+              *) DOCS_ONLY=false ;;
+            esac
+          done <<<"$FILES"
+          echo "docs_only=$DOCS_ONLY" >> "$GITHUB_OUTPUT"
+
           # packages/db and the workflow itself feed BOTH: a schema or type
           # change can break an API test and a frontend build equally.
           API=false; FE=false
@@ -226,8 +248,15 @@ jobs:
   # expensive part: the workspace install and the ^build of the packages
   # the group depends on. Splitting them doubles that cost to save
   # nothing.
+  # Markdown-only commits skip `static` and `unit` (2026-12-01): they spent
+  # ~4 min on them, and none of those checks reads Markdown — even
+  # `format:check` does not, because .prettierignore lists *.md. `build`
+  # still runs (a full turbo hit, ~1 min) so Deploy always finds its
+  # artifact; see the note on `build` for why that matters.
   static:
     name: static (${{ matrix.group.name }})
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -332,6 +361,8 @@ jobs:
   # tree, so they belong in one job rather than repeated per group.
   unit:
     name: unit (${{ matrix.part.name }})
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
