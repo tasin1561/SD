@@ -3358,6 +3358,37 @@ export interface AdminDeliveryActionView {
   readonly shipment: { shipmentNumber: string; awbNumber: string | null } | null;
 }
 
+/** A parcel running out on Delhivery's NDR panel (2026-12-01). */
+export interface NdrWatchView {
+  readonly shipmentId: string;
+  readonly shipmentNumber: string;
+  readonly awbNumber: string | null;
+  readonly orderId: string | null;
+  readonly orderNumber: string | null;
+  readonly recipientName: string | null;
+  readonly conditions: readonly ('last-attempt' | 'deadline')[];
+  readonly attemptsFailed: number | null;
+  readonly attemptsMax: number | null;
+  readonly deadlineDays: number | null;
+  readonly remarkVerified: boolean | null;
+  readonly reasonText: string | null;
+  readonly readAt: string;
+}
+
+/**
+ * Parcels with the last delivery attempt left or the NDR deadline within a
+ * day, most urgent first. These used to be system issues; the owner moved
+ * them here (2026-12-01). Read only.
+ */
+export function useNdrWatch(): UseQueryResult<readonly NdrWatchView[]> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ['admin-ndr-watch'],
+    queryFn: () => client.request<readonly NdrWatchView[]>('/api/admin/delivery-actions/ndr-watch'),
+    refetchInterval: 5 * 60_000,
+  });
+}
+
 export function useDeliveryActionQueue(
   status?: string,
 ): UseQueryResult<readonly AdminDeliveryActionView[]> {

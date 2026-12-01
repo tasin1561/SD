@@ -312,12 +312,14 @@ describe('NdrPanelService', () => {
     reasonText: null,
   };
 
-  it('writes and raises ONE alert (keyed shipment+condition) on a changed snapshot', async () => {
+  // AMENDED 2026-12-01 (owner): NDR follow-ups are shown on Failed
+  // deliveries, not raised on the system issues board.
+  it('writes the snapshot, raises NO board alert, and closes any it raised before', async () => {
     const { service, created, raised, resolved } = svc(null);
     expect(await service.record('s1', 'AWB1', last, false)).toBe(true);
     expect(created).toHaveLength(1);
-    expect(raised.map((r) => r.dedupeKey)).toEqual(['ndr-panel:s1:last-attempt']);
-    expect(resolved).toEqual(['ndr-panel:s1:deadline']);
+    expect(raised).toHaveLength(0);
+    expect(resolved).toEqual(['ndr-panel:s1:last-attempt', 'ndr-panel:s1:deadline']);
   });
 
   it('an identical re-read writes nothing and raises nothing', async () => {
@@ -341,7 +343,7 @@ describe('NdrPanelService', () => {
     expect(resolved).toContain('ndr-panel:s1:last-attempt');
   });
 
-  it('clearFinished resolves every open key of a finished parcel', async () => {
+  it('clearFinished closes EVERY open NDR board alert, finished parcel or not', async () => {
     const { service, resolved } = svc(null);
     expect(await service.clearFinished()).toBe(2);
     expect(resolved).toEqual(['ndr-panel:s1:deadline', 'ndr-panel:s1:last-attempt']);

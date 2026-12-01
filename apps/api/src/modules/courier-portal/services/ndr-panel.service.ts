@@ -1,39 +1,22 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ShipmentStatus, SystemIssueKind, SystemIssueSeverity } from '@skydrop/db';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { SystemIssueService } from '../../system-issues/services/system-issue.service';
 import type { NdrPanelRead } from '../pages/delhivery-ndr-panel';
+import type { NdrAlertCondition } from '../../courier-shared/util/ndr-conditions';
 
 export const NDR_ALERT_PREFIX = 'ndr-panel:';
-export type NdrAlertCondition = 'last-attempt' | 'deadline';
+
+/** Why an NDR board alert was closed (2026-12-01). */
+export const MOVED_NOTE =
+  'NDR follow-ups are shown on Failed deliveries now (attempts and deadline per parcel), not on this board.';
+// The rule lives in courier-shared so the API's Failed deliveries read
+// uses the same one; re-exported here so every existing import still works.
+export { ndrAlertConditions } from '../../courier-shared/util/ndr-conditions';
+export type { NdrAlertCondition } from '../../courier-shared/util/ndr-conditions';
 
 /** One alert per shipment + condition: `ndr-panel:<shipmentId>:<condition>`. */
 export function ndrAlertKey(shipmentId: string, condition: NdrAlertCondition): string {
   return `${NDR_ALERT_PREFIX}${shipmentId}:${condition}`;
-}
-
-const FINAL: readonly ShipmentStatus[] = [
-  ShipmentStatus.DELIVERED,
-  ShipmentStatus.RTO_DELIVERED,
-  ShipmentStatus.CANCELLED,
-  ShipmentStatus.LOST,
-  ShipmentStatus.DAMAGED,
-];
-
-/** Which conditions this snapshot is in. Unreadable (null) fields never alert. */
-export function ndrAlertConditions(n: NdrPanelRead): NdrAlertCondition[] {
-  const out: NdrAlertCondition[] = [];
-  if (
-    n.attemptsFailed !== null &&
-    n.attemptsMax !== null &&
-    n.attemptsMax >= 2 &&
-    n.attemptsFailed >= 1 &&
-    n.attemptsFailed >= n.attemptsMax - 1
-  ) {
-    out.push('last-attempt');
-  }
-  if (n.deadlineDays !== null && n.deadlineDays <= 1) out.push('deadline');
-  return out;
 }
 
 type Stored = Omit<NdrPanelRead, 'reasonText'> & { reasonText: string | null };
@@ -55,9 +38,17 @@ export function ndrChanged(prev: Stored | null, next: NdrPanelRead): boolean {
 }
 
 /**
- * Insert-only store of Delhivery's NDR panel facts, and the "this parcel
- * is nearly out of attempts / out of time" alert. Runs in the portal
+ * Insert-only store of Delhivery's NDR panel facts. Runs in the portal
  * worker, after the page read.
+ *
+ * AMENDED 2026-12-01 (owner: "delivery NDR should be shown on Failed
+ * deliveries, not here"). The "last attempt left" / "deadline within 1
+ * day" condition used to raise a system issue per parcel — 73 of the 143
+ * open on the board that day, beside real alarms like money not in the
+ * books. It is work for the people deciding failed deliveries, not an
+ * alarm, so the Failed deliveries screen now reads these snapshots with
+ * the SAME rule (`courier-shared/util/ndr-conditions.ts`) and shows them
+ * there. This service no longer raises them, and closes any it raised.
  */
 @Injectable()
 export class NdrPanelService {
@@ -71,9 +62,10 @@ export class NdrPanelService {
   /** Returns true when a new snapshot row was written. Never throws. */
   async record(
     shipmentId: string,
-    awb: string,
+    // Read by the old board alert; kept so every caller stays as it is.
+    _awb: string,
     ndr: NdrPanelRead | null,
-    parcelFinal: boolean,
+    _parcelFinal: boolean,
   ): Promise<boolean> {
     // Could not read the page as an NDR page: store nothing, alert nothing.
     if (ndr === null || ndr.open === null) return false;
@@ -102,7 +94,7 @@ export class NdrPanelService {
           reasonText: ndr.reasonText ?? prev?.reasonText ?? null,
         },
       });
-      await this.alert(shipmentId, awb, ndr, parcelFinal);
+      await this.retireBoardAlerts(shipmentId);
       return true;
     } catch (err) {
       this.logger.warn(
@@ -113,64 +105,24 @@ export class NdrPanelService {
     }
   }
 
-  private async alert(
-    shipmentId: string,
-    awb: string,
-    ndr: NdrPanelRead,
-    parcelFinal: boolean,
-  ): Promise<void> {
-    const now = parcelFinal ? [] : ndrAlertConditions(ndr);
-    const all: NdrAlertCondition[] = ['last-attempt', 'deadline'];
-    for (const cond of all) {
-      const key = ndrAlertKey(shipmentId, cond);
-      if (!now.includes(cond)) {
-        await this.issues.resolveByKey(key, 'The panel no longer shows this condition');
-        continue;
-      }
-      const last = cond === 'last-attempt';
-      await this.issues.raise({
-        kind: SystemIssueKind.OTHER,
-        severity: last ? SystemIssueSeverity.MEDIUM : SystemIssueSeverity.HIGH,
-        title: last
-          ? `Delhivery NDR: last delivery attempt left (AWB ${awb})`
-          : `Delhivery NDR: deadline within 1 day (AWB ${awb})`,
-        detail: last
-          ? `Delhivery's panel shows ${ndr.attemptsFailed ?? '?'}/${ndr.attemptsMax ?? '?'} delivery attempts failed. Confirm the customer will receive it, or act on the NDR before the last attempt is spent.`
-          : `Delhivery's panel shows the NDR deadline at ${ndr.deadlineDays ?? '?'} day(s). Act on the NDR now or the parcel goes back.`,
-        source: 'courier-portal.ndr-panel',
-        dedupeKey: key,
-        metadata: {
-          shipmentId,
-          awb,
-          attemptsFailed: ndr.attemptsFailed,
-          attemptsMax: ndr.attemptsMax,
-          deadlineDays: ndr.deadlineDays,
-          remarkVerified: ndr.remarkVerified,
-        },
-        severityMayFall: true,
-      });
+  /** Close this parcel's board alerts, if any are still open. */
+  private async retireBoardAlerts(shipmentId: string): Promise<void> {
+    for (const cond of ['last-attempt', 'deadline'] as const) {
+      await this.issues.resolveByKey(ndrAlertKey(shipmentId, cond), MOVED_NOTE);
     }
   }
 
-  /** Clear alerts of parcels that are delivered / returned / gone. */
+  /**
+   * Close every open NDR board alert (AMENDED 2026-12-01). It used to close
+   * only those of finished parcels; with the alerts moved to Failed
+   * deliveries, every one left open is stale, and a parcel the worker never
+   * reads again would otherwise keep its alert forever. Still called from
+   * the same place each run, so the board empties on the next run.
+   */
   async clearFinished(): Promise<number> {
     const keys = await this.issues.openDedupeKeys(NDR_ALERT_PREFIX);
-    if (keys.length === 0) return 0;
-    const byShipment = new Map<string, string[]>();
-    for (const k of keys) {
-      const id = k.slice(NDR_ALERT_PREFIX.length).split(':')[0] ?? '';
-      byShipment.set(id, [...(byShipment.get(id) ?? []), k]);
-    }
-    const finished = await this.prisma.client.shipment.findMany({
-      where: { id: { in: [...byShipment.keys()] }, status: { in: [...FINAL] } },
-      select: { id: true },
-    });
     let cleared = 0;
-    for (const s of finished) {
-      for (const k of byShipment.get(s.id) ?? []) {
-        cleared += await this.issues.resolveByKey(k, 'The parcel is delivered or returned');
-      }
-    }
+    for (const k of keys) cleared += await this.issues.resolveByKey(k, MOVED_NOTE);
     return cleared;
   }
 }

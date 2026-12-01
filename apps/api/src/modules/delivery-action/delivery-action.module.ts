@@ -14,6 +14,7 @@ import { SellerStoreActionController } from './controllers/seller-store-action.c
 import { StoreDeliveryActionController } from './controllers/store-delivery-action.controller';
 import { DeliveryActionDecisionService } from './services/delivery-action-decision.service';
 import { DeliveryActionService } from './services/delivery-action.service';
+import { NdrWatchService } from './services/ndr-watch.service';
 import { StoreDeliveryActionService } from './services/store-delivery-action.service';
 import { SellerStoreActionDecisionService } from './services/seller-store-action-decision.service';
 import { StoreActionNotifier } from './services/store-action-notifier.service';
@@ -71,6 +72,7 @@ import { BulkModule } from '../../common/bulk/bulk.module';
     StoreActionNotifier,
     DeliveryFailedListener,
     SellerCallHistoryService,
+    NdrWatchService,
   ],
 })
 export class DeliveryActionModule {}

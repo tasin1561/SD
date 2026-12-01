@@ -36,8 +36,10 @@ import { useApiClient } from '@skydrop/auth/client';
 import {
   useDecideDeliveryAction,
   useDeliveryActionQueue,
+  useNdrWatch,
   type AdminDeliveryActionView,
 } from '@/lib/ops-hooks';
+import { NdrWatchSection, QueueNdrChips } from './ndr-watch-section';
 import { usePermission } from '@/lib/use-permission';
 import { serverVerdict } from '@/lib/server-verdict';
 import {
@@ -118,6 +120,13 @@ export function DeliveryActionsIndex(): ReactElement {
   const canDecide = usePermission('courier.ops.write');
   const [showAll, setShowAll] = useState(false);
   const queue = useDeliveryActionQueue(showAll ? undefined : 'PENDING');
+  // Delhivery's NDR facts (2026-12-01): parcels running out, shown above the
+  // queue and as chips on the queue rows they match (by waybill).
+  const ndr = useNdrWatch();
+  const ndrByAwb = useMemo(
+    () => new Map((ndr.data ?? []).flatMap((n) => (n.awbNumber ? [[n.awbNumber, n]] : []))),
+    [ndr.data],
+  );
   const decide = useDecideDeliveryAction();
 
   const [deciding, setDeciding] = useState<{
@@ -191,6 +200,17 @@ export function DeliveryActionsIndex(): ReactElement {
               text={t('deliveryActionsDeliveryActionsIndex.whatClientsHaveAskedUs')}
             />
           </span>
+        }
+      />
+
+      <NdrWatchSection
+        query={ndr}
+        inQueue={
+          new Set(
+            (queue.data ?? [])
+              .filter((r) => r.status === 'PENDING')
+              .flatMap((r) => (r.shipment?.awbNumber ? [r.shipment.awbNumber] : [])),
+          )
         }
       />
 
@@ -329,6 +349,7 @@ export function DeliveryActionsIndex(): ReactElement {
                       ) : (
                         <span className="oo-sub sk-ident">{r.shipment?.shipmentNumber ?? ''}</span>
                       )}
+                      <QueueNdrChips t={t} byAwb={ndrByAwb} awb={r.shipment?.awbNumber ?? null} />
                     </Td>
                     <Td className="oo-muted">
                       {r.seller?.companyName ?? '—'}

@@ -161,6 +161,51 @@ export const easy = defineMessages({
 
   // ── Failed deliveries (/delivery-actions) ─────────────────────────────
   'ezDelivery.shown': ['{n} shown', '{n}টি দেখানো হচ্ছে', '{n} दिख रहे हैं'],
+  'ezDelivery.ndrTitle': [
+    'Running out on Delhivery',
+    'Delhivery-তে সুযোগ শেষ হয়ে আসছে',
+    'Delhivery पर मौके खत्म हो रहे हैं',
+  ],
+  'ezDelivery.ndrInfo': [
+    "Parcels on Delhivery's NDR panel with the last delivery attempt left, or the NDR deadline today or tomorrow. Act on them before the parcel goes back: call the customer, or approve a re-attempt in the list below.\n\nRead from Delhivery's panel, so it is as fresh as the last read shown on each row. Nothing here changes the parcel.",
+    'Delhivery-র NDR প্যানেলে যে পার্সেলগুলোর শেষ ডেলিভারি চেষ্টা বাকি, বা NDR-এর শেষ সময় আজ বা কাল। পার্সেল ফেরত যাওয়ার আগে ব্যবস্থা নিন: গ্রাহককে কল করুন, বা নিচের তালিকায় আবার চেষ্টার অনুমোদন দিন।\n\nDelhivery-র প্যানেল থেকে পড়া, তাই প্রতিটি সারিতে দেখানো শেষ পড়ার সময় পর্যন্ত হালনাগাদ। এখানে কিছুই পার্সেল বদলায় না।',
+    'Delhivery के NDR पैनल पर वे पार्सल जिनका आख़िरी डिलीवरी प्रयास बचा है, या NDR की समय-सीमा आज या कल है। पार्सल लौटने से पहले कदम उठाएँ: ग्राहक को कॉल करें, या नीचे की सूची में दोबारा प्रयास मंज़ूर करें।\n\nDelhivery के पैनल से पढ़ा गया, इसलिए हर पंक्ति पर दिखाए आख़िरी पढ़ने के समय जितना ताज़ा है। यहाँ कुछ भी पार्सल नहीं बदलता।',
+  ],
+  'ezDelivery.ndrNone': [
+    'Nothing is running out on Delhivery.',
+    'Delhivery-তে কিছুই শেষ হয়ে আসছে না।',
+    'Delhivery पर कुछ भी खत्म नहीं हो रहा।',
+  ],
+  'ezDelivery.ndrCouldNotRead': [
+    "Could not read Delhivery's NDR facts.",
+    'Delhivery-র NDR তথ্য পড়া যায়নি।',
+    'Delhivery के NDR तथ्य नहीं पढ़े जा सके।',
+  ],
+  'ezDelivery.ndrLast': [
+    'Last attempt left · {failed}/{max} failed',
+    'শেষ চেষ্টা বাকি · {failed}/{max} ব্যর্থ',
+    'आख़िरी प्रयास बचा · {failed}/{max} विफल',
+  ],
+  'ezDelivery.ndrDeadlineToday': ['Deadline today', 'শেষ সময় আজ', 'समय-सीमा आज'],
+  'ezDelivery.ndrDeadlineTomorrow': ['Deadline tomorrow', 'শেষ সময় কাল', 'समय-सीमा कल'],
+  'ezDelivery.ndrRemarkNotVerified': [
+    'Remark not verified',
+    'মন্তব্য যাচাই হয়নি',
+    'टिप्पणी सत्यापित नहीं',
+  ],
+  'ezDelivery.ndrRead': [
+    'Read {ago} ago from Delhivery',
+    '{ago} আগে Delhivery থেকে পড়া',
+    '{ago} पहले Delhivery से पढ़ा',
+  ],
+  'ezDelivery.ndrInQueue': [
+    'Waiting on a decision below',
+    'নিচে সিদ্ধান্তের অপেক্ষায়',
+    'नीचे फ़ैसले की प्रतीक्षा में',
+  ],
+  'ezDelivery.ndrColParcel': ['Order', 'অর্ডার', 'ऑर्डर'],
+  'ezDelivery.ndrColState': ['Delhivery says', 'Delhivery বলছে', 'Delhivery कहता है'],
+  'ezDelivery.ndrColReason': ['Why it failed', 'কেন ব্যর্থ', 'क्यों विफल'],
   'ezDelivery.stPending': ['Waiting', 'অপেক্ষায়', 'प्रतीक्षा में'],
   'ezDelivery.stApproved': ['Approved', 'অনুমোদিত', 'स्वीकृत'],
   'ezDelivery.stExecuted': ['Sent', 'পাঠানো হয়েছে', 'भेजा गया'],

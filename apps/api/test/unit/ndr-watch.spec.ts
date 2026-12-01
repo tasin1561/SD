@@ -1,0 +1,90 @@
+/**
+ * NdrWatchService — the Failed deliveries read of Delhivery's NDR panel
+ * (2026-12-01). Same rule as the portal worker's old board alert; reads
+ * only; finished / superseded parcels never show.
+ */
+import { NdrWatchService } from '../../src/modules/delivery-action/services/ndr-watch.service';
+
+const NOW = new Date('2026-12-01T12:00:00.000Z');
+const snap = (shipmentId: string, over: Record<string, unknown> = {}) => ({
+  shipmentId,
+  open: true,
+  attemptsFailed: 1,
+  attemptsMax: 3,
+  deadlineDays: 3,
+  remarkVerified: false,
+  reasonText: null,
+  readAt: new Date('2026-12-01T06:00:00.000Z'),
+  ...over,
+});
+const ship = (id: string, n: number) => ({
+  id,
+  shipmentNumber: `SH-${n}`,
+  awbNumber: `AWB${n}`,
+  orderShipments: [{ order: { id: `o${n}`, orderNumber: `SD-${n}`, recipientName: `R${n}` } }],
+});
+
+function make(snaps: unknown[], ships: unknown[]) {
+  const findSnaps = jest.fn(async () => snaps);
+  const findShips = jest.fn(async () => ships);
+  const prisma = {
+    client: {
+      courierNdrPanelSnapshot: { findMany: findSnaps },
+      shipment: { findMany: findShips },
+    },
+  };
+  return { svc: new NdrWatchService(prisma as never), findSnaps, findShips };
+}
+
+describe('NdrWatchService.list', () => {
+  it('returns only parcels running out, with the facts and the order, most urgent first', async () => {
+    const { svc, findShips } = make(
+      [
+        snap('a', { attemptsFailed: 2 }), // last attempt left, 3 days
+        snap('b'), // 1/3 and 3 days: nothing yet
+        snap('c', { deadlineDays: 0 }), // deadline today
+        snap('d', { open: false, attemptsFailed: 2 }), // NDR closed
+        snap('e', { attemptsFailed: null, deadlineDays: null }), // unread
+      ],
+      [ship('a', 1), ship('c', 3)],
+    );
+    const rows = await svc.list(NOW);
+    expect(rows.map((r) => r.shipmentId)).toEqual(['c', 'a']);
+    expect(rows[1]).toMatchObject({
+      awbNumber: 'AWB1',
+      orderId: 'o1',
+      orderNumber: 'SD-1',
+      conditions: ['last-attempt'],
+      attemptsFailed: 2,
+      attemptsMax: 3,
+    });
+    expect(rows[0]?.conditions).toEqual(['deadline']);
+    // Only the running-out parcels are looked up, and only live ones.
+    const where = (findShips.mock.calls[0] as unknown as [{ where: Record<string, unknown> }])[0]
+      .where;
+    expect(where).toMatchObject({
+      id: { in: ['a', 'c'] },
+      supersededAt: null,
+      deletedAt: null,
+    });
+    expect(JSON.stringify(where.status)).toContain('DELIVERED');
+  });
+
+  it('a parcel the shipment read does not return (finished or superseded) is left out', async () => {
+    const { svc } = make([snap('a', { attemptsFailed: 2 })], []);
+    expect(await svc.list(NOW)).toEqual([]);
+  });
+
+  it('reads only fresh snapshots, newest per parcel, and skips the parcel read when none qualify', async () => {
+    const { svc, findSnaps, findShips } = make([snap('b')], []);
+    expect(await svc.list(NOW)).toEqual([]);
+    const arg = (
+      findSnaps.mock.calls[0] as unknown as [
+        { where: { readAt: { gte: Date } }; distinct: string[] },
+      ]
+    )[0];
+    expect(arg.distinct).toEqual(['shipmentId']);
+    expect(arg.where.readAt.gte.toISOString()).toBe('2026-11-17T12:00:00.000Z');
+    expect(findShips).not.toHaveBeenCalled();
+  });
+});

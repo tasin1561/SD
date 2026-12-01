@@ -20,6 +20,7 @@ import { StaffJwtGuard } from '../../../common/guards/staff-jwt.guard';
 import type { AuthenticatedStaff } from '../../../common/types/request';
 import { DecideDeliveryActionDto, ListDeliveryActionsQueryDto } from '../dto/delivery-action.dto';
 import { DeliveryActionDecisionService } from '../services/delivery-action-decision.service';
+import { NdrWatchService, type NdrWatchRow } from '../services/ndr-watch.service';
 
 /**
  * The operator gate (CUR-10).
@@ -34,7 +35,20 @@ import { DeliveryActionDecisionService } from '../services/delivery-action-decis
 @UseGuards(StaffJwtGuard)
 @Controller('admin/delivery-actions')
 export class AdminDeliveryActionController {
-  constructor(private readonly svc: DeliveryActionDecisionService) {}
+  constructor(
+    private readonly svc: DeliveryActionDecisionService,
+    private readonly ndrWatch: NdrWatchService,
+  ) {}
+
+  @Get('ndr-watch')
+  @RequirePermissions('orders.view')
+  @ApiOperation({
+    summary:
+      "Parcels running out on Delhivery's NDR panel (last attempt left, or deadline within a day), most urgent first. Read only.",
+  })
+  ndrWatchList(): Promise<NdrWatchRow[]> {
+    return this.ndrWatch.list();
+  }
 
   @Get()
   @RequirePermissions('orders.view')
