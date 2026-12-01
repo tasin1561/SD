@@ -10,6 +10,10 @@ prove it works) · **report** (what to write back here).
 
 ## Open
 
+_None._
+
+## Done
+
 ### 1. Release finished claims — 2026-12-01
 - **What:** go through every line under "Claimed by Claude Code" in `AGENT_LOCKS.md`. Remove each
   claim whose work is merged to `main`. Keep only work that is genuinely still in progress, and
@@ -17,7 +21,8 @@ prove it works) · **report** (what to write back here).
 - **Files:** `AGENT_LOCKS.md` (your own section only).
 - **Check:** every remaining line names unmerged work; `git log origin/main` shows the rest merged.
 - **Report:** move this task to "Done" with the commit, and list the claims you kept and why.
-
-## Done
-
-_None yet._
+- **Done 2026-12-01 by Claude Code** — the commit that adds this line. All 22 claim lines
+  released; none kept. Each pointed at merged work: PRs #32–#40 (assistant), #50 (NDR panel),
+  #51 (client NSA), #55 (repeated order refs), #56 (bulk actions A), #59 (auto-confirm minutes),
+  #60 (CSV bulk fixer), #62 (scan hold), #64 (label groups), #66 (draggable launcher),
+  #67 (track any AWB). Nothing of Claude Code's is in progress.
