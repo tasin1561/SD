@@ -262,8 +262,25 @@ fi
 # thing to get subtly wrong (a schema edit that lands without a
 # migration, a cache restored from another commit), and getting it wrong
 # is invisible until a customer-facing page breaks.
-echo "── prisma generate (always) ──"
-pnpm --filter @skydrop/db exec prisma generate
+#
+# AMENDED 2026-12-01 — still no diff gate, but no blind regenerate either.
+# `prisma generate` writes a copy of the schema it generated FROM into the
+# client it produces. So the question "is the running client stale?" can be
+# asked of the client itself: byte-compare that copy with the schema in the
+# checkout. Equal means the client was generated from exactly this schema
+# and regenerating would write the same files (17s of every deploy). Any
+# difference, a missing copy, or a client that cannot be found — including
+# a Prisma upgrade, which resolves to a fresh directory with no copy yet —
+# regenerates. Nothing here reads a diff, a marker or a cache, which is
+# what the reasoning above warns against: it reads the artifact.
+PRISMA_CLIENT_DIR="$(cd "$ROOT/packages/db" && node -e "const p=require('path');console.log(p.dirname(require.resolve('.prisma/client/package.json',{paths:[p.dirname(require.resolve('@prisma/client'))]})))" 2>/dev/null || true)"
+if [ -n "$PRISMA_CLIENT_DIR" ] &&
+  cmp -s "$PRISMA_CLIENT_DIR/schema.prisma" "$ROOT/packages/db/prisma/schema.prisma"; then
+  echo "── prisma client already built from this exact schema — skipping generate ──"
+else
+  echo "── prisma generate (client missing or built from a different schema) ──"
+  pnpm --filter @skydrop/db exec prisma generate
+fi
 
 # ── 5. Seed (idempotent, only when seed changed) ─────────────────────
 if [ "$SEED_TOUCHED" = true ]; then
