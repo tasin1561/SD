@@ -48,15 +48,6 @@ jobs:
           # commits back.
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install
-        run: pnpm install --frozen-lockfile
-
       - name: Open the SSH channel
         run: |
           mkdir -p ~/.ssh
@@ -116,6 +107,23 @@ jobs:
       # rebuilding seven apps to deploy nothing. A fallback that is
       # indistinguishable from the happy path is a fallback that hides
       # the bug it is compensating for.
+      # Node, pnpm and node_modules are needed ONLY by the fallback build
+      # below (2026-12-01). The normal path ships CI's archives and every
+      # later step is tar, grep and ssh, so setting them up on every deploy
+      # cost ~15s, most of it restoring a 278 MB pnpm store nothing used.
+      # Same condition as the fallback, so the two cannot disagree.
+      - uses: pnpm/action-setup@v4
+        if: steps.artifact.outcome != 'success'
+      - uses: actions/setup-node@v4
+        if: steps.artifact.outcome != 'success'
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        if: steps.artifact.outcome != 'success'
+        run: pnpm install --frozen-lockfile
+
       - name: Build (only if CI's artifact was unavailable)
         if: steps.artifact.outcome != 'success'
         env:
@@ -204,11 +212,16 @@ jobs:
           attempt=1
           while :; do
             set +e
-            tar -cz -C out . | ssh droplet "
+            # Plain tar, no -z (2026-12-01): every file in out/ is already a
+            # .tgz, so gzipping the stream again cost CPU at both ends for
+            # no smaller upload. The echo dates the end of the transfer in
+            # the log, so the next look at this step can see upload time.
+            tar -c -C out . | ssh droplet "
               set -e
               D=~/app/.deploy-incoming/${SHA}
               rm -rf \$D && mkdir -p \$D
-              tar -xz -C \$D
+              tar -x -C \$D
+              echo \"── archives received: \$(du -sh \$D | cut -f1) ──\"
               cd ~/app && bash scripts/deploy.sh ${SHA}
             " 2> >(tee ship.err >&2)
             status=$?
