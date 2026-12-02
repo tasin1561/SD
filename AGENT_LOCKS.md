@@ -11,9 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-Every earlier claim was for work now merged to `main` (released 2026-12-01).
-
-- `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `scripts/deploy.sh` — 2026-12-01 — faster push-to-live, PRs #76 (Next build cache), #77 (leaner deploy), #78 (Markdown-only commits); released when all three merge
+_None. Every earlier claim was for work now merged to `main` (pipeline PRs #76–#78 merged and released 2026-12-02)._
 
 ## Claimed by Claude Code
 
