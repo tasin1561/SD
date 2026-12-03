@@ -44,6 +44,17 @@
   top: calc(env(safe-area-inset-top) + var(--sp-4));
   right: calc(env(safe-area-inset-right) + var(--sp-4));
 }
+/* Phones: room for the language + theme switches above the page (live
+   3 Dec 2026). Together they end 66px down; a page taller than the
+   screen starts at the 48px top padding, so on a 390px iPhone the client
+   portal's "Skydrop" sat 18px UNDER them. 88px clears them at every
+   phone width. Wider screens keep 48px: the corner sits beside the card,
+   not over it. */
+@media (max-width: 40rem) {
+  .sk-signin {
+    padding-top: calc(env(safe-area-inset-top) + 5.5rem);
+  }
+}
 .sk-signin__main {
   position: relative;
   z-index: 1;
