@@ -113,6 +113,7 @@ function fakePortal(o: Opts = {}) {
   };
   const gotos: string[] = [];
   const clicks: string[] = [];
+  const centred: string[] = [];
   const writes: string[] = [];
   const reg = new Map<string, El>();
   let seq = 0;
@@ -294,6 +295,11 @@ function fakePortal(o: Opts = {}) {
     },
     locator: (sel: string) => ({
       first: () => ({
+        // `centre`: scrolled into the middle of its box before each click.
+        evaluate: async () => {
+          const id = /data-sd-probe="([^"]+)"/.exec(sel)?.[1] ?? '';
+          centred.push(reg.get(id)?.label ?? id);
+        },
         click: async () => {
           const id = /data-sd-probe="([^"]+)"/.exec(sel)?.[1] ?? '';
           const el = reg.get(id);
@@ -331,7 +337,7 @@ function fakePortal(o: Opts = {}) {
   const explore = () => make().explore();
   const readForCheck = (option: RegExp) =>
     make().readForInvoiceCheck({ wanted: () => true, option });
-  return { explore, readForCheck, gotos, clicks, writes };
+  return { explore, readForCheck, gotos, clicks, centred, writes };
 }
 
 describe('menuItemsOnly', () => {
@@ -391,6 +397,15 @@ describe('DelhiveryBillingPage', () => {
     // The 90-day rows drew: more than the default month's.
     expect(r.invoiceList?.parsedRows.length).toBeGreaterThan(DEFAULT_ROWS.length);
     expect(f.writes).toEqual([]);
+  });
+
+  it('scrolls each control into the middle of its box before clicking it', async () => {
+    // 3 Dec 2026: the /v2 list scrolls under a sticky header, and a Download
+    // scrolled past the top was covered — two of seventeen invoices failed.
+    const f = fakePortal({});
+    await f.explore();
+    expect(f.clicks.length).toBeGreaterThan(0);
+    for (const label of f.clicks) expect(f.centred).toContain(label);
   });
 
   it('falls back to the default range when "Last 90 days" never draws, and says so', async () => {

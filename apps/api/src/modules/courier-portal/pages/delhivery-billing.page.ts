@@ -518,6 +518,13 @@ function rowTriggerJs(key: string): string {
       var hit = false;
       for (var c = 0; c < cells.length; c++) { if (clip(cells[c].innerText, 200) === key) { hit = true; break; } }
       if (!hit) continue;
+      /* Into the middle of its own scroll box first. The /v2 lists scroll
+         inside a box under a sticky header, and a row scrolled out of it
+         keeps its size but is COVERED — a click then lands on the header
+         or times out. Seen live 3 Dec 2026: two of seventeen invoices,
+         "could not be clicked" / "no Download control". Moves only our
+         own view; it clicks nothing. */
+      if (rows[i].scrollIntoView) rows[i].scrollIntoView({ block: 'center', inline: 'nearest' });
       var best = null; var bestLabel = ''; var bestPtr = false;
       var els = rows[i].querySelectorAll('*');
       for (var e = 0; e < els.length; e++) {
@@ -1241,6 +1248,7 @@ export class DelhiveryBillingPage {
       return false;
     }
     try {
+      await this.centre(id);
       await this.page.locator(`[data-sd-probe="${id}"]`).first().click({ timeout: 10_000 });
       return true;
     } catch (err) {
@@ -1812,6 +1820,28 @@ export class DelhiveryBillingPage {
    * does not allow — recorded, never thrown, because a refusal is a
    * finding and the rest of the run is still worth having.
    */
+  /**
+   * Scroll a tagged control into the MIDDLE of whatever box it scrolls in.
+   * Playwright's own scrolling brings it just into view, which in a /v2
+   * list can still be under the sticky header that covers the box's top
+   * edge (3 Dec 2026). Never a click; a failure here is left to the click.
+   */
+  private async centre(id: string): Promise<void> {
+    try {
+      await this.page
+        .locator(`[data-sd-probe="${id}"]`)
+        .first()
+        .evaluate((el) =>
+          (el as unknown as { scrollIntoView(o: object): void }).scrollIntoView({
+            block: 'center',
+            inline: 'nearest',
+          }),
+        );
+    } catch {
+      // Left to the click itself, which scrolls on its own.
+    }
+  }
+
   private async guardedClick(id: string): Promise<boolean> {
     const info = await this.dom.candidate(id);
     if (info === null) return false;
@@ -1821,6 +1851,7 @@ export class DelhiveryBillingPage {
       return false;
     }
     try {
+      await this.centre(id);
       await this.page.locator(`[data-sd-probe="${id}"]`).first().click({ timeout: 10_000 });
       return true;
     } catch (err) {

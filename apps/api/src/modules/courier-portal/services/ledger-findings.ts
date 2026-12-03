@@ -135,5 +135,14 @@ export async function raiseLedgerFindings(
         incomplete: result.incomplete.slice(0, 25).map((p) => ({ ...p })),
       },
     });
+  } else if (!result.dryRun) {
+    // Nothing short any more: close it. Raised and never cleared until
+    // 3 Dec 2026, so "70 parcels net below zero" — an artefact of a week
+    // of seven-day reads — outlived the 90-day read that netted them all.
+    // Not on a dry run: SHADOW nets against a ledger it did not write.
+    await issues.resolveByKey(
+      `wallet-negative-net:${account.id}`,
+      `A full read of ${account.label}'s ledger nets every one of our parcels at zero or more.`,
+    );
   }
 }
