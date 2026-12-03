@@ -15,4 +15,4 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by Claude Code
 
-_None. Every earlier claim was for work now merged to `main` (released 2026-12-01, AGENT_TASKS task 1)._
+- `apps/api/src/modules/warehouse-bulk-override/**` (NEW), `apps/api/src/modules/warehouse-pack/warehouse-pack.module.ts` (one `exports` line), `apps/api/src/app.module.ts` (one import line), `apps/api/test/unit/warehouse-bulk-override*.spec.ts`, `packages/api-client/src/endpoints/warehouse-bulk-override.ts` + index export (additive), `docs/invariants/labels-scanning.md` (one dated owner amendment to LBL-4) — 2026-12-03 — OWNER-DIRECT: super-admin bulk pack + bulk handover, server only (branch `feat/warehouse-bulk-override`). The Pack station / Handover buttons are cloud's.
