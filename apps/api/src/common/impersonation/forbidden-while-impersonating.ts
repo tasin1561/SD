@@ -418,6 +418,62 @@ const COMPILED: ReadonlyArray<{ readonly route: ForbiddenRoute; readonly re: Reg
     ),
   }));
 
+/**
+ * ── THE ONE OWNER EXCEPTION (owner, 2026-12-03) ─────────────────────
+ * "allow this": a team invitation sent from inside a client's account.
+ * Nobody at Skydrop could add a member for a client at all — the deny
+ * list refuses it in a session and no staff-side route exists — and the
+ * owner chose this exception over building one.
+ *
+ * It is as narrow as it can be said:
+ *  - ONLY the routes below, each EXACT: sending, resending and cancelling
+ *    a team invitation. Role changes and removing a member stay refused.
+ *  - ONLY in a WRITE session (`refusalFor` refuses every mutation of a
+ *    read-only one first), and ONLY when the staff member who opened it
+ *    holds a super-admin role — checked by the GUARD, from the database,
+ *    on every request, never from the session row.
+ *  - Every use writes its own HIGH audit row beside the invitation's.
+ *
+ * Matched like the deny list — case-insensitively, one trailing slash
+ * stripped — but always with a `$`: an ALLOW list over-matching is the
+ * dangerous direction, the mirror image of the deny list's.
+ */
+const SUPER_ADMIN_SESSION_MAY: readonly ForbiddenRoute[] = [
+  { method: 'POST', prefix: '/seller/team/invitations', why: 'invite' },
+  { method: 'POST', prefix: '/seller/team/invitations/:id/resend', why: 'resend' },
+  { method: 'DELETE', prefix: '/seller/team/invitations/:id', why: 'cancel' },
+  { method: 'POST', prefix: '/store/team/invitations', why: 'invite' },
+  { method: 'POST', prefix: '/store/team/invitations/:id/resend', why: 'resend' },
+  { method: 'POST', prefix: '/store/team/invitations/:id/revoke', why: 'cancel' },
+];
+
+const SUPER_ADMIN_COMPILED: readonly RegExp[] = SUPER_ADMIN_SESSION_MAY.map(
+  (route) =>
+    new RegExp(
+      '^' +
+        route.prefix
+          .split('/')
+          .map((seg) =>
+            seg.startsWith(':') ? '[^/]+' : seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+          )
+          .join('/') +
+        '$',
+      'i',
+    ),
+);
+
+/**
+ * Whether this refused request is one a SUPER ADMIN's write session may
+ * make anyway. Says nothing about who is asking — the guard checks that.
+ */
+export function superAdminSessionMay(method: string, path: string): boolean {
+  const verb = method.toUpperCase();
+  const candidate = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+  return SUPER_ADMIN_SESSION_MAY.some(
+    (route, i) => route.method === verb && (SUPER_ADMIN_COMPILED[i]?.test(candidate) ?? false),
+  );
+}
+
 export function refusalFor(method: string, path: string, mayWrite: boolean): string | null {
   if (!isMutating(method)) return null;
   if (!mayWrite) {

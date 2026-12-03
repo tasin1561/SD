@@ -2,6 +2,7 @@ import {
   FORBIDDEN_WHILE_IMPERSONATING,
   isMutating,
   refusalFor,
+  superAdminSessionMay,
 } from '../../src/common/impersonation/forbidden-while-impersonating';
 
 /**
@@ -363,5 +364,47 @@ describe('refusalFor: what a support session may never do', () => {
         expect(shadower).toBeUndefined();
       }
     });
+  });
+});
+
+describe('the one owner exception: team invitations in a super admin’s session (2026-12-03)', () => {
+  it('names exactly the six invitation routes', () => {
+    for (const [m, p] of [
+      ['POST', '/seller/team/invitations'],
+      ['POST', '/seller/team/invitations/0190-abc/resend'],
+      ['DELETE', '/seller/team/invitations/0190-abc'],
+      ['POST', '/store/team/invitations'],
+      ['POST', '/store/team/invitations/0190-abc/resend'],
+      ['POST', '/store/team/invitations/0190-abc/revoke'],
+    ] as const) {
+      expect(superAdminSessionMay(m, p)).toBe(true);
+      // ...and every one of them is still on the deny list for anybody else.
+      expect(refusalFor(m, p, true)).not.toBeNull();
+    }
+  });
+
+  it('matches whatever case the caller typed, and one trailing slash', () => {
+    expect(superAdminSessionMay('post', '/SELLER/Team/Invitations')).toBe(true);
+    expect(superAdminSessionMay('POST', '/seller/team/invitations/')).toBe(true);
+  });
+
+  it('never stretches to roles, members, other methods or anything beneath an entry', () => {
+    for (const [m, p] of [
+      ['PATCH', '/seller/team/members/m1/roles'],
+      ['PATCH', '/seller/team/members/m1/role'],
+      ['DELETE', '/seller/team/members/m1'],
+      ['POST', '/seller/roles'],
+      ['PATCH', '/store/team/members/m1/roles'],
+      ['DELETE', '/seller/team/invitations'],
+      ['PUT', '/seller/team/invitations'],
+      ['POST', '/seller/team/invitations-x'],
+      ['POST', '/seller/team/invitations/a/resend/x'],
+      ['POST', '/seller/team/invitations/a/b/resend'],
+      ['POST', '/seller/team/invitations//'],
+      ['POST', '/seller/api-keys'],
+      ['POST', '/seller/reseller-stores'],
+    ] as const) {
+      expect(superAdminSessionMay(m, p)).toBe(false);
+    }
   });
 });

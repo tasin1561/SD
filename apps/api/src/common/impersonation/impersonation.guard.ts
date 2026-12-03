@@ -13,7 +13,7 @@ import { AuditLogService } from '../../modules/auth-common/services/audit-log.se
 import { ImpersonationService } from '../../modules/impersonation/services/impersonation.service';
 import { currentImpersonation } from './impersonation-context';
 import { SKIP_IMPERSONATION_GATE_KEY } from './skip-impersonation-gate.decorator';
-import { isMutating, refusalFor } from './forbidden-while-impersonating';
+import { isMutating, refusalFor, superAdminSessionMay } from './forbidden-while-impersonating';
 
 /**
  * The server-side half of "read-only by default, and never these
@@ -86,7 +86,36 @@ export class ImpersonationGuard implements CanActivate {
     // app, so `req.path` is already the path the list names.
     const path = req.path;
     const mutating = isMutating(req.method);
-    const refusal = refusalFor(req.method, path, imp.mayWrite);
+    let refusal = refusalFor(req.method, path, imp.mayWrite);
+
+    // THE ONE OWNER EXCEPTION (2026-12-03): a team invitation, in a WRITE
+    // session opened by a super admin. The route test is pure and comes
+    // first, so every other request pays nothing; the role is read from
+    // the database on each use. See `superAdminSessionMay`.
+    if (
+      refusal !== null &&
+      imp.mayWrite &&
+      superAdminSessionMay(req.method, path) &&
+      (await this.sessions.staffIsSuperAdmin(imp.staffUserId))
+    ) {
+      refusal = null;
+      await this.audit.log({
+        actorType: imp.subject.kind === 'SELLER' ? ActorType.SELLER : ActorType.STORE,
+        sellerId: imp.subject.kind === 'SELLER' ? imp.subject.id : null,
+        action: 'impersonation.super_admin_exception',
+        entityType: 'impersonation_session',
+        entityId: imp.sessionId,
+        metadata: {
+          subjectKind: imp.subject.kind,
+          subjectId: imp.subject.id,
+          path,
+          method: req.method,
+          why: 'A team invitation from inside the account, allowed because a super admin opened this session.',
+        },
+        // HIGH: it is the deny list being stepped over, on purpose.
+        severity: 'HIGH',
+      });
+    }
 
     /*
       ── COUNTING, AND WHY IT IS NOT AWAITED ─────────────────────────

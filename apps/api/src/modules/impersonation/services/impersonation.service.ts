@@ -869,6 +869,24 @@ export class ImpersonationService implements ImpersonationHandoffExchange {
     await Promise.allSettled([...this.inFlight]);
   }
 
+  /**
+   * Whether the staff member behind a session holds a super-admin role
+   * NOW — read from their roles on every call, never from the session
+   * row, so a role taken away mid-session takes the exception with it.
+   * Used for the one owner exception in `forbidden-while-impersonating.ts`.
+   */
+  async staffIsSuperAdmin(staffUserId: string): Promise<boolean> {
+    const hit = await this.prisma.client.staffUser.findFirst({
+      where: {
+        id: staffUserId,
+        deletedAt: null,
+        roles: { some: { role: { isSuperAdmin: true, deletedAt: null } } },
+      },
+      select: { id: true },
+    });
+    return hit !== null;
+  }
+
   noteRequest(sessionId: string, mutating: boolean): Promise<void> {
     const work = this.countRequest(sessionId, mutating);
     this.inFlight.add(work);
