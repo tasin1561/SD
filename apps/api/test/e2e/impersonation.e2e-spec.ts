@@ -664,8 +664,44 @@ describe('support impersonation (e2e)', () => {
       },
       { path: '/seller/wallet/withdrawal-requests', body: { amountInr: '100.00' } },
       { path: '/seller/roles', body: { name: 'Snoop', permissions: [] } },
-      { path: '/seller/team/invitations', body: { email: 'nope@example.test', roleKeys: ['ops'] } },
+      // `/seller/team/invitations` left this list on 2026-12-03: `admin` is a
+      // SUPER ADMIN, and a super admin's write session may now invite (the one
+      // owner exception, IMP-4). Pinned both ways in the two tests below.
     ];
+
+    it('still refuses a team invitation to a writer who is NOT a super admin', async () => {
+      const writer = await signInStaff({ roleId: roleIdImpersonateWrite });
+      const { cookie } = await enter(
+        writer,
+        { kind: 'SELLER', id: seller.sellerId },
+        { mayWrite: true },
+      );
+      const res = await request(h.baseUrl)
+        .post('/seller/team/invitations')
+        .set('Cookie', cookie)
+        .send({ email: 'nope@example.test', roleKeys: ['ops'] });
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('FORBIDDEN_WHILE_IMPERSONATING');
+    });
+
+    it('lets a SUPER ADMIN’s write session reach the invitation route, and audits it HIGH', async () => {
+      const { cookie } = await enter(
+        admin,
+        { kind: 'SELLER', id: seller.sellerId },
+        { mayWrite: true },
+      );
+      const res = await request(h.baseUrl)
+        .post('/seller/team/invitations')
+        .set('Cookie', cookie)
+        .send({ email: 'nope@example.test', roleKeys: ['ops'] });
+      // Past the guard: whatever the route answers, it is not the refusal.
+      expect(res.body.code).not.toBe('FORBIDDEN_WHILE_IMPERSONATING');
+      const row = await h.prisma.auditLog.findFirstOrThrow({
+        where: { action: 'impersonation.super_admin_exception' },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(row.severity).toBe('HIGH');
+    });
 
     it.each(SELLER_FORBIDDEN)('refuses POST $path', async ({ path, body }) => {
       const { cookie } = await enter(
