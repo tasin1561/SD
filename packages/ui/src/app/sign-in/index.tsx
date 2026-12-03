@@ -62,6 +62,17 @@ export function SignInFrame({
           </div>
         </div>
         {children}
+        {/* "Built by solustation" — one quiet line under the cards (owner, 2026-12-03: very small, so
+            clients never mind it). Plain text link, no logo, no script. */}
+        <p className="sk-signin__credit">
+          <a
+            href="https://solustation.site/?utm_source=skydrop.global&utm_medium=signin_credit&utm_campaign=built_by"
+            target="_blank"
+            rel="noopener"
+          >
+            Built by <b>solustation</b>
+          </a>
+        </p>
       </main>
     </div>
   );
