@@ -131,7 +131,12 @@ export function SystemIssuesIndex({
     ? t('systemIssuesSystemIssuesIndex.needsAPerson')
     : t('systemIssuesSystemIssuesIndex.systemIssues');
 
-  const mayResolve = usePermission(keys.resolve);
+  // Each list closes with its OWN key. Both asked by name (not through
+  // `keys`) so the page-permission check can read them; the hook order
+  // stays fixed whichever list this is.
+  const mayResolveOperations = usePermission('issues.operations.resolve');
+  const mayResolveSystem = usePermission('issues.system.resolve');
+  const mayResolve = isOps ? mayResolveOperations : mayResolveSystem;
   // Telling people about issues nobody was told of still reaches real
   // people across both lists, so it keeps the settings-manage gate the
   // endpoint carries.
