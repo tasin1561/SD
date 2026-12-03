@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/courier-delhivery/services/delhivery-document.service.ts`, `apps/api/src/modules/courier-portal/pages/delhivery-billing.page.ts`, `apps/api/test/unit/delhivery-document-404.spec.ts` — 2026-12-03 — System issues: document 404, empty Debit notes tab
+_None. Every earlier claim was for work now merged to `main` (document 404 + empty notes, 7f35537d, released 2026-12-03)._
 
 ## Claimed by Claude Code
 
