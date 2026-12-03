@@ -60,14 +60,37 @@ export class DelhiveryDocumentService {
       };
     }
 
-    const raw = await this.http.request<Record<string, unknown>>({
-      actor,
-      method: 'GET',
-      path:
-        `/api/rest/fetch/pkg/document/?doc_type=${encodeURIComponent(docType)}` +
-        `&waybill=${encodeURIComponent(awbNumber)}`,
-      endpoint: 'document',
-    });
+    let raw: Record<string, unknown>;
+    try {
+      raw = await this.http.request<Record<string, unknown>>({
+        actor,
+        method: 'GET',
+        path:
+          `/api/rest/fetch/pkg/document/?doc_type=${encodeURIComponent(docType)}` +
+          `&waybill=${encodeURIComponent(awbNumber)}`,
+        endpoint: 'document',
+      });
+    } catch (err) {
+      // Delhivery answers HTTP 404 when the document does not exist for
+      // that waybill — no signature on a parcel never delivered, a POD not
+      // yet uploaded. That is the same answer as "no URL in the body"
+      // below, not a fault: until 3 Dec 2026 it surfaced as an unhandled
+      // 500 on GET /admin/courier-ops/shipments/:id/document and an
+      // API_ERROR on the System issues board. Every other failure still
+      // throws.
+      if ((err as { status?: unknown }).status !== 404) throw err;
+      this.logger.log(
+        { awbNumber, docType },
+        'Delhivery has no such document for this waybill (HTTP 404)',
+      );
+      return {
+        awbNumber,
+        docType,
+        url: null,
+        message: 'Delhivery has no such document for this waybill yet',
+        raw: null,
+      };
+    }
 
     // Delhivery is inconsistent about where the URL lands, so check the
     // plausible keys rather than assuming one.

@@ -429,7 +429,18 @@ const TABLES_JS = `(function () { ${LIB}
       var gridRows = Array.prototype.slice.call(body.querySelectorAll('div')).filter(function (d) {
         return d.children.length === n && isGrid(d);
       });
-      if (gridRows.length === 0) continue;
+      if (gridRows.length === 0) {
+        /* An EMPTY list is still a list: their /v2 tab with nothing in it
+           draws the header and "No records found" beneath it, and no rows.
+           Skipping it read as "no table", so the Debit notes tab — 0 notes
+           — was reported every night as "could not be read" (3 Dec 2026).
+           Only with their empty-state words, so a header still waiting for
+           its rows is not taken for an empty list. */
+        if (/no (records|data|results)|nothing (here|to show)/i.test(body.innerText || '')) {
+          out.push({ headers: labels, rowCount: 0, rows: [] });
+        }
+        continue;
+      }
       var gr = [];
       for (var k = 0; k < gridRows.length && k < 80; k++) {
         gr.push(rowOut(gridRows[k], Array.prototype.slice.call(gridRows[k].children)));
