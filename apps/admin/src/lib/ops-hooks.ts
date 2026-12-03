@@ -4555,6 +4555,8 @@ export interface WalletSyncRunAccount {
   readonly label: string;
   readonly courierAccountId: string;
   readonly error: string | null;
+  /** READ / CHALLENGE / FAILED as the sync recorded it; null on runs before it was sent. */
+  readonly outcome?: string | null;
   readonly fileBytes: number | null;
   readonly rowsRead: number | null;
   readonly awbsInFile: number | null;

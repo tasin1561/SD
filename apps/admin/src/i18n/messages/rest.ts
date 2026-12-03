@@ -39,6 +39,14 @@ export const rest = defineMessages({
   'costSyncCostSyncIndex.partlyFailed': ['Partly failed', 'আংশিক ব্যর্থ'],
   'costSyncCostSyncIndex.worked': ['Worked', 'কাজ করেছে'],
   'costSyncCostSyncIndex.workedDryRun': ['Worked (dry run)', 'কাজ করেছে (ড্রাই রান)'],
+  'costSyncCostSyncIndex.skippedSignInChallenge': [
+    'Skipped — sign-in check open',
+    'বাদ পড়েছে — সাইন-ইন যাচাই খোলা',
+  ],
+  'costSyncCostSyncIndex.notOpenedChallengeOpen': [
+    'Not opened: a Delhivery sign-in check was still open on Needs a person, so nothing was read this night.',
+    'খোলা হয়নি: "Needs a person"-এ Delhivery সাইন-ইন যাচাই তখনও খোলা ছিল, তাই এই রাতে কিছুই পড়া হয়নি।',
+  ],
   'costSyncShiprocketCostSection.freightNotInvoicedYetOrder': [
     '· Freight not invoiced yet: {value} order(s), {money} — normal until a parcel’s charges finalise',
     '· ফ্রেইট এখনও ইনভয়েস হয়নি: {value}টি অর্ডার, {money} — পার্সেলের চার্জ চূড়ান্ত না হওয়া পর্যন্ত স্বাভাবিক',

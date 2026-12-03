@@ -71,9 +71,15 @@ function fmtDay(iso: string | null): string {
   return new Date(iso).toLocaleDateString(pageDateTag(), { day: '2-digit', month: 'short' });
 }
 
+/** Skipped because a Delhivery sign-in challenge was open — nothing was read. */
+function skippedForChallenge(a: WalletSyncRunAccount): boolean {
+  return a.outcome === 'CHALLENGE' && a.error === null;
+}
+
 function runTone(run: WalletSyncRun): 'delivered' | 'pending' | 'failed' {
   if (!run.ok) return 'failed';
   if (run.skipped !== null) return 'pending';
+  if (run.accounts.some(skippedForChallenge)) return 'pending';
   return run.accounts.some((a) => a.error !== null) ? 'pending' : 'delivered';
 }
 
@@ -82,6 +88,10 @@ function runLabel(t: Translate<MessageKey>, run: WalletSyncRun): string {
   if (run.skipped === 'DISABLED') return t('costSyncCostSyncIndex.switchedOff');
   if (run.skipped === 'NO_ACCOUNTS') return t('costSyncCostSyncIndex.noAccounts');
   if (run.accounts.some((a) => a.error !== null)) return t('costSyncCostSyncIndex.partlyFailed');
+  // No error and no rows: the account was never opened. Saying "Worked"
+  // here is what hid five weeks of skipped nights (28 Oct – 3 Dec 2026).
+  if (run.accounts.some(skippedForChallenge))
+    return t('costSyncCostSyncIndex.skippedSignInChallenge');
   return run.wrote ? t('costSyncCostSyncIndex.worked') : t('costSyncCostSyncIndex.workedDryRun');
 }
 
@@ -196,6 +206,18 @@ function AccountResult({ account: a }: { readonly account: WalletSyncRunAccount 
             only part that says what to check. */}
         <p className="af-small">{a.error}</p>
         <FailureArtifact artifact={a.failureArtifact} />
+      </div>
+    );
+  }
+
+  if (skippedForChallenge(a)) {
+    return (
+      <div className="af-inner" data-tone="warn">
+        <p className="af-title cs-with-icon">
+          <AlertTriangle size={14} aria-hidden className="af-warn" />
+          {a.label}
+        </p>
+        <p className="af-small">{t('costSyncCostSyncIndex.notOpenedChallengeOpen')}</p>
       </div>
     );
   }

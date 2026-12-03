@@ -28,6 +28,13 @@ export interface WalletSyncRunAccount {
   readonly label: string;
   readonly courierAccountId: string;
   readonly error: string | null;
+  /**
+   * What the run did for this account — READ, CHALLENGE, FAILED — as the
+   * sync recorded it. Without it a night SKIPPED for an open sign-in
+   * challenge (no error, no rows) read as "Worked" on /cost-sync, every
+   * night from 28 October to 3 December 2026.
+   */
+  readonly outcome: string | null;
   readonly fileBytes: number | null;
   readonly rowsRead: number | null;
   readonly awbsInFile: number | null;
@@ -355,6 +362,7 @@ function toAccount(raw: unknown): WalletSyncRunAccount {
     label: str(a, 'label') ?? 'Unnamed account',
     courierAccountId: str(a, 'courierAccountId') ?? '',
     error: str(a, 'error'),
+    outcome: str(a, 'outcome'),
     fileBytes: num(a, 'fileBytes'),
     coveredDays: num(a, 'coveredDays'),
     rangeApplied: bool(a, 'rangeApplied'),
