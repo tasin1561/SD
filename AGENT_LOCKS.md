@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-_None. Every earlier claim was for work now merged to `main` (pipeline PRs #76–#78 merged and released 2026-12-02)._
+- `apps/api/src/modules/courier-portal/services/{portal-session,wallet-sync,delhivery-invoice-check}.service.ts`, `…/services/challenge-hold.ts`, their unit specs — 2026-12-03 — a stale Delhivery sign-in challenge no longer stops the cost sync and invoice check for good
 
 ## Claimed by Claude Code
 
