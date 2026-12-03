@@ -53,5 +53,7 @@ import { CatalogReadModule } from '../catalog-read/catalog-read.module';
     PackBoxExpiryWorker,
     StaffJwtGuard,
   ],
+  // Super-admin bulk pack runs the same force-complete per parcel (2026-12-03).
+  exports: [PackService],
 })
 export class WarehousePackModule {}

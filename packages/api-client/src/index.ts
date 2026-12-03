@@ -296,3 +296,10 @@ export type {
   PrintLabelGroupsRequest,
   PrintLabelGroupsResult,
 } from './endpoints/warehouse-label-groups';
+export type {
+  WarehouseBulkAccess,
+  WarehouseBulkPackRequest,
+  WarehouseBulkHandoverRequest,
+  WarehouseBulkItem,
+  WarehouseBulkResult,
+} from './endpoints/warehouse-bulk-override';

@@ -261,6 +261,13 @@ export class DispatchHandoffService {
     awbNumber: string,
     staffId: string,
     ctx?: ClientContext,
+    /**
+     * Super-admin BULK handover (2026-12-03) only: a parcel already with
+     * the courier is a re-click converging, not a second box at the door,
+     * so it is refused as ALREADY_HANDED_OVER instead of raising the
+     * SCAN-1 duplicate hold. Default off — every scan path is unchanged.
+     */
+    opts?: { readonly alreadyHandedIsSkip?: boolean },
   ): Promise<HandoverScanResult> {
     // Blocked operators stop at the DOOR, before the lookup: the stop is
     // about the pile, not only about the box that caused it.
@@ -300,6 +307,12 @@ export class DispatchHandoffService {
 
     // Already gone — the duplicate this whole mechanism exists for.
     if (shipment.status === ShipmentStatus.HANDED_TO_COURIER) {
+      if (opts?.alreadyHandedIsSkip === true) {
+        throw new ConflictException({
+          code: 'ALREADY_HANDED_OVER',
+          message: 'Already with the courier',
+        });
+      }
       await this.scanBlock.refuseDuplicate({
         flow: 'HANDOVER',
         staffId,

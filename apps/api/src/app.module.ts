@@ -54,6 +54,7 @@ import { CourierSharedModule } from './modules/courier-shared/courier-shared.mod
 import { CourierDelhiveryModule } from './modules/courier-delhivery/courier-delhivery.module';
 import { CourierAwbModule } from './modules/courier-awb/courier-awb.module';
 import { CourierDispatchModule } from './modules/courier-dispatch/courier-dispatch.module';
+import { WarehouseBulkOverrideModule } from './modules/warehouse-bulk-override/warehouse-bulk-override.module';
 import { CourierManualPlacementModule } from './modules/courier-manual-placement/courier-manual-placement.module';
 import { CourierEscalationModule } from './modules/courier-escalation/courier-escalation.module';
 import { CourierNdrRunnerModule } from './modules/courier-ndr-runner/courier-ndr-runner.module';
@@ -217,6 +218,7 @@ import { WarehousePrintingModule } from './modules/warehouse-printing/warehouse-
     CourierDelhiveryModule,
     CourierAwbModule,
     CourierDispatchModule,
+    WarehouseBulkOverrideModule,
     CourierManualPlacementModule,
     CourierOpsModule,
     CourierCostSyncModule,
