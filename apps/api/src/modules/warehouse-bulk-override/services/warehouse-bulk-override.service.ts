@@ -90,11 +90,15 @@ export class WarehouseBulkOverrideService {
         // force path never opens one, so the hold is checked here.
         await this.scanBlock.assertParcelNotOnHold(shipmentId, 'PACK');
         const r = await this.pack.complete(shipmentId, input.staffId, input.ctx, undefined, reason);
-        return r.alreadyComplete ? 'Already packed' : undefined;
+        // Counted as SKIPPED, not DONE: `done` says what THIS click packed.
+        if (r.alreadyComplete) {
+          throw new ConflictException({ code: 'ALREADY_PACKED', message: 'Already packed' });
+        }
+        return undefined;
       },
     );
-    return this.finish('pack', out, input.staffId, {
-      reason: input.reason,
+    return this.finish('pack', out, input.staffId, input.idempotencyKey, {
+      reason: input.reason.trim(),
     });
   }
 
@@ -152,11 +156,18 @@ export class WarehouseBulkOverrideService {
             message: 'This parcel has no waybill to hand over',
           });
         }
-        await this.handoff.recordHandoverScan(s.awbNumber, input.staffId, input.ctx);
+        // The pre-check above is a read, not a guard: if another scan wins
+        // the race in between, the option turns the duplicate-box hold
+        // into a plain ALREADY_HANDED_OVER skip.
+        await this.handoff.recordHandoverScan(s.awbNumber, input.staffId, input.ctx, {
+          alreadyHandedIsSkip: true,
+        });
         return undefined;
       },
     );
-    return this.finish('handover', out, input.staffId, { courierCode: input.courierCode });
+    return this.finish('handover', out, input.staffId, input.idempotencyKey, {
+      courierCode: input.courierCode,
+    });
   }
 
   private async assertSuperAdmin(staffId: string): Promise<void> {
@@ -173,24 +184,43 @@ export class WarehouseBulkOverrideService {
     action: 'pack' | 'handover',
     out: BulkResult,
     staffId: string,
+    idempotencyKey: string,
     extra: Record<string, string>,
   ): Promise<WarehouseBulkResponse> {
+    const auditAction = action === 'pack' ? 'warehouse.bulk_pack' : 'warehouse.bulk_handover';
     const results: WarehouseBulkItem[] = out.results.map((r) => ({
       shipmentId: r.orderId,
       outcome: r.outcome,
       ...(r.code === undefined ? {} : { code: r.code }),
       ...(r.message === undefined ? {} : { message: r.message }),
     }));
-    if (!out.replayed) {
+    /*
+      Retry-safe: the runner stores the result BEFORE this row is written,
+      so a failed write followed by a retry comes back `replayed`. A
+      replay therefore writes the row too, unless one with this click's
+      key already exists — never zero rows, never two.
+    */
+    const alreadyAudited =
+      out.replayed &&
+      (await this.prisma.client.auditLog.findFirst({
+        where: {
+          action: auditAction,
+          actorId: staffId,
+          metadata: { path: ['idempotencyKey'], equals: idempotencyKey },
+        },
+        select: { id: true },
+      })) !== null;
+    if (!alreadyAudited) {
       await this.audit.log({
         actorType: ActorType.STAFF,
         actorId: staffId,
-        action: action === 'pack' ? 'warehouse.bulk_pack' : 'warehouse.bulk_handover',
+        action: auditAction,
         entityType: 'shipment',
         entityId: results[0]?.shipmentId ?? null,
         severity: 'HIGH',
         metadata: {
           ...extra,
+          idempotencyKey,
           done: out.done,
           skipped: out.skipped,
           failed: out.failed,

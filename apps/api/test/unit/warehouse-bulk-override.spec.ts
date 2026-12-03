@@ -1,14 +1,24 @@
 import { ConflictException } from '@nestjs/common';
 import { ShipmentStatus } from '@skydrop/db';
 import { runEach } from '../../src/common/bulk/bulk-runner.service';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
 import { WarehouseBulkOverrideService } from '../../src/modules/warehouse-bulk-override/services/warehouse-bulk-override.service';
+import { WarehouseBulkPackDto } from '../../src/modules/warehouse-bulk-override/dto/warehouse-bulk-override.dto';
 
 /**
  * Owner, 2026-12-03: a super admin packs the selected parcels, and hands
  * over one courier's selected parcels, in one click. Each parcel runs the
  * single-parcel path; a refusal skips it and the rest carry on.
  */
-function make(opts: { superAdmin?: boolean; shipments?: Record<string, unknown> } = {}) {
+function make(
+  opts: {
+    superAdmin?: boolean;
+    shipments?: Record<string, unknown>;
+    replayed?: boolean;
+    audited?: unknown;
+  } = {},
+) {
   const ship = (id: string) =>
     (opts.shipments ?? {})[id] ?? {
       awbNumber: `AWB-${id}`,
@@ -18,6 +28,7 @@ function make(opts: { superAdmin?: boolean; shipments?: Record<string, unknown> 
     };
   const prisma = {
     client: {
+      auditLog: { findFirst: jest.fn(async () => opts.audited ?? null) },
       staffUser: {
         findFirst: jest.fn(async () => (opts.superAdmin === false ? null : { id: 's' })),
       },
@@ -41,7 +52,7 @@ function make(opts: { superAdmin?: boolean; shipments?: Record<string, unknown> 
           done: results.filter((r) => r.outcome === 'DONE').length,
           skipped: results.filter((r) => r.outcome === 'SKIPPED').length,
           failed: results.filter((r) => r.outcome === 'FAILED').length,
-          replayed: false,
+          replayed: opts.replayed ?? false,
         };
       },
     ),
@@ -151,7 +162,9 @@ describe('super-admin bulk handover', () => {
     // An already-handed parcel never reaches the scan, so a re-click cannot
     // put it on hold as a duplicate box.
     expect(handoff.recordHandoverScan).toHaveBeenCalledTimes(1);
-    expect(handoff.recordHandoverScan).toHaveBeenCalledWith('AWB-1', 'st', undefined);
+    expect(handoff.recordHandoverScan).toHaveBeenCalledWith('AWB-1', 'st', undefined, {
+      alreadyHandedIsSkip: true,
+    });
   });
 
   it('refuses anyone who is not a super admin', async () => {
@@ -165,5 +178,51 @@ describe('super-admin bulk handover', () => {
       }),
     ).rejects.toMatchObject({ response: { code: 'SUPER_ADMIN_ONLY' } });
     expect(handoff.recordHandoverScan).not.toHaveBeenCalled();
+  });
+});
+
+describe('bulk review fixes (2026-12-03)', () => {
+  const REASON = 'Bench down, parcels checked by hand';
+
+  it('an already-packed parcel is SKIPPED, so `done` counts only what this click packed', async () => {
+    const { svc, pack } = make();
+    pack.complete.mockImplementationOnce(async () => ({ alreadyComplete: true }));
+    const r = await svc.bulkPack({
+      staffId: 'st',
+      shipmentIds: ['a', 'b'],
+      reason: REASON,
+      idempotencyKey: KEY,
+    });
+    expect(r.done).toBe(1);
+    expect(r.results[0]).toMatchObject({ outcome: 'SKIPPED', code: 'ALREADY_PACKED' });
+  });
+
+  it('a replay writes the summary audit row when the first attempt never did', async () => {
+    const { svc, audit } = make({ replayed: true, audited: null });
+    await svc.bulkPack({ staffId: 'st', shipmentIds: ['a'], reason: REASON, idempotencyKey: KEY });
+    expect(audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'warehouse.bulk_pack',
+        metadata: expect.objectContaining({ idempotencyKey: KEY }),
+      }),
+    );
+  });
+
+  it('a replay does not write a second summary row when one exists', async () => {
+    const { svc, audit } = make({ replayed: true, audited: { id: 'x' } });
+    await svc.bulkPack({ staffId: 'st', shipmentIds: ['a'], reason: REASON, idempotencyKey: KEY });
+    expect(audit.log).not.toHaveBeenCalled();
+  });
+
+  it('the reason is trimmed before its 20-character minimum is checked', () => {
+    const base = { shipmentIds: ['01a2122c-fdd2-7c09-b9e8-f0ae32107cda'], idempotencyKey: KEY };
+    const padded = plainToInstance(WarehouseBulkPackDto, {
+      ...base,
+      reason: `${' '.repeat(20)}ok`,
+    });
+    expect(validateSync(padded).length).toBeGreaterThan(0);
+    const real = plainToInstance(WarehouseBulkPackDto, { ...base, reason: `  ${REASON}  ` });
+    expect(validateSync(real)).toHaveLength(0);
+    expect(real.reason).toBe(REASON);
   });
 });

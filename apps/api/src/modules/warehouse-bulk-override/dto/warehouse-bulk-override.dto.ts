@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -38,6 +39,8 @@ export class WarehouseBulkPackDto extends WarehouseBulkBaseDto {
    * sentence, because the audit row is the only record anyone chose this.
    */
   @ApiProperty({ minLength: 20, maxLength: 500 })
+  // Trimmed BEFORE the length check: twenty spaces and "ok" is not a reason.
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(20)
   @MaxLength(500)
