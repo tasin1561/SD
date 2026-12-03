@@ -10,7 +10,11 @@ import type { Page } from 'playwright';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../../auth-common/services/audit-log.service';
 import { SystemIssueService } from '../../system-issues/services/system-issue.service';
-import { DelhiveryBillingPage, type InvoiceCheckRead } from '../pages/delhivery-billing.page';
+import {
+  DelhiveryBillingPage,
+  FileNotOffered,
+  type InvoiceCheckRead,
+} from '../pages/delhivery-billing.page';
 import type { ParsedListRow } from './delhivery-billing-probe-files';
 import {
   DLV_ITEMIZED_OPTION,
@@ -221,6 +225,9 @@ export class DelhiveryInvoiceCheckService {
             itemized: null,
             problem: 'its Download menu offered no "Transaction list"',
           };
+        }
+        if (file instanceof FileNotOffered) {
+          return { invoice, itemized: null, problem: null, notOffered: true };
         }
         if (file instanceof Error) {
           return { invoice, itemized: null, problem: file.message.slice(0, 200) };

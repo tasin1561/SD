@@ -209,8 +209,12 @@ export interface InvoiceCheckRead {
   readonly range: ListRange | null;
   readonly creditNotes: NoteListFinding | null;
   readonly debitNotes: NoteListFinding | null;
-  /** Per invoice id: its itemized file, null when its menu offered none, or why it could not be had. */
-  readonly files: ReadonlyMap<string, Buffer | Error | null>;
+  /**
+   * Per invoice id: its itemized file, null when its menu offered none,
+   * `FileNotOffered` when the option is there but greyed out, or why it
+   * could not be had.
+   */
+  readonly files: ReadonlyMap<string, Buffer | Error | FileNotOffered | null>;
   readonly menus: readonly DownloadMenuFinding[];
   readonly attempts: readonly Attempt[];
   readonly refused: readonly { readonly label: string; readonly reason: string }[];
@@ -226,6 +230,17 @@ export interface Control {
   readonly text?: string;
   readonly href: string | null;
   readonly tag: string;
+  /** Set by `menuOption` only: Delhivery shows the option but has disabled it. */
+  readonly disabled?: boolean;
+}
+
+/**
+ * An invoice whose Download menu shows the wanted option GREYED OUT: the
+ * courier offers no such file for it (a one-line VAS invoice has nothing
+ * itemized). Not a failure to read — a fact about the invoice.
+ */
+export class FileNotOffered {
+  constructor(readonly option: string) {}
 }
 
 export interface RawTable {
@@ -656,7 +671,23 @@ function menuOptionJs(key: string, text: string): string {
         return !tr || tr === row;
       });
     }
-    return hit === null ? null : ctl(hit, want);
+    if (hit === null) return null;
+    /* Greyed out by Delhivery? Seen live 3 Dec 2026: EPVASNK2602186, a
+       one-line Communication VAS invoice, shows "Download Transaction List"
+       at 40% opacity with pointer-events none on its role="option" — there
+       is nothing itemized to list. Clicking it waits out the timeout and
+       reads as "will not download". Judged on the option itself (or an
+       explicit disabled flag), never on the text inside it. */
+    var item = hit.closest('[role="option"], [role="menuitem"], li, button');
+    var off = hit.getAttribute('aria-disabled') === 'true' || hit.hasAttribute('disabled');
+    if (!off && item) {
+      var cls = String(item.className || '');
+      off = item.getAttribute('aria-disabled') === 'true' || item.hasAttribute('disabled') ||
+        getComputedStyle(item).pointerEvents === 'none' || /(^|\\s)(pointer-events-none|disabled)(\\s|$)/.test(cls);
+    }
+    var out = ctl(hit, want);
+    out.disabled = off;
+    return out;
   })()`;
 }
 
@@ -830,7 +861,7 @@ export class DelhiveryBillingPage {
     readonly wanted: (row: ParsedListRow) => boolean;
     readonly option: RegExp;
   }): Promise<InvoiceCheckRead> {
-    const files = new Map<string, Buffer | Error | null>();
+    const files = new Map<string, Buffer | Error | FileNotOffered | null>();
     let invoices: readonly ParsedListRow[] = [];
     let range: ListRange | null = null;
     let found = false;
@@ -880,15 +911,31 @@ export class DelhiveryBillingPage {
     list: ListKind,
     key: string,
     option: RegExp,
-  ): Promise<Buffer | Error | null> {
+  ): Promise<Buffer | Error | FileNotOffered | null> {
     this.current = { invoiceId: key, list, option: null };
     try {
       await this.page.keyboard.press('Escape').catch(() => undefined);
-      const trigger = await this.dom.rowTrigger(key);
+      let trigger = await this.dom.rowTrigger(key);
       if (trigger === null) return new Error(`no "Download" control on the row for ${key}`);
       await this.dom.markSeen();
       if (!(await this.guardedClick(trigger.id))) {
-        return new Error(`the "Download" control for ${key} could not be clicked`);
+        // Once more, freshly found: EPJ26407223 downloaded at 05:39 on
+        // 3 Dec 2026 and then "could not be clicked" at 06:10 and 12:35 —
+        // a passing cover or re-render, not a missing file. The second
+        // failure keeps the click's own reason, which was being dropped.
+        const firstLabel = trigger.label;
+        await this.page.keyboard.press('Escape').catch(() => undefined);
+        await this.page.waitForTimeout(800);
+        trigger = await this.dom.rowTrigger(key);
+        await this.dom.markSeen();
+        if (trigger === null || !(await this.guardedClick(trigger.id))) {
+          const seen = this.attempts.at(-1);
+          const why =
+            seen !== undefined && seen.control === (trigger?.label ?? firstLabel)
+              ? ` (${seen.outcome})`
+              : '';
+          return new Error(`the "Download" control for ${key} could not be clicked${why}`);
+        }
       }
       await this.page.waitForTimeout(MENU_WAIT_MS);
       const texts = [
@@ -903,6 +950,11 @@ export class DelhiveryBillingPage {
       const opt = await this.dom.menuOption(key, text);
       if (opt === null) {
         return new Error(`"${text}" for ${key} could not be found in that row's own menu`);
+      }
+      if (opt.disabled === true) {
+        // Delhivery shows it greyed out: there is no such file to have.
+        await this.page.keyboard.press('Escape').catch(() => undefined);
+        return new FileNotOffered(text);
       }
       this.current = { invoiceId: key, list, option: text };
       const before = this.downloads.length;

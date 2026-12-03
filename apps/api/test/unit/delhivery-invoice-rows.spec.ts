@@ -402,6 +402,46 @@ describe('a Communication VAS invoice', () => {
     expect(r.rows[0]?.vasLumpProblem).toMatch(/no wallet debit names it/);
   });
 
+  // EPVASNK2602186, 3 Dec 2026: one flat line, "Transaction list" greyed out.
+  const flat = (invoice: DlvInvoice): DlvInvoiceRead => ({
+    invoice,
+    itemized: null,
+    problem: null,
+    notOffered: true,
+  });
+
+  it('a one-line invoice with its list greyed out is checked by its wallet debit alone', () => {
+    const r = checkDelhiveryInvoices(
+      input({
+        invoices: [flat(inv('EPVASNK1', 'Communication VAS', '2026-08-31', 74930))],
+        txns: [lump('EPVASNK1', '749.30', '2026-09-01T06:00:00Z')],
+      }),
+    );
+    expect(r.rows[0]).toMatchObject({
+      status: 'NOT_ITEMIZED',
+      vasLumpInr: '749.30',
+      problem: null,
+    });
+  });
+
+  it('…and DIFFERS when its wallet debit is wrong', () => {
+    const r = checkDelhiveryInvoices(
+      input({
+        invoices: [flat(inv('EPVASNK1', 'Communication VAS', '2026-08-31', 74930))],
+        txns: [lump('EPVASNK1', '800.00', '2026-09-01T06:00:00Z')],
+      }),
+    );
+    expect(r.rows[0]?.status).toBe('DIFFERS');
+  });
+
+  it('a Domestic invoice with its list greyed out stays unreadable, and says why', () => {
+    const r = checkDelhiveryInvoices(
+      input({ invoices: [flat(inv('EPJ1', 'Domestic', '2026-08-31', 10000))] }),
+    );
+    expect(r.rows[0]?.status).toBe('UNREADABLE');
+    expect(r.rows[0]?.problem).toMatch(/greyed out/);
+  });
+
   it('names a lump debit for an invoice the list does not show', () => {
     const r = checkDelhiveryInvoices(
       input({

@@ -2,6 +2,7 @@ import { Readable } from 'node:stream';
 import type { Page } from 'playwright';
 import {
   DelhiveryBillingPage,
+  FileNotOffered,
   INVOICE_LIST_PATH,
   menuItemsOnly,
   type BillingDom,
@@ -98,9 +99,14 @@ interface Opts {
    * MARKS it, and the panel's own "Apply" commits — beside a "Cancel".
    */
   readonly v2Picker?: boolean;
+  /** Options their menu shows GREYED OUT (pointer-events none) — 3 Dec 2026. */
+  readonly greyed?: readonly string[];
+  /** How many row "Download" clicks fail before one lands (a passing cover). */
+  readonly triggerFailures?: number;
 }
 
 function fakePortal(o: Opts = {}) {
+  let triggerFailures = o.triggerFailures ?? 0;
   const s = {
     path: '',
     range: 'default' as 'default' | '90',
@@ -252,7 +258,9 @@ function fakePortal(o: Opts = {}) {
       });
     },
     menuOption: async (key, text) =>
-      s.menuFor === key && options.includes(text) ? register(optionEl(text)) : null,
+      s.menuFor === key && options.includes(text)
+        ? { ...register(optionEl(text)), disabled: o.greyed?.includes(text) === true }
+        : null,
     // Found again by the preset's LABEL: clicking the preset re-draws it,
     // so the tag put on it before the click is gone (seen live 3 Dec 2026).
     pickerCommit: async (label) =>
@@ -304,6 +312,12 @@ function fakePortal(o: Opts = {}) {
           const id = /data-sd-probe="([^"]+)"/.exec(sel)?.[1] ?? '';
           const el = reg.get(id);
           if (el === undefined) throw new Error(`no element ${id}`);
+          if (el.label.startsWith('Download fal') && triggerFailures > 0) {
+            triggerFailures -= 1;
+            throw new Error(
+              'locator.click: Timeout 10000ms exceeded. <div> intercepts pointer events',
+            );
+          }
           clicks.push(el.label);
           el.onClick();
         },
@@ -519,6 +533,32 @@ describe('DelhiveryBillingPage', () => {
     const f = fakePortal();
     const r = await f.readForCheck(/^invoice transaction list$/i);
     expect(r.files.get('EPH26281228')).toBeNull();
+  });
+
+  it('a GREYED "Transaction list" is FileNotOffered and is never clicked (EPVASNK2602186, 3 Dec 2026)', async () => {
+    const f = fakePortal({
+      options: ['Download PDF', 'Download Transaction List'],
+      greyed: ['Download Transaction List'],
+    });
+    const r = await f.readForCheck(DLV_ITEMIZED_OPTION);
+    expect(r.files.get('EPH26281228')).toBeInstanceOf(FileNotOffered);
+    expect(f.clicks).not.toContain('Download Transaction List');
+    expect(f.clicks).not.toContain('Download PDF');
+  });
+
+  it('a row "Download" that will not take a click is tried once more, and the reason is kept', async () => {
+    const once = fakePortal({ options: ['Download Transaction List'], triggerFailures: 1 });
+    const r1 = await once.readForCheck(DLV_ITEMIZED_OPTION);
+    const first = r1.invoices[0]?.invoiceId ?? '';
+    expect(Buffer.isBuffer(r1.files.get(first))).toBe(true);
+
+    const never = fakePortal({ options: ['Download Transaction List'], triggerFailures: 2 });
+    const r2 = await never.readForCheck(DLV_ITEMIZED_OPTION);
+    const failed = r2.files.get(r2.invoices[0]?.invoiceId ?? '');
+    expect(failed).toBeInstanceOf(Error);
+    expect((failed as Error).message).toMatch(
+      /could not be clicked \(could not click: .*intercepts/,
+    );
   });
 
   it('clicks the "Transaction list" item, never the box that holds the menu', async () => {

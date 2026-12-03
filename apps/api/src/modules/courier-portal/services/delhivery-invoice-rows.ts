@@ -376,6 +376,12 @@ export interface DlvInvoiceRead {
   readonly itemized: DlvItemized | null;
   /** Why an itemized invoice could not be read, in words. */
   readonly problem: string | null;
+  /**
+   * Delhivery shows its "Transaction list" greyed out: no itemized file
+   * exists. A one-line VAS invoice is then checked by its wallet debit
+   * alone; for any other kind it stays unreadable, saying so.
+   */
+  readonly notOffered?: boolean;
 }
 
 export interface DlvCheckInput {
@@ -700,6 +706,11 @@ export function checkDelhiveryInvoices(input: DlvCheckInput): DlvInvoiceCheckRes
         : Math.abs(Math.round((it.grossPaise * 118) / 100) - inv.totalPaise) <= 2 &&
           Math.abs(it.totalPaise - inv.totalPaise) <= Math.max(2, it.lines.length);
     let problem = r.problem;
+    const flatVas = r.notOffered === true && inv.kind === 'VAS';
+    if (problem === null && r.notOffered === true && !flatVas) {
+      problem =
+        'Delhivery shows its "Transaction list" greyed out, so there is no itemized file to compare';
+    }
     if (problem === null && it !== null) {
       const want = inv.kind === 'DOMESTIC' ? 'DOMESTIC' : inv.kind === 'VAS' ? 'VAS' : null;
       if (want !== null && it.kind !== want) {
@@ -737,11 +748,16 @@ export function checkDelhiveryInvoices(input: DlvCheckInput): DlvInvoiceCheckRes
         ? 'UNREADABLE'
         : inv.kind === 'OTHER'
           ? 'NOT_ITEMIZED'
-          : it === null
-            ? 'UNREADABLE'
-            : totalsAgree === false || list.length > 0 || vasLumpProblem !== null
+          : flatVas
+            ? // Nothing itemized exists: the wallet debit naming it is the whole check.
+              vasLumpProblem !== null
               ? 'DIFFERS'
-              : 'MATCHES';
+              : 'NOT_ITEMIZED'
+            : it === null
+              ? 'UNREADABLE'
+              : totalsAgree === false || list.length > 0 || vasLumpProblem !== null
+                ? 'DIFFERS'
+                : 'MATCHES';
     const net = list.reduce(
       (s, d) => s + (decimalToPaise(d.billedInr) ?? 0) - (decimalToPaise(d.walletInr) ?? 0),
       0,
@@ -765,7 +781,8 @@ export function checkDelhiveryInvoices(input: DlvCheckInput): DlvInvoiceCheckRes
       vasLumpProblem,
       disputeBy: istDay(disputeBy),
       disputeOpen: input.now.getTime() <= disputeBy.getTime() + DAY_MS,
-      problem: problem === null && inv.kind !== 'OTHER' && it === null ? 'no file' : problem,
+      problem:
+        problem === null && inv.kind !== 'OTHER' && !flatVas && it === null ? 'no file' : problem,
     };
   });
 
