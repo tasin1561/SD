@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/system-issues/**`, `apps/api/src/common/auth/{permissions,staff-role-presets}.ts`, `packages/db/prisma/migrations/20261203120000_issue_board_permissions/`, `apps/api/src/modules/courier-portal/{pages/delhivery-billing.page.ts,services/ledger-findings.ts}`, `apps/admin/src/app/(authed)/{system-issues,needs-a-person}/**`, `apps/admin/src/lib/{ops-hooks,page-access}.ts` (issue hooks / two rows only), `apps/admin/src/app/(authed)/_components/authed-shell.tsx` (two nav rows), their specs — 2026-12-03 — issue board split (Needs a person / System issues) with own permissions + three Delhivery leftovers
+_None. Every earlier claim was for work now merged to `main` (issue-board split + Delhivery leftovers, b61ac34f, released 2026-12-03)._
 
 ## Claimed by Claude Code
 
