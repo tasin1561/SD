@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/courier-portal/{pages/wallet-ledger.page.ts,pages/wallet-ledger-windows.ts,services/wallet-ledger-fetcher.service.ts,services/wallet-import-merge.ts,services/wallet-sync.service.ts}`, their specs — 2026-12-03 — Delhivery wallet ledger in three 30-day files (owner approved)
+_None. Every earlier claim was for work now merged to `main` (wallet ledger in 30-day files 6d4be1e2, released 2026-12-03)._
 
 ## Claimed by Claude Code
 
