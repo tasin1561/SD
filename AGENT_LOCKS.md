@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-_None. Every earlier claim was for work now merged to `main` (issue-board split + Delhivery leftovers, b61ac34f, released 2026-12-03)._
+- `apps/api/src/modules/courier-delhivery/services/delhivery-document.service.ts`, `apps/api/src/modules/courier-portal/pages/delhivery-billing.page.ts`, `apps/api/test/unit/delhivery-document-404.spec.ts` — 2026-12-03 — System issues: document 404, empty Debit notes tab
 
 ## Claimed by Claude Code
 
