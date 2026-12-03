@@ -128,7 +128,7 @@ const matches = (r: Row, w: Where): boolean =>
 
 function makeSut(opts: {
   enabled?: boolean;
-  challenge?: boolean;
+  challenge?: boolean | 'STALE';
   read?: InvoiceCheckRead | Error;
 }) {
   const page = { close: jest.fn(async () => undefined) };
@@ -147,7 +147,15 @@ function makeSut(opts: {
         findMany: async () => [{ id: 'acct-d', label: 'Delhivery - primary' }],
       },
       systemIssue: {
-        findFirst: async () => (opts.challenge === true ? { id: 'x' } : null),
+        findFirst: async () =>
+          opts.challenge === undefined || opts.challenge === false
+            ? null
+            : {
+                id: 'x',
+                // NOW, or five weeks before it (the 28 October row).
+                lastSeenAt:
+                  opts.challenge === 'STALE' ? new Date(NOW.getTime() - 36 * 86_400_000) : NOW,
+              },
       },
       courierWalletTransaction: {
         findMany: async ({ where }: { where: Where }) => TXNS.filter((r) => matches(r, where)),
@@ -191,6 +199,13 @@ describe('DelhiveryInvoiceCheckService', () => {
     const out = await s.svc.check('SCHEDULE', NOW);
     expect(out.accounts[0]?.outcome).toBe('SKIPPED');
     expect(s.session.page).not.toHaveBeenCalled();
+  });
+
+  it('reads again once the challenge is more than a day old — one try a night, not a standing stop', async () => {
+    const s = makeSut({ challenge: 'STALE' });
+    const out = await s.svc.check('SCHEDULE', NOW);
+    expect(s.session.page).toHaveBeenCalled();
+    expect(out.accounts[0]?.outcome).not.toBe('SKIPPED');
   });
 
   it('raises a disagreeing invoice as HIGH while it can still be disputed, naming the waybill, and clears the ones that match', async () => {

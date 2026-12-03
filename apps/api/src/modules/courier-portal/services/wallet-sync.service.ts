@@ -20,6 +20,7 @@ import {
   portalFailureArtifactOf,
   type PortalFailureArtifact,
 } from './portal-failure-artifact';
+import { challengeStillHolds } from './challenge-hold';
 
 const SETTING_ENABLED = 'courier.wallet_sync_enabled';
 const SETTING_WRITE = 'courier.wallet_sync_writes_enabled';
@@ -205,7 +206,10 @@ export class WalletSyncService {
       Read ONCE for the whole run: it is the same two-row question for
       every account, and the loop below can run for several minutes.
     */
-    const challenges = await this.openChallengeKeys(accounts.map((a) => a.id));
+    const challenges = await this.openChallengeKeys(
+      accounts.map((a) => a.id),
+      now,
+    );
 
     /*
       One folder per RUN, sortable, no uuid to carry around. Every
@@ -471,6 +475,7 @@ export class WalletSyncService {
    */
   private async openChallengeKeys(
     courierAccountIds: readonly string[],
+    now: Date,
   ): Promise<ReadonlyMap<string, string>> {
     const perAccount = new Map(courierAccountIds.map((id) => [challengeKeyFor(id), id]));
     try {
@@ -479,10 +484,14 @@ export class WalletSyncService {
           resolvedAt: null,
           dedupeKey: { in: [SESSION_CHALLENGE_KEY, ...perAccount.keys()] },
         },
-        select: { dedupeKey: true },
+        select: { dedupeKey: true, lastSeenAt: true },
       });
       const blocked = new Map<string, string>();
       for (const row of open) {
+        // Holds for 24 hours from the last sighting, not for ever — see
+        // `challenge-hold.ts`. After that tonight's run is the one try,
+        // and its own success closes the row.
+        if (!challengeStillHolds(row.lastSeenAt, now)) continue;
         if (row.dedupeKey === SESSION_CHALLENGE_KEY) {
           // The session's pause is estate-wide, so this stops every
           // account rather than the one that met it.

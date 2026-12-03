@@ -30,6 +30,7 @@ import {
 } from './delhivery-invoice-rows';
 import { ProbeBudget, type ProbeLimits } from './portal-read-only-guard';
 import { PortalSessionService } from './portal-session.service';
+import { challengeStillHolds } from './challenge-hold';
 import { decimalToPaise } from './shiprocket-invoice-rows';
 
 export const ACTION_DLV_INVOICES_OK = 'courier.delhivery_invoices.checked';
@@ -142,10 +143,16 @@ export class DelhiveryInvoiceCheckService {
     if (accounts.length === 0) {
       return this.finish({ ...base, skipped: 'NO_ACCOUNTS', accounts: [] });
     }
-    const challenge = await this.prisma.client.systemIssue.findFirst({
+    const openChallenge = await this.prisma.client.systemIssue.findFirst({
       where: { dedupeKey: CHALLENGE_KEY, resolvedAt: null },
-      select: { id: true },
+      select: { id: true, lastSeenAt: true },
     });
+    // 24 hours from the last sighting, then one try a night — see
+    // `challenge-hold.ts` for the five weeks this used to cost.
+    const challenge =
+      openChallenge !== null && challengeStillHolds(openChallenge.lastSeenAt, now)
+        ? openChallenge
+        : null;
 
     const results: DelhiveryInvoiceAccountResult[] = [];
     for (const account of accounts) {

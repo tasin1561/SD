@@ -212,7 +212,40 @@ export class PortalSessionService {
       await this.login(page, courierAccountId);
       await ctx.storageState({ path: this.statePath(courierAccountId) });
     }
+    // Only with nothing being asked on the page we landed on: "not a
+    // login page" alone would also be true of a challenge page.
+    if ((await this.detectChallenge(page)) === null) await this.clearAnsweredChallenge();
     return page;
+  }
+
+  /** Whether this process has already closed the challenge row since it last froze. */
+  private challengeCleared = false;
+
+  /**
+   * We are on the portal and signed in, so whatever challenge was asked
+   * is not being asked any more: close the row that says so.
+   *
+   * Nothing used to. The row waited for a person, and the jobs that
+   * skip while it is open waited with it — five weeks from 28 October
+   * 2026, while this same session signed in daily for the WhatsApp/NDR
+   * reader without being asked a thing (see `challenge-hold.ts`). Once
+   * per process: every `page()` would otherwise be a write. A failure
+   * here must never cost the caller its page, so it is logged and left.
+   */
+  private async clearAnsweredChallenge(): Promise<void> {
+    if (this.challengeCleared) return;
+    try {
+      await this.issues.resolveByKey(
+        'portal:challenge',
+        'Signed in to the Delhivery portal again without being asked anything — the challenge has passed.',
+      );
+      this.challengeCleared = true;
+    } catch (err) {
+      this.logger.warn(
+        { err: err instanceof Error ? err.message : String(err) },
+        'Could not close the answered portal challenge; will try on the next page',
+      );
+    }
   }
 
   /**
@@ -925,6 +958,8 @@ export class PortalSessionService {
     challenge: 'OTP' | 'CAPTCHA' | 'UNKNOWN',
     page: Page,
   ): Promise<void> {
+    // A new challenge: the next good sign-in must close THIS row too.
+    this.challengeCleared = false;
     let artifactPath: string | null = null;
     try {
       artifactPath = join(STATE_DIR, `challenge-${challenge}-${Date.now()}.png`);

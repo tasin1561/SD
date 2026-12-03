@@ -36,6 +36,8 @@ function make(
     }>;
     /** Dedupe keys of issues that are open when the run starts. */
     openIssues?: string[];
+    /** Open, but last seen longer ago than the 24-hour hold. */
+    staleIssues?: string[];
     /** Make the open-issue lookup throw, to prove it fails OPEN. */
     issueLookupThrows?: boolean;
   } = {},
@@ -56,7 +58,14 @@ function make(
   const issueFindMany = jest.fn(async ({ where }: { where: { dedupeKey: { in: string[] } } }) => {
     if (opts.issueLookupThrows === true) throw new Error('db down');
     const open = opts.openIssues ?? [];
-    return where.dedupeKey.in.filter((k) => open.includes(k)).map((dedupeKey) => ({ dedupeKey }));
+    const stale = opts.staleIssues ?? [];
+    const longAgo = new Date(Date.now() - 36 * 24 * 3_600_000);
+    return where.dedupeKey.in
+      .filter((k) => open.includes(k) || stale.includes(k))
+      .map((dedupeKey) => ({
+        dedupeKey,
+        lastSeenAt: stale.includes(dedupeKey) ? longAgo : new Date(),
+      }));
   });
   const prisma = {
     client: {
@@ -543,6 +552,28 @@ describe('an open sign-in challenge', () => {
     const out = await svc.sync();
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(out.accounts.map((a) => a.outcome)).toEqual(['CHALLENGE', 'READ']);
+  });
+
+  /*
+    28 October 2026: one challenge, never closed by hand, and this sync
+    skipped every night for five weeks while the same session signed in
+    daily for the WhatsApp/NDR reader. The hold is now 24 hours from the
+    last sighting, then one try a night.
+  */
+  it('tries again once the challenge is more than a day old — both keys', async () => {
+    const { svc, fetch } = make({
+      staleIssues: ['portal:challenge', 'wallet-sync-challenge:acct-1'],
+    });
+    const out = await svc.sync();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(out.accounts[0]?.outcome).toBe('READ');
+  });
+
+  it('and that try, succeeding, closes the per-account challenge row', async () => {
+    const { svc, resolveByKey } = make({ staleIssues: ['wallet-sync-challenge:acct-1'] });
+    await svc.sync();
+    const cleared = resolveByKey.mock.calls.map((c) => c[0]);
+    expect(cleared).toContain('wallet-sync-challenge:acct-1');
   });
 });
 
