@@ -45,6 +45,14 @@ function recordingPage(opts: { pickerAppearsAfterSettle: boolean; page?: 'old' |
         calls.push(`detached:${sel}`);
         settled = true;
       },
+      // The /v2 opener: a <div role="combobox"> whose TEXT is the range.
+      filter: (f: { hasText: RegExp }) =>
+        loc(
+          'picker',
+          kind === 'v2' &&
+            sel === '[role="combobox"]' &&
+            f.hasText.test('26 Nov 2026 - 3 Dec 2026'),
+        ),
     }),
     waitForTimeout: async () => undefined,
     getByText: (re: RegExp) =>
@@ -53,8 +61,10 @@ function recordingPage(opts: { pickerAppearsAfterSettle: boolean; page?: 'old' |
         : loc(re.test('Last 90 Days') ? 'preset' : '?', true),
     getByRole: (role: string, o: { name: RegExp }) => {
       if (role === 'combobox') {
-        // The /v2 opener: a combobox named by the range it shows.
-        return loc('picker', kind === 'v2' && o.name.test('26 Nov 2026 - 3 Dec 2026'));
+        // As in Chromium: theirs has no aria-label, and ARIA does not name a
+        // combobox from its contents, so a lookup BY NAME finds nothing.
+        // (The first release of the fix did that, and stayed at 7 days.)
+        return loc('picker', kind === 'v2' && o.name.test(''));
       }
       // The commit button: "Done" on the old page, "Apply" on /v2.
       return loc(o.name.test(kind === 'v2' ? 'Apply' : 'Done') ? 'commit' : 'wrong-button', true);

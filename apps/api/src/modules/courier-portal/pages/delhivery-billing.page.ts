@@ -288,11 +288,18 @@ export interface BillingDom {
   menuOption(key: string, text: string): Promise<Control | null>;
   /**
    * The commit button ("Apply"/"Done"/"OK") of the date picker panel that
-   * holds the element tagged `presetId`: the nearest ancestor (at most
-   * six up, at most 900px wide) that holds both a commit and a "Cancel".
-   * Null when there is no such panel — never a commit found elsewhere.
+   * holds the preset reading exactly `presetLabel`: the nearest ancestor
+   * (at most six up, at most 900px wide) of that preset that holds both a
+   * commit and a "Cancel". Null when there is no such panel — never a
+   * commit found elsewhere.
+   *
+   * By the preset's LABEL, found again, not by the tag put on it before
+   * the click: choosing a preset re-draws the list it sits in, the tagged
+   * node is gone, and the first release of this (3 Dec 2026) found no
+   * panel, took that for an older picker that needs no commit, and left
+   * the calendar open over the list — "no table", default month again.
    */
-  pickerCommit(presetId: string): Promise<Control | null>;
+  pickerCommit(presetLabel: string): Promise<Control | null>;
 }
 
 /*
@@ -330,6 +337,21 @@ const LIB = `
     return { id: tagEl(el), label: labelOf(el), text: text, href: el.getAttribute('href'), tag: el.tagName.toLowerCase() };
   };
   var uniq = function (a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); };
+  /* A list's rows: <tr> / role="row" where there are any, else the CSS-grid
+     rows of the /v2 pages (late October 2026), whose cells are the grid's
+     own children. One place, so the row finders and the table reader
+     cannot disagree about what a row is. */
+  var listRows = function () {
+    var rs = Array.prototype.slice.call(document.querySelectorAll('tr, [role="row"]')).filter(vis);
+    if (rs.length > 0) return rs;
+    return Array.prototype.slice.call(document.querySelectorAll('div')).filter(function (d) {
+      return d.children.length >= 3 && d.children.length <= 40 && vis(d) && getComputedStyle(d).display === 'grid';
+    });
+  };
+  var rowCells = function (r) {
+    var cs = r.querySelectorAll('td, [role="cell"], [role="gridcell"]');
+    return cs.length > 0 ? Array.prototype.slice.call(cs) : Array.prototype.slice.call(r.children);
+  };
 `;
 
 const SNAPSHOT_JS = `(function () { ${LIB}
@@ -449,20 +471,23 @@ function tagByTextJs(selector: string, rx: RegExp): string {
   })()`;
 }
 
-function pickerCommitJs(presetId: string): string {
+function pickerCommitJs(presetLabel: string): string {
   return `(function () { ${LIB}
-    var preset = document.querySelector('[data-sd-probe="' + ${JSON.stringify(presetId)} + '"]');
-    if (!preset) return null;
+    var want = ${JSON.stringify(presetLabel)};
     var exact = function (root, rx) {
       return Array.prototype.slice.call(root.querySelectorAll('button, [role="button"]'))
         .filter(vis).filter(function (b) { return rx.test(labelOf(b)); })[0] || null;
     };
-    var el = preset.parentElement;
-    for (var up = 0; up < 6 && el; up++, el = el.parentElement) {
-      if (el.getBoundingClientRect().width > 900) return null;
-      var commit = exact(el, /^(apply|done|ok)$/i);
-      if (commit && exact(el, /^cancel$/i)) {
-        return { id: tagEl(commit), label: labelOf(commit), href: null, tag: commit.tagName.toLowerCase() };
+    var presets = Array.prototype.slice.call(document.querySelectorAll('li, button, [role="option"], [role="menuitem"], div, span'))
+      .filter(vis).filter(function (e) { return labelOf(e) === want; });
+    for (var p = 0; p < presets.length; p++) {
+      var el = presets[p].parentElement;
+      for (var up = 0; up < 6 && el; up++, el = el.parentElement) {
+        if (el.getBoundingClientRect().width > 900) break;
+        var commit = exact(el, /^(apply|done|ok)$/i);
+        if (commit && exact(el, /^cancel$/i)) {
+          return { id: tagEl(commit), label: labelOf(commit), href: null, tag: commit.tagName.toLowerCase() };
+        }
       }
     }
     return null;
@@ -487,9 +512,9 @@ function candidateJs(id: string): string {
 function rowTriggerJs(key: string): string {
   return `(function () { ${LIB}
     var key = ${JSON.stringify(key)};
-    var rows = Array.prototype.slice.call(document.querySelectorAll('tr, [role="row"]')).filter(vis);
+    var rows = listRows();
     for (var i = 0; i < rows.length; i++) {
-      var cells = rows[i].querySelectorAll('td, [role="cell"], [role="gridcell"]');
+      var cells = rowCells(rows[i]);
       var hit = false;
       for (var c = 0; c < cells.length; c++) { if (clip(cells[c].innerText, 200) === key) { hit = true; break; } }
       if (!hit) continue;
@@ -599,9 +624,9 @@ function menuOptionJs(key: string, text: string): string {
       return null;
     };
     var row = null;
-    var rows = Array.prototype.slice.call(document.querySelectorAll('tr, [role="row"]')).filter(vis);
+    var rows = listRows();
     for (var r = 0; r < rows.length && row === null; r++) {
-      var cells = rows[r].querySelectorAll('td, [role="cell"], [role="gridcell"]');
+      var cells = rowCells(rows[r]);
       for (var c = 0; c < cells.length; c++) { if (clip(cells[c].innerText, 200) === key) { row = rows[r]; break; } }
     }
     if (row === null) return null;
@@ -649,7 +674,7 @@ export function pageDom(page: Page): BillingDom {
     newlyVisible: async (cap) => (await run<Control[] | null>(newlyVisibleJs(cap))) ?? [],
     byText: async (text) => (await run<Control | null>(byTextJs(text))) ?? null,
     menuOption: async (key, text) => (await run<Control | null>(menuOptionJs(key, text))) ?? null,
-    pickerCommit: async (id) => (await run<Control | null>(pickerCommitJs(id))) ?? null,
+    pickerCommit: async (label) => (await run<Control | null>(pickerCommitJs(label))) ?? null,
   };
 }
 
@@ -1196,7 +1221,7 @@ export class DelhiveryBillingPage {
       // judge. No commit button at all is the older picker that applies on
       // the preset itself, as before. One found but not pressable: Escape,
       // so the range stays the default and the reading says so.
-      const apply = await this.dom.pickerCommit(preset.id);
+      const apply = await this.dom.pickerCommit(preset.label);
       if (apply !== null && !(await this.pickerCommitClick(apply.id))) {
         await this.page.keyboard.press('Escape').catch(() => undefined);
         return false;

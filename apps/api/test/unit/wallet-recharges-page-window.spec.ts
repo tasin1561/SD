@@ -49,6 +49,8 @@ function fakePage(opts: { picker: boolean; preset: boolean }) {
     },
     locator: (sel: string) => ({
       waitFor: async () => undefined,
+      // The OLD page: no date combobox.
+      filter: () => locatorFor(false, () => undefined),
       innerText: async () => {
         if (sel !== 'body') return '';
         return state.committed ? NINETY_TEXT : DEFAULT_TEXT;

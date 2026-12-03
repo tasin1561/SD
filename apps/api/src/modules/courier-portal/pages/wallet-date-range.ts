@@ -65,9 +65,15 @@ export async function applyLast90DaysPreset(page: Page): Promise<PresetOutcome> 
     window — while their own "Last 90 Days" preset sat one click away.
     The old opener is kept first in case an account still has it.
   */
+  //
+  // By its TEXT, not `getByRole('combobox', { name })`: theirs is a <div
+  // role="combobox"> with no aria-label, and ARIA does not name a
+  // combobox from its contents — so Playwright saw a combobox with no name
+  // and the first release of this fix matched nothing (3 Dec 2026, the run
+  // straight after it deployed: still seven days).
   const trigger = page
     .getByText(/date range/i)
-    .or(page.getByRole('combobox', { name: DATE_RANGE_SHOWN }))
+    .or(page.locator('[role="combobox"]').filter({ hasText: DATE_RANGE_SHOWN }))
     .first();
   const found = await trigger
     .waitFor({ state: 'visible', timeout: 15_000 })

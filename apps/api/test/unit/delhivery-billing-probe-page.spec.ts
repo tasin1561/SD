@@ -252,8 +252,10 @@ function fakePortal(o: Opts = {}) {
     },
     menuOption: async (key, text) =>
       s.menuFor === key && options.includes(text) ? register(optionEl(text)) : null,
-    pickerCommit: async () =>
-      o.v2Picker === true && s.pickerOpen
+    // Found again by the preset's LABEL: clicking the preset re-draws it,
+    // so the tag put on it before the click is gone (seen live 3 Dec 2026).
+    pickerCommit: async (label) =>
+      o.v2Picker === true && s.pickerOpen && label === 'Last 90 Days'
         ? register({
             label: 'Apply',
             tag: 'button',
