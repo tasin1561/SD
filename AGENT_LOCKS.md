@@ -15,4 +15,4 @@ _None. Every earlier claim was for work now merged to `main` (document 404 + emp
 
 ## Claimed by Claude Code
 
-- `apps/api/src/modules/warehouse-bulk-override/**` (NEW), `apps/api/src/modules/warehouse-pack/warehouse-pack.module.ts` (one `exports` line), `apps/api/src/app.module.ts` (one import line), `apps/api/src/modules/courier-dispatch/services/dispatch-handoff.service.ts` (one additive option on `recordHandoverScan`, default unchanged), `apps/api/test/unit/warehouse-bulk-override*.spec.ts`, `packages/api-client/src/endpoints/warehouse-bulk-override.ts` + index export (additive), `docs/invariants/labels-scanning.md` (one dated owner amendment to LBL-4) — 2026-12-03 — OWNER-DIRECT: super-admin bulk pack + bulk handover, server only (branch `feat/warehouse-bulk-override`). The Pack station / Handover buttons are cloud's.
+_None. Super-admin bulk pack/handover merged as #79 (70becb02); claim released 2026-12-03._
