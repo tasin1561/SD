@@ -78,7 +78,7 @@ function make(
   const fetch = jest.fn(async () => {
     if (opts.pageThrows) throw opts.pageThrows;
     return {
-      bytes: Buffer.from('a ledger file'),
+      files: [Buffer.from('a ledger file')],
       rangeApplied: opts.rangeApplied ?? true,
       window: opts.window ?? 'LAST_90_DAYS',
     };
@@ -181,6 +181,57 @@ describe('WalletSyncService', () => {
     expect(out.skipped).toBe('DISABLED');
     // Not even a login: an off switch must not touch the courier.
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('imports a ledger read as several files one by one, OLDEST FIRST, and reports them as one', async () => {
+    // 3 Dec 2026: their export fails a 90-day request, so the fetcher
+    // brings three 30-day files (wallet-ledger-windows.ts).
+    const { svc, fetch, importDelhiveryWallet } = make({ enabled: true, writes: true });
+    const files = [Buffer.from('sep'), Buffer.from('oct'), Buffer.from('nov')];
+    fetch.mockResolvedValueOnce({ files, rangeApplied: true, window: 'LAST_90_DAYS' } as never);
+    const full = (rows: number) => ({
+      ...({} as Record<string, unknown>),
+      rowsRead: rows,
+      rowsSkipped: 0,
+      awbsInFile: 1,
+      costsCleared: 0,
+      forwardWritten: 1,
+      rtoWritten: 0,
+      unchanged: 0,
+      revised: 0,
+      unknownAwbs: 0,
+      sumInr: '10.00',
+      statedTotalInr: '10.00',
+      totalsAgree: true,
+      periodFrom: null,
+      periodTo: null,
+      dryRun: false,
+      writes: [],
+      writesTruncated: 0,
+      txnsNew: rows,
+      txnsAlreadyHeld: 0,
+      txnsMutated: 0,
+      mutated: [],
+      adjustments: 0,
+      adjustmentsNetInr: '0.00',
+      impliedClosingInr: null,
+      txnsMissing: 0,
+      missing: [],
+      incompleteHistory: 0,
+      incomplete: [],
+    });
+    importDelhiveryWallet
+      .mockResolvedValueOnce(full(100) as never)
+      .mockResolvedValueOnce(full(200) as never)
+      .mockResolvedValueOnce(full(300) as never);
+
+    const out = await svc.sync();
+
+    const calls = importDelhiveryWallet.mock.calls as unknown as [Buffer, ...unknown[]][];
+    expect(calls.map((c) => c[0].toString())).toEqual(['sep', 'oct', 'nov']);
+    expect(out.accounts[0]?.outcome).toBe('READ');
+    expect(out.accounts[0]?.result?.rowsRead).toBe(600);
+    expect(out.accounts[0]?.result?.sumInr).toBe('30.00');
   });
 
   it('SHADOW by default — it reads the real file and writes nothing', async () => {

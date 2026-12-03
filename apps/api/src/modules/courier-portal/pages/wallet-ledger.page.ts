@@ -1,6 +1,12 @@
 import type { Page } from 'playwright';
 import { gotoPortal } from './navigate';
-import { applyLast90DaysPreset, type WalletWindow } from './wallet-date-range';
+import {
+  applyLast90DaysPreset,
+  DATE_RANGE_SHOWN,
+  settleFinancesPage,
+  type WalletWindow,
+} from './wallet-date-range';
+import { shownRangeIs, type LedgerWindow } from './wallet-ledger-windows';
 
 const FINANCES_PATH = '/finances/unified/transactions';
 
@@ -93,6 +99,58 @@ export class WalletLedgerPage {
       chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as ArrayBuffer));
     }
     return { bytes: Buffer.concat(chunks), rangeApplied, window };
+  }
+
+  /**
+   * The ledger as one file per window, oldest first — see
+   * `wallet-ledger-windows.ts` for why it is no longer one 90-day file.
+   *
+   * Each window is opened by ADDRESS (`/v2/…/transactions?start=&end=`,
+   * which their /v2 page keeps its range in) and then CHECKED against the
+   * range the page shows: an address is a request, the label is what the
+   * export will use. Null when the first window does not take — an older
+   * page without the parameters — so the caller can fall back to the
+   * preset. A later window that does not take throws: half a span is not
+   * a reading anybody should net costs from without being told.
+   */
+  async downloadWindows(windows: readonly LedgerWindow[]): Promise<Buffer[] | null> {
+    const files: Buffer[] = [];
+    for (const [i, w] of windows.entries()) {
+      await gotoPortal(
+        this.page,
+        `https://one.delhivery.com/v2${FINANCES_PATH}?start=${w.start}&end=${w.end}`,
+      );
+      await settleFinancesPage(this.page);
+      const shown = await this.page
+        .locator('[role="combobox"]')
+        .filter({ hasText: DATE_RANGE_SHOWN })
+        .first()
+        .innerText({ timeout: 15_000 })
+        .catch(() => '');
+      if (!shownRangeIs(shown, w)) {
+        if (i === 0) return null;
+        throw new Error(
+          `The wallet page did not take ${w.start} – ${w.end} (it shows "${shown.trim()}"), ` +
+            `after ${i} of ${windows.length} windows had downloaded`,
+        );
+      }
+      files.push(await this.clickDownload());
+    }
+    return files;
+  }
+
+  /** Press Download Ledger and return the file — the wait set up first. */
+  private async clickDownload(): Promise<Buffer> {
+    const [download] = await Promise.all([
+      this.page.context().waitForEvent('download', { timeout: DOWNLOAD_WAIT_MS }),
+      this.page.getByRole('button', { name: DOWNLOAD_BUTTON }).first().click(),
+    ]);
+    const stream = await download.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as ArrayBuffer));
+    }
+    return Buffer.concat(chunks);
   }
 
   /**

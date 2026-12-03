@@ -228,6 +228,13 @@ describe('the wallet-ledger fetcher', () => {
       if (opts.downloadThrows !== undefined) throw opts.downloadThrows;
       return { bytes: Buffer.from('file'), rangeApplied: true, window: 'LAST_90_DAYS' };
     });
+    // The windowed download runs FIRST since 3 Dec 2026 (their export
+    // fails a 90-day file); it fails the same way, so the capture is
+    // proven on the path that actually runs.
+    ledger.WalletLedgerPage.prototype['downloadWindows'] = jest.fn(async () => {
+      if (opts.downloadThrows !== undefined) throw opts.downloadThrows;
+      return [Buffer.from('file')];
+    });
     ledger.WalletLedgerPage.prototype['describeDownloadControl'] = jest.fn(
       async () => '0 match(es)',
     );

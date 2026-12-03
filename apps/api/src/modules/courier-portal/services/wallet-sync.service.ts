@@ -14,6 +14,7 @@ import {
   type WalletExportSum,
 } from './courier-wallet-reconcile.service';
 import type { WalletWindow } from '../pages/wallet-date-range';
+import { mergeImportResults } from './wallet-import-merge';
 import { raiseLedgerFindings } from './ledger-findings';
 import {
   describePortalFailureArtifact,
@@ -242,24 +243,35 @@ export class WalletSyncService {
       }
       try {
         const {
-          bytes: file,
+          files,
           rangeApplied,
           window: exportWindow,
         } = await this.fetcher.fetch(account.id, from, now, runId);
-        // dryRun is the inverse of the write switch: in SHADOW it parses
-        // the real file and reports exactly what it WOULD change.
-        const result = await this.importer.importDelhiveryWallet(file, null, {
-          dryRun: !writes,
-          // Scoped, so one account's ledger cannot claim another's
-          // parcels and "not ours" keeps meaning something.
-          courierAccountId: account.id,
-        });
+        // One file per window, OLDEST FIRST (see wallet-ledger-windows.ts):
+        // each import nets every parcel from the whole stored ledger, so
+        // importing in date order leaves each parcel where one 90-day file
+        // would have.
+        const perFile: WalletImportResult[] = [];
+        for (const file of files) {
+          // dryRun is the inverse of the write switch: in SHADOW it parses
+          // the real file and reports exactly what it WOULD change.
+          perFile.push(
+            await this.importer.importDelhiveryWallet(file, null, {
+              dryRun: !writes,
+              // Scoped, so one account's ledger cannot claim another's
+              // parcels and "not ours" keeps meaning something.
+              courierAccountId: account.id,
+            }),
+          );
+        }
+        const result = mergeImportResults(perFile);
+        const fileBytes = files.reduce((n, f) => n + f.length, 0);
         const coveredDays = spanDays(result.periodFrom, result.periodTo);
         results.push({
           courierAccountId: account.id,
           label: account.label,
           outcome: 'READ',
-          fileBytes: file.length,
+          fileBytes,
           result,
           error: null,
           rangeApplied,
