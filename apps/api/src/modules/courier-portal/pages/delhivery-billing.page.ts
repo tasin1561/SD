@@ -3,11 +3,13 @@ import { gotoPortal } from './navigate';
 import {
   ProbeBudgetExhausted,
   judgeClick,
+  judgeDatePickerCommit,
   judgeNavigation,
   type BudgetKind,
   type ClickCandidate,
   type ProbeBudget,
 } from '../services/portal-read-only-guard';
+import { DATE_RANGE_SHOWN } from './wallet-date-range';
 import {
   classifyListRows,
   latestPerServiceType,
@@ -25,8 +27,12 @@ export const DELHIVERY_ORIGIN = 'https://one.delhivery.com';
  * Where their invoices live — seen on the first production run (12 Sep
  * 2026). Tried FIRST; the discovery below is the fallback for the day they
  * move it. Their left rail is icons with no text, so no link names it.
+ *
+ * Under /v2 since late October 2026: the old path still answers, by
+ * redirecting here, but the readers compare the page they are on with this
+ * path to decide whether to load it again, and the old one never matched.
  */
-export const INVOICE_LIST_PATH = '/finances/invoices/invoice_list';
+export const INVOICE_LIST_PATH = '/v2/finances/invoices/invoice_list';
 /** A page the wallet sync signs in to every night — known to exist. */
 const START_PATH = '/finances/unified/transactions';
 /** Tried only when no link on the pages we saw names billing or invoices. */
@@ -280,6 +286,13 @@ export interface BillingDom {
    * PDF when it had asked for CD1737653806876's.
    */
   menuOption(key: string, text: string): Promise<Control | null>;
+  /**
+   * The commit button ("Apply"/"Done"/"OK") of the date picker panel that
+   * holds the element tagged `presetId`: the nearest ancestor (at most
+   * six up, at most 900px wide) that holds both a commit and a "Cancel".
+   * Null when there is no such panel — never a commit found elsewhere.
+   */
+  pickerCommit(presetId: string): Promise<Control | null>;
 }
 
 /*
@@ -335,6 +348,23 @@ const SNAPSHOT_JS = `(function () { ${LIB}
 
 const TABLES_JS = `(function () { ${LIB}
   var out = [];
+  var rowOut = function (re, cellEls) {
+    var cells = cellEls.map(function (c) { return clip(c.innerText, 150); });
+    var controls = [];
+    var cand = Array.prototype.slice.call(re.querySelectorAll('a, button, [role="button"], [role="link"], svg, img, i'));
+    for (var c = 0; c < cand.length && controls.length < 12; c++) {
+      var x = cand[c];
+      var host = x.parentElement ? x.parentElement.closest('a, button, [role="button"], [role="link"]') : null;
+      if (host && re.contains(host)) continue;
+      if (/^(svg|img|i)$/i.test(x.tagName)) {
+        var pointer = getComputedStyle(x).cursor === 'pointer' ||
+          (x.parentElement && getComputedStyle(x.parentElement).cursor === 'pointer');
+        if (!pointer) continue;
+      }
+      controls.push({ id: tagEl(x), label: labelOf(x), href: x.getAttribute('href'), tag: x.tagName.toLowerCase() });
+    }
+    return { cells: cells, controls: controls };
+  };
   var ts = Array.prototype.slice.call(document.querySelectorAll('table, [role="table"], [role="grid"]')).filter(vis);
   for (var t = 0; t < ts.length && out.length < 10; t++) {
     var el = ts[t];
@@ -349,24 +379,41 @@ const TABLES_JS = `(function () { ${LIB}
     var rows = [];
     for (var r = 0; r < rowEls.length && r < 80; r++) {
       var re = rowEls[r];
-      var cells = Array.prototype.slice.call(re.querySelectorAll('td, [role="cell"], [role="gridcell"]'))
-        .map(function (c) { return clip(c.innerText, 150); });
-      var controls = [];
-      var cand = Array.prototype.slice.call(re.querySelectorAll('a, button, [role="button"], [role="link"], svg, img, i'));
-      for (var c = 0; c < cand.length && controls.length < 12; c++) {
-        var x = cand[c];
-        var host = x.parentElement ? x.parentElement.closest('a, button, [role="button"], [role="link"]') : null;
-        if (host && re.contains(host)) continue;
-        if (/^(svg|img|i)$/i.test(x.tagName)) {
-          var pointer = getComputedStyle(x).cursor === 'pointer' ||
-            (x.parentElement && getComputedStyle(x.parentElement).cursor === 'pointer');
-          if (!pointer) continue;
-        }
-        controls.push({ id: tagEl(x), label: labelOf(x), href: x.getAttribute('href'), tag: x.tagName.toLowerCase() });
-      }
-      rows.push({ cells: cells, controls: controls });
+      rows.push(rowOut(re, Array.prototype.slice.call(re.querySelectorAll('td, [role="cell"], [role="gridcell"]'))));
     }
     out.push({ headers: headers.slice(0, 40), rowCount: rowEls.length, rows: rows });
+  }
+  /*
+    A list drawn with CSS grids instead (their /v2 pages, late October
+    2026): a header that is a grid of short labels, and beside it a body
+    whose rows are grids with the same number of cells. No <table>, no
+    roles — which is how the invoice check came to report "no invoice
+    table" every night from 24 October while the invoices sat on screen.
+  */
+  if (out.length === 0) {
+    var isGrid = function (e) { return getComputedStyle(e).display === 'grid'; };
+    var divs = Array.prototype.slice.call(document.querySelectorAll('div')).filter(function (d) {
+      return d.children.length >= 3 && d.children.length <= 40 && isGrid(d) && vis(d);
+    });
+    for (var g = 0; g < divs.length && out.length < 10; g++) {
+      var head = divs[g];
+      var body = head.nextElementSibling;
+      if (!body) continue;
+      var n = head.children.length;
+      var labels = Array.prototype.slice.call(head.children).map(function (h) { return clip(h.innerText, 80); });
+      // A header is short words, and not all blank.
+      if (labels.some(function (l) { return l.length > 60; })) continue;
+      if (labels.filter(function (l) { return l.trim() !== ''; }).length < 2) continue;
+      var gridRows = Array.prototype.slice.call(body.querySelectorAll('div')).filter(function (d) {
+        return d.children.length === n && isGrid(d);
+      });
+      if (gridRows.length === 0) continue;
+      var gr = [];
+      for (var k = 0; k < gridRows.length && k < 80; k++) {
+        gr.push(rowOut(gridRows[k], Array.prototype.slice.call(gridRows[k].children)));
+      }
+      out.push({ headers: labels, rowCount: gridRows.length, rows: gr });
+    }
   }
   return out;
 })()`;
@@ -399,6 +446,26 @@ function tagByTextJs(selector: string, rx: RegExp): string {
     }
     if (best === null) return null;
     return { id: tagEl(best), label: bestLabel, href: best.getAttribute('href'), tag: best.tagName.toLowerCase() };
+  })()`;
+}
+
+function pickerCommitJs(presetId: string): string {
+  return `(function () { ${LIB}
+    var preset = document.querySelector('[data-sd-probe="' + ${JSON.stringify(presetId)} + '"]');
+    if (!preset) return null;
+    var exact = function (root, rx) {
+      return Array.prototype.slice.call(root.querySelectorAll('button, [role="button"]'))
+        .filter(vis).filter(function (b) { return rx.test(labelOf(b)); })[0] || null;
+    };
+    var el = preset.parentElement;
+    for (var up = 0; up < 6 && el; up++, el = el.parentElement) {
+      if (el.getBoundingClientRect().width > 900) return null;
+      var commit = exact(el, /^(apply|done|ok)$/i);
+      if (commit && exact(el, /^cancel$/i)) {
+        return { id: tagEl(commit), label: labelOf(commit), href: null, tag: commit.tagName.toLowerCase() };
+      }
+    }
+    return null;
   })()`;
 }
 
@@ -582,6 +649,7 @@ export function pageDom(page: Page): BillingDom {
     newlyVisible: async (cap) => (await run<Control[] | null>(newlyVisibleJs(cap))) ?? [],
     byText: async (text) => (await run<Control | null>(byTextJs(text))) ?? null,
     menuOption: async (key, text) => (await run<Control | null>(menuOptionJs(key, text))) ?? null,
+    pickerCommit: async (id) => (await run<Control | null>(pickerCommitJs(id))) ?? null,
   };
 }
 
@@ -1097,9 +1165,14 @@ export class DelhiveryBillingPage {
    * Null when there is no picker; false when there is one we could not set.
    */
   private async tryNinetyDays(): Promise<boolean | null> {
+    // The /v2 pages (late October 2026) open the picker from a combobox
+    // that reads the range it shows — "3 Nov 2026 - 3 Dec 2026" — so the
+    // shown range is an opener too.
     const trigger = await this.dom.tagOne(
-      'button, [role="button"], div, span',
-      /date\s*range|select\s*date|last\s+\d+\s+days|this\s+month/,
+      'button, [role="button"], [role="combobox"], div, span',
+      new RegExp(
+        `date\\s*range|select\\s*date|last\\s+\\d+\\s+days|this\\s+month|${DATE_RANGE_SHOWN.source}`,
+      ),
     );
     if (trigger === null) return null;
     if (!(await this.guardedClick(trigger.id))) return false;
@@ -1114,14 +1187,55 @@ export class DelhiveryBillingPage {
     }
     await this.page.waitForTimeout(500);
     const done = await this.dom.tagOne('button, [role="button"]', /^(done|ok)$/);
-    if (done !== null) await this.guardedClick(done.id);
+    if (done !== null) {
+      await this.guardedClick(done.id);
+    } else {
+      // The /v2 picker commits with "Apply", which `judgeClick` refuses
+      // everywhere. Only THIS panel's Apply — found from the preset we just
+      // chose, beside the panel's own Cancel — and only through the narrow
+      // judge. No commit button at all is the older picker that applies on
+      // the preset itself, as before. One found but not pressable: Escape,
+      // so the range stays the default and the reading says so.
+      const apply = await this.dom.pickerCommit(preset.id);
+      if (apply !== null && !(await this.pickerCommitClick(apply.id))) {
+        await this.page.keyboard.press('Escape').catch(() => undefined);
+        return false;
+      }
+    }
     await this.settle();
     return true;
   }
 
+  /** `guardedClick` for a date picker's own commit button, and nothing else. */
+  private async pickerCommitClick(id: string): Promise<boolean> {
+    const info = await this.dom.candidate(id);
+    if (info === null) return false;
+    const verdict = judgeDatePickerCommit(info);
+    if (!verdict.allowed) {
+      this.refused.push({ label: info.label, reason: verdict.reason });
+      return false;
+    }
+    try {
+      await this.page.locator(`[data-sd-probe="${id}"]`).first().click({ timeout: 10_000 });
+      return true;
+    } catch (err) {
+      this.attempts.push({
+        forRow: null,
+        control: info.label,
+        outcome: `could not click: ${(err instanceof Error ? err.message : String(err)).slice(0, 120)}`,
+      });
+      return false;
+    }
+  }
+
   private async rangeLabel(): Promise<string | null> {
     return (
-      (await this.dom.tagOne('button, [role="button"], div, span', /date\s*range/))?.label ?? null
+      (
+        await this.dom.tagOne(
+          'button, [role="button"], [role="combobox"], div, span',
+          new RegExp(`date\\s*range|${DATE_RANGE_SHOWN.source}`),
+        )
+      )?.label ?? null
     );
   }
 

@@ -93,6 +93,11 @@ interface Opts {
    * the FIRST matching option on the page, which belongs to another row.
    */
   readonly byTextHitsFirstRow?: boolean;
+  /**
+   * The /v2 picker (late October 2026): choosing "Last 90 Days" only
+   * MARKS it, and the panel's own "Apply" commits — beside a "Cancel".
+   */
+  readonly v2Picker?: boolean;
 }
 
 function fakePortal(o: Opts = {}) {
@@ -102,6 +107,7 @@ function fakePortal(o: Opts = {}) {
     tab: 'invoices' as 'invoices' | 'credit' | 'debit',
     loading: 0,
     pickerOpen: false,
+    pendingNinety: false,
     menuFor: null as string | null,
     menuSeen: false,
   };
@@ -160,6 +166,10 @@ function fakePortal(o: Opts = {}) {
             label: 'Last 90 Days',
             tag: 'li',
             onClick: () => {
+              if (o.v2Picker === true) {
+                s.pendingNinety = true;
+                return;
+              }
               s.range = '90';
               s.pickerOpen = false;
               s.loading = 2;
@@ -242,6 +252,21 @@ function fakePortal(o: Opts = {}) {
     },
     menuOption: async (key, text) =>
       s.menuFor === key && options.includes(text) ? register(optionEl(text)) : null,
+    pickerCommit: async () =>
+      o.v2Picker === true && s.pickerOpen
+        ? register({
+            label: 'Apply',
+            tag: 'button',
+            onClick: () => {
+              if (s.pendingNinety) {
+                s.range = '90';
+                s.loading = 2;
+              }
+              s.pendingNinety = false;
+              s.pickerOpen = false;
+            },
+          })
+        : null,
   };
 
   const page = {
@@ -354,6 +379,16 @@ describe('DelhiveryBillingPage', () => {
     expect(list?.parsedRows.find((p) => p.invoiceId === 'EPH26251703')?.amountInr).toBe(
       '128909.20',
     );
+  });
+
+  it('the /v2 picker: commits "Last 90 Days" with that panel\u2019s Apply, and reads the older rows', async () => {
+    const f = fakePortal({ v2Picker: true });
+    const r = await f.explore();
+    expect(r.invoiceList?.range).toEqual(expect.objectContaining({ applied: true }));
+    expect(f.clicks).toContain('Apply');
+    // The 90-day rows drew: more than the default month's.
+    expect(r.invoiceList?.parsedRows.length).toBeGreaterThan(DEFAULT_ROWS.length);
+    expect(f.writes).toEqual([]);
   });
 
   it('falls back to the default range when "Last 90 days" never draws, and says so', async () => {

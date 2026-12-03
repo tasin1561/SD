@@ -19,7 +19,16 @@ function fakePage(opts: { picker: boolean; preset: boolean }) {
   const NINETY_TEXT =
     'Current Balance ₹ 4,206.79 Total Credit ₹ 9,10,000.00 Total Debit ₹ 12,28,010.68';
 
-  const locatorFor = (visible: boolean, onClick: () => void) => ({
+  interface FakeLocator {
+    readonly visible: boolean;
+    or(other: FakeLocator): FakeLocator;
+    first(): { waitFor(): Promise<void>; click(): Promise<void> };
+  }
+  const locatorFor = (visible: boolean, onClick: () => void): FakeLocator => ({
+    visible,
+    // `a.or(b)`: whichever is on the page (the old "Date range" opener, or
+    // the /v2 date combobox).
+    or: (other) => (visible ? locatorFor(visible, onClick) : other),
     first: () => ({
       waitFor: async () => {
         if (!visible) throw new Error('not visible');
@@ -53,8 +62,9 @@ function fakePage(opts: { picker: boolean; preset: boolean }) {
         });
       return locatorFor(false, () => undefined);
     },
-    getByRole: () =>
-      locatorFor(true, () => {
+    getByRole: (role: string) =>
+      // This fake is the OLD page: no date combobox, a "Done" button.
+      locatorFor(role !== 'combobox', () => {
         // Done commits whatever was selected.
         if (state.selected) state.committed = true;
       }),

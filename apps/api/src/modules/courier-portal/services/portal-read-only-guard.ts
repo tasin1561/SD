@@ -69,6 +69,41 @@ export function judgeClick(c: ClickCandidate): GuardVerdict {
 }
 
 /**
+ * The ONE "Apply" a read-only probe may press: a date picker's.
+ *
+ * Their /v2 Finances pages (late October 2026) commit a date range with
+ * "Apply" where they used to say "Done", and `WRITE_LOOKING` refuses
+ * "apply" everywhere — rightly, in general. Without it the invoice list
+ * stays on its default month (5 invoices where "Last 90 Days" shows 17).
+ *
+ * So this is not a looser `judgeClick`. The CALLER must already have
+ * found the button the narrow way — inside the picker panel that holds
+ * the date preset it just chose, beside that panel's own "Cancel" (see
+ * `DelhiveryBillingPage.tryNinetyDays`) — and this then also insists the
+ * label is exactly a picker's commit word and the control cannot submit
+ * a form. An "Apply" anywhere else on the page is still `judgeClick`'s,
+ * and still refused.
+ */
+export const DATE_PICKER_COMMIT = /^(apply|done|ok)$/i;
+
+export function judgeDatePickerCommit(c: ClickCandidate): GuardVerdict {
+  const label = c.label.replace(/\s+/g, ' ').trim();
+  if (!DATE_PICKER_COMMIT.test(label)) {
+    return { allowed: false, reason: `not a date picker's commit button ("${label}")` };
+  }
+  const tag = c.tag.toLowerCase();
+  const type = c.type.toLowerCase();
+  if (
+    type === 'submit' ||
+    type === 'image' ||
+    (tag === 'button' && c.inForm && type !== 'button')
+  ) {
+    return { allowed: false, reason: 'a date picker commit that would submit a form' };
+  }
+  return { allowed: true };
+}
+
+/**
  * The NDR panel reader's allow-list: the ONLY two controls it may click
  * besides the WhatsApp ones — the "View NDRs" button (opens a read-only
  * drawer) and that drawer's close control. Anything else on an NDR panel

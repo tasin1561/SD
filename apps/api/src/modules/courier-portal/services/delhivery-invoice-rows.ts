@@ -71,8 +71,11 @@ export class DelhiveryInvoiceFormatError extends Error {
  * Transaction list" is the BOX holding both, its text the two run
  * together. This asked for the box until 13 Sep 2026, so the click landed
  * wherever the box's middle was — the CSV on 31 Aug, nothing on 15 Aug.
+ *
+ * "Download Transaction List" on the /v2 page (seen 3 Dec 2026; its
+ * sibling is "Download PDF"), so the word "Download" may lead.
  */
-export const DLV_ITEMIZED_OPTION = /^transaction\s+list$/i;
+export const DLV_ITEMIZED_OPTION = /^(download\s+)?transaction\s+list$/i;
 /** A waybill's billed and charged figures agree within this (paise). */
 export const DLV_MATCH_TOLERANCE_PAISE = 5;
 /** A note is matched to wallet movements posted this many days either side of it. */

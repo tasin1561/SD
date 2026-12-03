@@ -19,6 +19,17 @@ export function sameWalletWindow(a: WalletWindow, b: WalletWindow): boolean {
 export type PresetOutcome = 'APPLIED' | 'NO_PICKER' | 'NO_PRESET';
 
 /**
+ * The /v2 picker's opener is a combobox NAMED by the range it shows,
+ * "26 Nov 2026 - 3 Dec 2026" or "4 Sept 2026 - 3 Dec 2026" (their month
+ * can be four letters) — seen live on 3 Dec 2026. Day, month word, year,
+ * a dash, then the next date.
+ */
+export const DATE_RANGE_SHOWN = /\b\d{1,2}\s+[a-z]{3,9}\.?\s+\d{4}\s*[-–]\s*\d{1,2}\s+[a-z]{3,9}/i;
+
+/** What commits the chosen range: "Apply" on the /v2 page, "Done" before it. */
+export const COMMIT_BUTTON = /^(apply|done)$/i;
+
+/**
  * Choose "Last 90 Days" in the Finances page's date picker.
  *
  * ONE implementation for both readers of that page — the ledger download
@@ -29,7 +40,8 @@ export type PresetOutcome = 'APPLIED' | 'NO_PICKER' | 'NO_PRESET';
  * HIGH "the export does not match their own page" (₹1,07,303.22 stated
  * against ₹12,28,010.68 exported) over two different windows.
  *
- * Their picker is a list of named ranges beside a month grid, then Done;
+ * Their picker is a list of named ranges beside a month grid, then Apply
+ * (Done before the /v2 page);
  * it has no `input[type="date"]`. On `NO_PRESET` the panel is left OPEN so
  * a caller with another way to set the range can still use it. May throw
  * on a click that fails; callers decide what that means.
@@ -44,7 +56,19 @@ export async function applyLast90DaysPreset(page: Page): Promise<PresetOutcome> 
   // compared at all. Waiting here, in the one helper, means neither
   // reader can skip it.
   await settleFinancesPage(page);
-  const trigger = page.getByText(/date range/i).first();
+  /*
+    TWO openers (3 Dec 2026). The page that moved to /v2/finances in late
+    October no longer has a "Date range" button: the picker opens from a
+    COMBOBOX whose own name is the range it shows ("26 Nov 2026 - 3 Dec
+    2026"). Looking only for the old words found nothing, the export came
+    back at the default seven days, and every night read as a short
+    window — while their own "Last 90 Days" preset sat one click away.
+    The old opener is kept first in case an account still has it.
+  */
+  const trigger = page
+    .getByText(/date range/i)
+    .or(page.getByRole('combobox', { name: DATE_RANGE_SHOWN }))
+    .first();
   const found = await trigger
     .waitFor({ state: 'visible', timeout: 15_000 })
     .then(() => true)
@@ -66,8 +90,10 @@ export async function applyLast90DaysPreset(page: Page): Promise<PresetOutcome> 
   // Done COMMITS the choice. Without it the panel closes on the next
   // outside click and the range reverts — the reading then looks like it
   // was asked for and silently was not.
+  //
+  // The button is "Apply" on the /v2 page (3 Dec 2026), "Done" before it.
   await page
-    .getByRole('button', { name: /^done$/i })
+    .getByRole('button', { name: COMMIT_BUTTON })
     .first()
     .click()
     .catch(() => undefined);
