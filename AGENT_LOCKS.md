@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-_None. Every earlier claim was for work now merged to `main` (sign-in challenge fix 2a01e1ae released 2026-12-03)._
+- `apps/api/src/modules/courier-portal/{pages/delhivery-billing.page.ts,pages/wallet-date-range.ts,services/portal-read-only-guard.ts,services/delhivery-invoice-rows.ts}`, `apps/api/src/modules/courier-cost-sync/services/wallet-sync-history.service.ts`, `apps/admin/src/app/(authed)/cost-sync/**`, `apps/admin/src/lib/ops-hooks.ts` (WalletSyncRunAccount only), `apps/admin/src/i18n/messages/rest.ts` (costSync keys only), their specs — 2026-12-03 — Delhivery /v2 Finances pages: 90-day wallet export, invoice list, skipped-night label
 
 ## Claimed by Claude Code
 
