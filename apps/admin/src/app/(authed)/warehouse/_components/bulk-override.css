@@ -1,0 +1,148 @@
+/* Super-admin bulk pack / handover: the tick in front of a bench row and
+   the select-all line. Tokens only (FE-6). Only transform and opacity
+   animate; the tint and the accent bar are painted layers that fade in. */
+
+.wh-bulk-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--accent-line);
+  min-height: 44px;
+}
+.wh-bulk-all__hint {
+  color: var(--fg-muted);
+  font-size: 0.8125rem;
+}
+
+.wh-bulk-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+  isolation: isolate;
+}
+/* The tint and the leading bar: painted once, faded in on tick. */
+.wh-bulk-row::before,
+.wh-bulk-row::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-out);
+}
+.wh-bulk-row::before {
+  inset: 0;
+  z-index: -1;
+  background: var(--accent-tint);
+}
+.wh-bulk-row::after {
+  inset-block: 6px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  transform: scaleY(0.4);
+}
+.wh-bulk-row[data-on='1']::before {
+  opacity: 1;
+}
+.wh-bulk-row[data-on='1']::after {
+  opacity: 1;
+  transform: none;
+}
+.wh-bulk-row__tick {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+}
+.wh-bulk-row__body {
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wh-bulk-row::before,
+  .wh-bulk-row::after {
+    transition: opacity 0.01ms;
+  }
+  .wh-bulk-row::after {
+    transform: none;
+  }
+}
+
+/* Handover: whose van is here. One courier per click, because one van
+   takes them; the pressed pill fills with the accent and says its count. */
+.wh-bulk-courier {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4) var(--sp-2);
+}
+.wh-bulk-courier__q {
+  color: var(--fg-strong);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.wh-bulk-courier__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.wh-bulk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg-body);
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: var(--elev-1);
+  transition: transform var(--dur) var(--ease-out);
+}
+.wh-bulk-pill:hover {
+  transform: translateY(-1px);
+}
+.wh-bulk-pill:active {
+  transform: translateY(0) scale(0.98);
+}
+.wh-bulk-pill:focus-visible {
+  outline: 2px solid var(--accent-fill);
+  outline-offset: 2px;
+}
+.wh-bulk-pill[aria-pressed='true'] {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--accent-fg);
+}
+.wh-bulk-pill__n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.75rem;
+  padding: 0 var(--sp-2);
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--fg-strong);
+  font-size: 0.75rem;
+}
+.wh-bulk-pill[aria-pressed='true'] .wh-bulk-pill__n {
+  background: color-mix(in srgb, var(--accent-fg) 22%, transparent);
+  color: var(--accent-fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wh-bulk-pill,
+  .wh-bulk-pill:hover,
+  .wh-bulk-pill:active {
+    transition: none;
+    transform: none;
+  }
+}

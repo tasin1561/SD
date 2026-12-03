@@ -7,11 +7,20 @@ import { EmptyState, ErrorState } from '@skydrop/ui/app/empty-state';
 import { SkeletonRows } from '@skydrop/ui/app/skeleton';
 import { ListRow } from '@skydrop/ui/app/list-row';
 import { StatusChip } from '@skydrop/ui/app/status-chip';
-import { Clock, Package, User } from 'lucide-react';
+import { useRowSelection } from '@skydrop/ui/app/data-table';
+import { BulkActions, type BulkActionDef } from '@skydrop/ui/app/bulk-actions';
+import { Clock, Package, PackageCheck, User } from 'lucide-react';
 import '../../_components/benches.css';
 import { usePackQueue, type PackInProgress, type WaitingPack } from '@/lib/api-hooks';
 import { useT } from '@/i18n/client';
 import { richMessage } from '@/i18n/client';
+import { serverVerdict } from '@/lib/server-verdict';
+import {
+  BulkSelectAll,
+  BulkTick,
+  useBulkOverrideAccess,
+  useBulkOverrideTransport,
+} from '../../_components/bulk-override';
 
 /**
  * What is waiting on the bench.
@@ -35,24 +44,78 @@ export function PackQueueList(): ReactElement {
   const t = useT();
 
   const q = usePackQueue();
+  // Super admin only (owner, 2026-12-03): tick parcels, pack them in one go
+  // without the box scan. The server checks the role again on every click.
+  const mayBulk = useBulkOverrideAccess();
+  const transport = useBulkOverrideTransport();
+  const selection = useRowSelection((q.data?.waiting ?? []).map((w) => w.shipmentId));
+  const bulkPack: BulkActionDef = {
+    id: 'bulk-pack',
+    label: t('warehouseBulk.packAct'),
+    icon: <PackageCheck size={14} />,
+    danger: true,
+    kind: 'post',
+    path: '/api/admin/warehouse/bulk/pack',
+    idsKey: 'shipmentIds',
+    withKey: true,
+    confirm: {
+      // `{n}` is left in for the bar, which puts the count there.
+      title: t('warehouseBulk.packTitle', { n: '{n}' }),
+      consequence: t('warehouseBulk.packConsequence'),
+      confirmLabel: t('warehouseBulk.packConfirm'),
+      fields: [
+        {
+          kind: 'text',
+          name: 'reason',
+          label: t('warehouseBulk.reason'),
+          hint: t('warehouseBulk.reasonHint'),
+          minLength: 20,
+          maxLength: 500,
+        },
+      ],
+    },
+  };
+
+  // The bar sits at ONE place in the tree whatever the list shows: packing
+  // the last parcels empties the list, and a bar inside it would unmount
+  // and take the results sheet — the list of what was skipped — with it.
+  const bar = mayBulk ? (
+    <BulkActions
+      selection={selection}
+      actions={[bulkPack]}
+      transport={transport}
+      labelFor={(id) => {
+        const w = q.data?.waiting.find((x) => x.shipmentId === id);
+        return w === undefined ? undefined : (w.awbNumber ?? w.shipmentNumber);
+      }}
+      explain={(e) => serverVerdict(e)}
+      onDone={() => void q.refetch()}
+    />
+  ) : null;
+  const withBar = (node: ReactElement): ReactElement => (
+    <>
+      {node}
+      {bar}
+    </>
+  );
 
   if (q.isLoading) {
-    return (
+    return withBar(
       <section className="wh-card">
         <SkeletonRows
           rows={4}
           cols={3}
           label={t('warehousePackPackQueueList.loadingThePackQueue')}
         />
-      </section>
+      </section>,
     );
   }
   if (q.isError) {
-    return (
+    return withBar(
       <ErrorState
         message={t('warehousePackPackQueueList.couldNotLoadThePack')}
         retry={() => void q.refetch()}
-      />
+      />,
     );
   }
 
@@ -64,7 +127,7 @@ export function PackQueueList(): ReactElement {
   const waiting = q.data?.waiting ?? [];
   const inProgress = q.data?.inProgress ?? [];
   if (waiting.length === 0) {
-    return (
+    return withBar(
       <>
         <EmptyState
           tone="positive"
@@ -72,13 +135,13 @@ export function PackQueueList(): ReactElement {
           description={t('warehousePackPackQueueList.parcelsAppearHereOnceThey')}
         />
         <InProgressSection rows={inProgress} />
-      </>
+      </>,
     );
   }
 
   const unlabelled = waiting.filter((w) => w.labelPrintedAtIso === null).length;
 
-  return (
+  return withBar(
     <section className="wh-card" data-flush="1">
       <div className="wh-card__head">
         <h2 className="wh-card__title">
@@ -104,13 +167,32 @@ export function PackQueueList(): ReactElement {
           })}
         </p>
       )}
+      {mayBulk && (
+        <BulkSelectAll
+          selection={selection}
+          label={t('warehouseBulk.selectAllWaiting')}
+          hint={t('warehouseBulk.superAdminOnly')}
+        />
+      )}
       <ul className="wh-list">
-        {waiting.map((w) => (
-          <WaitingRow key={w.shipmentId} pack={w} />
-        ))}
+        {waiting.map((w) =>
+          mayBulk ? (
+            <li key={w.shipmentId}>
+              <BulkTick
+                selection={selection}
+                id={w.shipmentId}
+                label={w.awbNumber ?? w.shipmentNumber}
+              >
+                <WaitingRow pack={w} as="div" />
+              </BulkTick>
+            </li>
+          ) : (
+            <WaitingRow key={w.shipmentId} pack={w} />
+          ),
+        )}
       </ul>
       <InProgressSection rows={inProgress} />
-    </section>
+    </section>,
   );
 }
 
@@ -206,11 +288,19 @@ function clockTime(iso: string): string {
   }).format(at);
 }
 
-function WaitingRow({ pack }: { pack: WaitingPack }): ReactElement {
+function WaitingRow({
+  pack,
+  as = 'li',
+}: {
+  pack: WaitingPack;
+  /** `div` when a bulk tick already wraps it in the list item. */
+  as?: 'li' | 'div';
+}): ReactElement {
   const t = useT();
   const labelled = pack.labelPrintedAtIso !== null;
+  const Wrap = as;
   return (
-    <li>
+    <Wrap>
       <ListRow
         icon={<Package size={16} />}
         title={
@@ -249,6 +339,6 @@ function WaitingRow({ pack }: { pack: WaitingPack }): ReactElement {
               severityLabel: t('warehousePackPackQueueList.needsALabel'),
             })}
       />
-    </li>
+    </Wrap>
   );
 }

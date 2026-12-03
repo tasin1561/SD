@@ -2502,4 +2502,64 @@ export const wh = defineMessages({
     'একই পার্সেল একটি একটি করে, আলাদাভাবে কয়েকটি লেবেল ছাপার জন্য।',
     'वही पार्सल एक-एक करके, कुछ लेबल अलग से छापने के लिए।',
   ],
+  // Super-admin bulk pack / handover (owner, 2026-12-03; server LBL-4a).
+  'warehouseBulk.selectAllWaiting': [
+    'Select all waiting',
+    'অপেক্ষমাণ সবগুলো বাছুন',
+    'सभी प्रतीक्षारत चुनें',
+  ],
+  'warehouseBulk.superAdminOnly': [
+    'Super admin only: pack the ticked parcels in one go.',
+    'শুধু সুপার অ্যাডমিন: টিক দেওয়া পার্সেল একবারে প্যাক করুন।',
+    'केवल सुपर एडमिन: टिक किए पार्सल एक बार में पैक करें।',
+  ],
+  'warehouseBulk.packAct': [
+    'Pack without scanning',
+    'স্ক্যান ছাড়া প্যাক করুন',
+    'बिना स्कैन पैक करें',
+  ],
+  'warehouseBulk.packTitle': [
+    'Pack {n} parcels without scanning?',
+    '{n}টি পার্সেল স্ক্যান ছাড়া প্যাক করবেন?',
+    '{n} पार्सल बिना स्कैन पैक करें?',
+  ],
+  'warehouseBulk.packConsequence': [
+    'Each parcel is marked packed without its contents being scanned into a box, and your reason is saved on every one. Parcels on hold, parcels with serial-numbered units and parcels a packer has open on a bench right now are skipped and listed.',
+    'প্রতিটি পার্সেল বক্সে পণ্য স্ক্যান ছাড়াই প্যাক হিসেবে চিহ্নিত হবে, আর আপনার কারণ প্রতিটিতে সংরক্ষিত থাকবে। হোল্ডে থাকা, সিরিয়াল নম্বরের পণ্যসহ, এবং এই মুহূর্তে কোনো বেঞ্চে খোলা পার্সেল বাদ পড়বে ও তালিকায় দেখানো হবে।',
+    'हर पार्सल बिना सामान स्कैन किए पैक माना जाएगा, और आपका कारण हर एक पर सहेजा जाएगा। होल्ड वाले, सीरियल नंबर वाले सामान वाले और इसी समय किसी बेंच पर खुले पार्सल छोड़ दिए जाएंगे और सूची में दिखेंगे।',
+  ],
+  'warehouseBulk.packConfirm': ['Pack them', 'প্যাক করুন', 'पैक करें'],
+  'warehouseBulk.reason': [
+    'Why they go out unscanned',
+    'কেন স্ক্যান ছাড়া যাচ্ছে',
+    'बिना स्कैन क्यों जा रहे हैं',
+  ],
+  'warehouseBulk.reasonHint': [
+    'At least 20 characters. Saved on each parcel’s record.',
+    'অন্তত 20 অক্ষর। প্রতিটি পার্সেলের রেকর্ডে সংরক্ষিত হবে।',
+    'कम से कम 20 अक्षर। हर पार्सल के रिकॉर्ड में सहेजा जाएगा।',
+  ],
+  'warehouseBulk.courierHere': ['Whose van is here?', 'কার ভ্যান এসেছে?', 'किसकी वैन आई है?'],
+  'warehouseBulk.courierHint': [
+    'Super admin only: only {courier} parcels can be ticked and handed over together.',
+    'শুধু সুপার অ্যাডমিন: শুধু {courier}-এর পার্সেল টিক দিয়ে একসাথে হস্তান্তর করা যাবে।',
+    'केवल सुपर एडमिन: केवल {courier} के पार्सल टिक करके एक साथ सौंपे जा सकते हैं।',
+  ],
+  'warehouseBulk.courier': ['Courier', 'কুরিয়ার', 'कूरियर'],
+  'warehouseBulk.handAct': [
+    'Hand over to {courier}',
+    '{courier}-কে হস্তান্তর করুন',
+    '{courier} को सौंपें',
+  ],
+  'warehouseBulk.handTitle': [
+    'Hand {n} parcels to {courier}?',
+    '{n}টি পার্সেল {courier}-কে হস্তান্তর করবেন?',
+    '{n} पार्सल {courier} को सौंपें?',
+  ],
+  'warehouseBulk.handConsequence': [
+    'Each parcel is recorded as handed to the courier, as if its label had been scanned at the door. Parcels on hold, not packed yet or already handed over are skipped and listed.',
+    'প্রতিটি পার্সেল কুরিয়ারকে হস্তান্তর হিসেবে রেকর্ড হবে, যেন দরজায় লেবেল স্ক্যান করা হয়েছে। হোল্ডে থাকা, এখনো প্যাক না হওয়া বা আগেই হস্তান্তর হওয়া পার্সেল বাদ পড়বে ও তালিকায় দেখানো হবে।',
+    'हर पार्सल कूरियर को सौंपा हुआ दर्ज होगा, जैसे दरवाज़े पर उसका लेबल स्कैन हुआ हो। होल्ड वाले, अभी पैक न हुए या पहले से सौंपे गए पार्सल छोड़ दिए जाएंगे और सूची में दिखेंगे।',
+  ],
+  'warehouseBulk.handConfirm': ['Hand them over', 'হস্তান্তর করুন', 'सौंप दें'],
 });
