@@ -11,7 +11,8 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-_None. Every earlier claim was for work now merged to `main` (document 404 + empty notes, 7f35537d, released 2026-12-03)._
+- `apps/api/src/modules/courier-portal/pages/delhivery-billing.page.ts`, `…/services/delhivery-invoice-check.service.ts`, `…/services/delhivery-invoice-rows.ts`, `apps/api/test/unit/delhivery-billing-probe-page.spec.ts`, `apps/api/test/unit/delhivery-invoice-rows.spec.ts`, `docs/invariants/courier-costs.md` — 2026-12-03 — Delhivery invoice check: greyed "Transaction list" + row Download retry.
+- `apps/admin/src/app/(authed)/warehouse/pack/_components/pack-queue-list.tsx`, `apps/admin/src/app/(authed)/warehouse/handover/_components/handover-queue.tsx`, `apps/admin/src/app/(authed)/warehouse/_components/bulk-override.tsx` (NEW), `apps/admin/src/i18n/messages/wh.ts` (additive keys) — 2026-12-03 — super-admin bulk Pack / Handover buttons (server in #79).
 
 ## Claimed by Claude Code
 
