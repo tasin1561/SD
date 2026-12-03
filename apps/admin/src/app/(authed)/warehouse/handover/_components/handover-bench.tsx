@@ -152,7 +152,7 @@ export function HandoverBench(): ReactElement {
           <p>
             {richMessage(t('warehouseHandoverHandoverBench.putTheBoxAsideAnd'), {
               link: (
-                <Link href="/system-issues" className="wh-link">
+                <Link href="/needs-a-person" className="wh-link">
                   {t('warehouseHandoverHandoverBench.systemIssues')}
                 </Link>
               ),

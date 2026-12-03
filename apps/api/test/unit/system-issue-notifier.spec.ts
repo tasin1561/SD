@@ -237,14 +237,14 @@ describe('announceUnnotified — the ones nobody was told about', () => {
 });
 
 describe('permissionsFor — who is told, per kind', () => {
-  it('every kind is routed, and every audience can open the page', () => {
+  it('every kind is routed, and every audience can open ITS list', () => {
     // A notification pointing at a page the reader cannot open is a
-    // dead end, so `system.settings.view` — the gate on /system-issues
-    // — has to be on every list.
+    // dead end. Since 2026-12-03 the board is two pages, each behind its
+    // own key, so the issue's own list's view key is on every audience.
     for (const kind of Object.values(SystemIssueKind)) {
-      const perms = permissionsFor(kind);
-      expect(perms.length).toBeGreaterThan(0);
-      expect(perms).toContain('system.settings.view');
+      expect(permissionsFor(kind, 'OPERATIONS')).toContain('issues.operations.view');
+      expect(permissionsFor(kind, 'SYSTEM')).toContain('issues.system.view');
+      expect(permissionsFor(kind, 'SYSTEM')).not.toContain('issues.operations.view');
     }
   });
 

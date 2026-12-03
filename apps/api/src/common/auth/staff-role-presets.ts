@@ -172,6 +172,11 @@ export const STAFF_ROLE_PRESETS: readonly StaffRolePreset[] = [
       // the day a setting is seeded sensitive this key starts revealing
       // it. Nothing is marked sensitive today.
       'system.settings.view',
+      // Both lists, to SEE — what `system.settings.view` used to open
+      // before the board was split (2026-12-03). Closing either is a
+      // separate grant support does not hold, as before.
+      'issues.operations.view',
+      'issues.system.view',
     ],
   },
   {

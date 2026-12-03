@@ -688,6 +688,42 @@ export const PERMISSIONS = [
     group: 'System',
     dangerous: true,
   },
+  /*
+    The issue board, split by WHO ACTS (2026-12-03, owner's call). It was
+    one page behind `system.settings.view`, so the floor and finance saw
+    courier sign-in failures and API errors beside the returns they had
+    to receive, and giving someone the returns meant giving them the
+    settings page too. Now two lists, each with its own pair of keys, so
+    either can be granted without the other. Which list an issue is on
+    is decided in ONE place, `issueAudience`.
+  */
+  {
+    key: 'issues.operations.view',
+    label: 'See Needs a person',
+    description:
+      'The operations list: returns to receive, handover holds, courier escalations, pickups, money that does not reconcile. Includes marking an issue as being looked at.',
+    group: 'Support',
+  },
+  {
+    key: 'issues.operations.resolve',
+    label: 'Close Needs a person issues',
+    description:
+      'Close an operations issue with a note saying what was done. Closing a handover hold lets that packer scan again.',
+    group: 'Support',
+  },
+  {
+    key: 'issues.system.view',
+    label: 'See System issues',
+    description:
+      'The system list: courier sign-in and site changes, failed nightly jobs, API errors, email and tracking outages, backups — what only a code or configuration change fixes.',
+    group: 'System',
+  },
+  {
+    key: 'issues.system.resolve',
+    label: 'Close System issues',
+    description: 'Close a system issue with a note saying what was done.',
+    group: 'System',
+  },
   {
     key: 'system.settings.view',
     label: 'View system settings',

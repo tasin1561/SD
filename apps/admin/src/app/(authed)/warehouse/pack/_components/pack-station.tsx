@@ -558,7 +558,7 @@ export function PackStation(): ReactElement {
           <p>
             {richMessage(t('warehousePackPackStation.putTheBoxAsideAnd'), {
               link: (
-                <Link href="/system-issues" className="wh-link">
+                <Link href="/needs-a-person" className="wh-link">
                   {t('warehousePackPackStation.systemIssues')}
                 </Link>
               ),

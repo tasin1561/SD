@@ -519,8 +519,8 @@ export const ordersOps = defineMessages({
     'এই মেম্বার স্টোর অর্ডারের অর্থ পরিবর্তনের সাথে সাথে বদলায়নি',
   ],
   'ordersOrderActionsPanel.thisIsOpenOnSystem': [
-    'This is open on /system-issues (MONEY, HIGH) and the store and client staff have been told. Settle the difference on the order’s ticket, or call the order off and place it again.',
-    'এটি /system-issues-এ খোলা আছে (MONEY, HIGH) এবং স্টোর ও ক্লায়েন্টের স্টাফকে জানানো হয়েছে। পার্থক্যটি অর্ডারের টিকিটে মিটিয়ে নিন, অথবা অর্ডার বাতিল করে আবার প্লেস করুন।',
+    'This is open on /needs-a-person (MONEY, HIGH) and the store and client staff have been told. Settle the difference on the order’s ticket, or call the order off and place it again.',
+    'এটি /needs-a-person-এ খোলা আছে (MONEY, HIGH) এবং স্টোর ও ক্লায়েন্টের স্টাফকে জানানো হয়েছে। পার্থক্যটি অর্ডারের টিকিটে মিটিয়ে নিন, অথবা অর্ডার বাতিল করে আবার প্লেস করুন।',
   ],
   'ordersOrderActionsPanel.reserveAttemptsAttemptedNotBlocking': [
     'Reserve attempts (attempted, NOT blocking)',

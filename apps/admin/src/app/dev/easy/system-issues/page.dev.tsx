@@ -256,7 +256,7 @@ export default function SystemIssuesHarness(): ReactElement {
                   <main
                     style={{ maxWidth: 1180, margin: '0 auto', padding: 'clamp(12px, 3vw, 32px)' }}
                   >
-                    <SystemIssuesIndex />
+                    <SystemIssuesIndex audience="OPERATIONS" />
                   </main>
                 </ToastProvider>
               </Toaster>

@@ -1,0 +1,82 @@
+/**
+ * The issue board split by who acts (2026-12-03): "Needs a person"
+ * (operations and money) and "System issues" (code and configuration),
+ * each asking the server for its own list and gated on its own keys.
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
+import { ToastProvider } from '@skydrop/ui/app/toast';
+import { SystemIssuesIndex } from '@/app/(authed)/system-issues/_components/system-issues-index';
+import { canSeePath } from '@/lib/page-access';
+import { makeStaff, renderWithProviders } from './helpers';
+
+const row = {
+  id: 'i1',
+  kind: 'INTEGRATION',
+  severity: 'HIGH',
+  title: 'SD-1: the courier returned this parcel and nobody has received it',
+  detail: 'detail',
+  source: 'OrderAttentionService',
+  occurrenceCount: 1,
+  firstSeenAt: '2026-12-03T00:00:00.000Z',
+  lastSeenAt: '2026-12-03T00:00:00.000Z',
+  acknowledgedAt: null,
+  resolvedAt: null,
+  resolutionNote: null,
+  metadata: null,
+  audience: 'OPERATIONS',
+};
+
+function render(audience: 'OPERATIONS' | 'SYSTEM', permissions: string[]) {
+  const urls: string[] = [];
+  const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+    urls.push(String(input));
+    return new Response(JSON.stringify(String(input).includes('system-issues') ? [row] : {}), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  });
+  renderWithProviders(
+    <ToastProvider>
+      <SystemIssuesIndex audience={audience} />
+    </ToastProvider>,
+    { identity: makeStaff(['X'], permissions), fetchImpl },
+  );
+  return urls;
+}
+
+describe('the issue board, split', () => {
+  it('Needs a person asks for the OPERATIONS list, under its own title', async () => {
+    const urls = render('OPERATIONS', ['issues.operations.view', 'issues.operations.resolve']);
+    expect(await screen.findByText(row.title)).toBeTruthy();
+    expect(urls.some((u) => u.includes('audience=OPERATIONS'))).toBe(true);
+    expect(screen.getAllByText('Needs a person').length).toBeGreaterThan(0);
+  });
+
+  it('System issues asks for the SYSTEM list, under its own title', async () => {
+    const urls = render('SYSTEM', ['issues.system.view']);
+    await waitFor(() => expect(urls.some((u) => u.includes('audience=SYSTEM'))).toBe(true));
+    expect(screen.getAllByText('System issues').length).toBeGreaterThan(0);
+  });
+
+  it('a list is not even asked for without its view key', async () => {
+    const urls = render('SYSTEM', ['issues.operations.view']);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(urls.some((u) => u.includes('audience=SYSTEM'))).toBe(false);
+  });
+
+  it('Close is offered only with THAT list’s resolve key', async () => {
+    render('OPERATIONS', ['issues.operations.view', 'issues.system.resolve']);
+    await screen.findByText(row.title);
+    expect(screen.queryByRole('button', { name: /^close$/i })).toBeNull();
+  });
+
+  it('each page is reachable with its own key and not the other’s', () => {
+    const ops = makeStaff(['X'], ['issues.operations.view']);
+    const sys = makeStaff(['X'], ['issues.system.view']);
+    expect(canSeePath(ops, '/needs-a-person')).toBe(true);
+    expect(canSeePath(ops, '/system-issues')).toBe(false);
+    expect(canSeePath(sys, '/system-issues')).toBe(true);
+    expect(canSeePath(sys, '/needs-a-person')).toBe(false);
+  });
+});

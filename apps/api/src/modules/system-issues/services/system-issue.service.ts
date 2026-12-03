@@ -1,5 +1,6 @@
 import { Injectable, Logger, NotFoundException, type OnModuleDestroy } from '@nestjs/common';
 import { Prisma, SystemIssueKind, SystemIssueSeverity } from '@skydrop/db';
+import { issueAudience, type IssueAudience } from './issue-audience';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { SystemIssueNotifier } from './system-issue-notifier.service';
 import { classifyJobFailure, shouldReportRecurring } from './job-failure-signal';
@@ -112,6 +113,8 @@ export interface SystemIssueView {
   readonly resolvedAt: Date | null;
   readonly resolutionNote: string | null;
   readonly metadata: unknown;
+  /** Which list it is on — see `issueAudience`. */
+  readonly audience: IssueAudience;
 }
 
 /**
@@ -235,6 +238,12 @@ export class SystemIssueService implements OnModuleDestroy {
           kind: input.kind,
           title: input.title,
           detail: input.detail,
+          // The facts behind the title move with it. Left out until
+          // 3 Dec 2026, so the wallet-floor issue read "down to ₹7031.32"
+          // over metadata still saying ₹1577.41 from its first raise — and
+          // the board's links (order, AWB) are read from here too. A raise
+          // that sends none keeps what is there.
+          ...(input.metadata === undefined ? {} : { metadata: input.metadata }),
         },
       });
       if (bumped.count > 0) {
@@ -278,6 +287,7 @@ export class SystemIssueService implements OnModuleDestroy {
         severity: input.severity,
         title: input.title,
         detail: input.detail,
+        audience: issueAudience(input.kind, input.source, input.dedupeKey),
       });
       return { id: created.id, isNew: true };
     } catch (err) {
@@ -377,6 +387,7 @@ export class SystemIssueService implements OnModuleDestroy {
         severity: input.severity,
         title: input.title,
         detail: input.detail,
+        audience: issueAudience(input.kind, input.source, input.dedupeKey),
       });
     }
   }
@@ -673,13 +684,24 @@ export class SystemIssueService implements OnModuleDestroy {
     });
   }
 
-  async list(opts: { includeResolved?: boolean } = {}): Promise<readonly SystemIssueView[]> {
-    return this.prisma.client.systemIssue.findMany({
+  /**
+   * Open issues — or the history — worst first. With an `audience`, only
+   * that list's: the board is two pages since 2026-12-03, each behind its
+   * own permission, and the rows a caller may not see are never sent.
+   *
+   * The list is decided per row by `issueAudience`, not stored, so the
+   * filter runs here over a wider read; 200 rows is still the most one
+   * page shows.
+   */
+  async list(
+    opts: { includeResolved?: boolean; audience?: IssueAudience } = {},
+  ): Promise<readonly SystemIssueView[]> {
+    const rows = await this.prisma.client.systemIssue.findMany({
       where: opts.includeResolved === true ? {} : { resolvedAt: null },
       // Worst first, then most recently seen — the order somebody would
       // work them in.
       orderBy: [{ severity: 'desc' }, { lastSeenAt: 'desc' }],
-      take: 200,
+      take: opts.audience === undefined ? 200 : 1000,
       select: {
         id: true,
         kind: true,
@@ -687,6 +709,7 @@ export class SystemIssueService implements OnModuleDestroy {
         title: true,
         detail: true,
         source: true,
+        dedupeKey: true,
         occurrenceCount: true,
         firstSeenAt: true,
         lastSeenAt: true,
@@ -696,6 +719,23 @@ export class SystemIssueService implements OnModuleDestroy {
         metadata: true,
       },
     });
+    const views: SystemIssueView[] = [];
+    for (const { dedupeKey, ...row } of rows) {
+      const audience = issueAudience(row.kind, row.source, dedupeKey);
+      if (opts.audience !== undefined && audience !== opts.audience) continue;
+      views.push({ ...row, audience });
+      if (views.length === 200) break;
+    }
+    return views;
+  }
+
+  /** Which list one issue is on; null when there is no such issue. */
+  async audienceOf(id: string): Promise<IssueAudience | null> {
+    const row = await this.prisma.client.systemIssue.findUnique({
+      where: { id },
+      select: { kind: true, source: true, dedupeKey: true },
+    });
+    return row === null ? null : issueAudience(row.kind, row.source, row.dedupeKey);
   }
 
   /** Somebody is on it. Does NOT close it. */

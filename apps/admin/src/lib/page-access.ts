@@ -62,7 +62,10 @@ export const PAGE_PERMISSIONS: ReadonlyArray<readonly [prefix: string, permissio
   // The whole page is pickups, so it needs the pickup permission — not
   // the warehouse one it inherited from the prefix above.
   ['/warehouse/pickups', 'courier.pickups.manage'],
-  ['/system-issues', 'system.settings.view'],
+  // The issue board, split by who acts (2026-12-03), each list behind its
+  // own key: operations and money here, code and configuration there.
+  ['/needs-a-person', 'issues.operations.view'],
+  ['/system-issues', 'issues.system.view'],
   ['/nsa', 'orders.view'],
   ['/tickets', 'tickets.view'],
   ['/holds', 'holds.manage'],

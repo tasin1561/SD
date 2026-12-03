@@ -115,7 +115,7 @@ export function AuthedShell({
       items: [
         { href: '/dashboard', label: t('nav.dashboard'), icon: <LayoutDashboard size={15} /> },
         {
-          href: '/system-issues',
+          href: '/needs-a-person',
           label: t('nav.needsAPerson'),
           icon: <ShieldAlert size={15} />,
         },
@@ -249,6 +249,13 @@ export function AuthedShell({
           href: '/impersonation',
           label: t('nav.supportSessions'),
           icon: <ShieldAlert size={15} />,
+        },
+        // What only code or configuration fixes — the other half of the
+        // issue board since 2026-12-03 (`issues.system.view`).
+        {
+          href: '/system-issues',
+          label: t('nav.systemIssues'),
+          icon: <AlertTriangle size={15} />,
         },
         { href: '/system/capacity', label: t('nav.systemLimits'), icon: <Activity size={15} /> },
         { href: '/ai', label: t('ai.nav'), icon: <Sparkles size={15} /> },

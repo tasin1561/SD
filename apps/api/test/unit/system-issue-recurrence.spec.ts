@@ -165,3 +165,25 @@ describe('a NEW issue is unchanged', () => {
     expect(notify).toHaveBeenCalledTimes(1);
   });
 });
+
+/*
+  3 Dec 2026: the facts behind the title were the one descriptive field
+  still frozen. "Delhivery — primary wallet is down to ₹7031.32" sat over
+  metadata saying ₹1577.41 from its first raise — and the board reads its
+  links (the order, the AWB) from metadata too.
+*/
+describe('metadata moves with the title on a recurrence', () => {
+  it('a recurrence that sends metadata replaces it', async () => {
+    const { svc, systemIssue } = build({ id: 'issue-1', severity: SystemIssueSeverity.HIGH });
+    await svc.raise(input({ metadata: { balanceInr: '7031.32', floorInr: '10000.00' } }));
+    const bump = systemIssue.updateMany.mock.calls[0]?.[0] as UpdateManyArgs;
+    expect(bump.data['metadata']).toEqual({ balanceInr: '7031.32', floorInr: '10000.00' });
+  });
+
+  it('one that sends none keeps what is there', async () => {
+    const { svc, systemIssue } = build({ id: 'issue-1', severity: SystemIssueSeverity.HIGH });
+    await svc.raise(input());
+    const bump = systemIssue.updateMany.mock.calls[0]?.[0] as UpdateManyArgs;
+    expect('metadata' in bump.data).toBe(false);
+  });
+});

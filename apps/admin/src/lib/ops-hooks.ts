@@ -3737,20 +3737,40 @@ export interface SystemIssueView {
   readonly resolvedAt: string | null;
   readonly resolutionNote: string | null;
   readonly metadata: unknown;
+  /** Which list it is on — decided by the server's `issueAudience`. */
+  readonly audience?: IssueAudience;
 }
+
+/**
+ * The two lists the board is split into (2026-12-03): "Needs a person"
+ * (operations, money included) and "System issues" (code and config),
+ * each behind its own pair of permission keys.
+ */
+export type IssueAudience = 'OPERATIONS' | 'SYSTEM';
+
+export const ISSUE_LIST_PERMISSIONS = {
+  OPERATIONS: { view: 'issues.operations.view', resolve: 'issues.operations.resolve' },
+  SYSTEM: { view: 'issues.system.view', resolve: 'issues.system.resolve' },
+} as const satisfies Record<IssueAudience, { view: string; resolve: string }>;
 
 export function useSystemIssues(
   includeResolved: boolean,
   enabled = true,
+  audience?: IssueAudience,
 ): UseQueryResult<readonly SystemIssueView[]> {
   const client = useApiClient();
   return useQuery({
-    queryKey: ['admin-system-issues', includeResolved],
+    queryKey: ['admin-system-issues', includeResolved, audience ?? 'ALL'],
     enabled,
-    queryFn: () =>
-      client.request<readonly SystemIssueView[]>(
-        `/api/admin/system-issues${includeResolved ? '?includeResolved=true' : ''}`,
-      ),
+    queryFn: () => {
+      const q = new URLSearchParams();
+      if (includeResolved) q.set('includeResolved', 'true');
+      if (audience !== undefined) q.set('audience', audience);
+      const qs = q.toString();
+      return client.request<readonly SystemIssueView[]>(
+        `/api/admin/system-issues${qs === '' ? '' : `?${qs}`}`,
+      );
+    },
     // These are alarms. A stale one is worse than a slow one.
     refetchInterval: 60_000,
   });

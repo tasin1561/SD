@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
+  NotFoundException,
   HttpCode,
   HttpStatus,
   Param,
@@ -20,6 +22,25 @@ import { SystemIssueNotifier } from '../services/system-issue-notifier.service';
 import { AuditLogService } from '../../auth-common/services/audit-log.service';
 import { ActorType } from '@skydrop/db';
 import { SystemIssueService } from '../services/system-issue.service';
+import {
+  ISSUE_AUDIENCES,
+  RESOLVE_PERMISSION,
+  VIEW_PERMISSION,
+  type IssueAudience,
+} from '../services/issue-audience';
+
+/** `?audience=` as sent; anything else means "every list you may see". */
+function parseAudience(raw: string | undefined): IssueAudience | undefined {
+  const up = raw?.toUpperCase();
+  return ISSUE_AUDIENCES.find((a) => a === up);
+}
+
+function refuse(staff: AuthenticatedStaff, key: string): ForbiddenException {
+  return new ForbiddenException({
+    code: 'INSUFFICIENT_PERMISSION',
+    message: `${staff.roleNames.join(', ') || 'This account'} does not hold: ${key}`,
+  });
+}
 
 export class ResolveIssueDto {
   @IsString()
@@ -36,12 +57,16 @@ export class AcknowledgeIssueDto {
 }
 
 /**
- * Everything the system cannot fix by itself, in one list.
+ * Everything the system cannot fix by itself — as TWO lists since
+ * 2026-12-03: "Needs a person" (operations and money) and "System
+ * issues" (code and configuration), split by who acts and decided per
+ * row by `issueAudience`.
  *
- * Gated on `system.settings.view` rather than a narrower permission
- * because an issue can come from anywhere — a courier login, a cost
- * sync, a stalled poll — and a list that only some of them can see is a
- * list where the rest get missed.
+ * Each list has its own keys (`issues.operations.*`, `issues.system.*`),
+ * so either can be granted without the other. The route gates admit
+ * EITHER key; the handler then checks the one that matches the row or
+ * the list asked for. An id is not a permission: someone who may close
+ * operations issues cannot close a system issue by sending its id.
  */
 @ApiTags('admin-system-issues')
 @ApiBearerAuth()
@@ -55,10 +80,27 @@ export class AdminSystemIssueController {
   ) {}
 
   @Get()
-  @RequirePermissions('system.settings.view')
-  @ApiOperation({ summary: 'Open issues, worst first. Pass includeResolved=true for the history.' })
-  list(@Query('includeResolved') includeResolved?: string): ReturnType<SystemIssueService['list']> {
-    return this.svc.list({ includeResolved: includeResolved === 'true' });
+  @RequirePermissions('issues.operations.view', 'issues.system.view')
+  @ApiOperation({
+    summary:
+      'Open issues, worst first. audience=OPERATIONS or SYSTEM for one list; without it, every list the caller may see. includeResolved=true for the history.',
+  })
+  async list(
+    @CurrentStaff() staff: AuthenticatedStaff,
+    @Query('includeResolved') includeResolved?: string,
+    @Query('audience') audienceRaw?: string,
+  ): ReturnType<SystemIssueService['list']> {
+    const history = includeResolved === 'true';
+    const audience = parseAudience(audienceRaw);
+    if (audience !== undefined) {
+      if (!staff.permissions.includes(VIEW_PERMISSION[audience])) {
+        throw refuse(staff, VIEW_PERMISSION[audience]);
+      }
+      return this.svc.list({ includeResolved: history, audience });
+    }
+    // No list named: only the rows of the lists this person may see.
+    const all = await this.svc.list({ includeResolved: history });
+    return all.filter((r) => staff.permissions.includes(VIEW_PERMISSION[r.audience]));
   }
 
   @Post('announce-unnotified')
@@ -88,27 +130,42 @@ export class AdminSystemIssueController {
   }
 
   @Post(':id/acknowledge')
-  @RequirePermissions('system.settings.view')
+  @RequirePermissions('issues.operations.view', 'issues.system.view')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Record that somebody is on it. Does NOT close it — only the problem going away does.',
   })
-  acknowledge(
+  async acknowledge(
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
     @CurrentStaff() staff: AuthenticatedStaff,
   ): ReturnType<SystemIssueService['acknowledge']> {
+    await this.mayAct(id, staff, VIEW_PERMISSION);
     return this.svc.acknowledge(id, staff.id);
   }
 
   @Post(':id/resolve')
-  @RequirePermissions('system.settings.manage')
+  @RequirePermissions('issues.operations.resolve', 'issues.system.resolve')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Close it, with a note saying what was done.' })
-  resolve(
+  async resolve(
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
     @Body() body: ResolveIssueDto,
     @CurrentStaff() staff: AuthenticatedStaff,
   ): ReturnType<SystemIssueService['resolve']> {
+    await this.mayAct(id, staff, RESOLVE_PERMISSION);
     return this.svc.resolve(id, staff.id, body.note);
+  }
+
+  /** The key for THIS issue's list, held — or refused, by name. */
+  private async mayAct(
+    id: string,
+    staff: AuthenticatedStaff,
+    keys: Readonly<Record<IssueAudience, string>>,
+  ): Promise<void> {
+    const audience = await this.svc.audienceOf(id);
+    if (audience === null) {
+      throw new NotFoundException({ code: 'SYSTEM_ISSUE_NOT_FOUND', message: 'No such issue' });
+    }
+    if (!staff.permissions.includes(keys[audience])) throw refuse(staff, keys[audience]);
   }
 }

@@ -5,6 +5,7 @@ import {
   SystemIssueKind,
   SystemIssueSeverity,
 } from '@skydrop/db';
+import { issueAudience, VIEW_PERMISSION, type IssueAudience } from './issue-audience';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { NotificationDispatchService } from '../../notification-audience/services/notification-dispatch.service';
 import { topicForIssue } from '../../notification-audience/services/notification-topic-catalog.service';
@@ -111,7 +112,15 @@ export class SystemIssueNotifier {
         severity: { in: [SystemIssueSeverity.HIGH, SystemIssueSeverity.CRITICAL] },
       },
       orderBy: { firstSeenAt: 'asc' },
-      select: { id: true, kind: true, severity: true, title: true, detail: true },
+      select: {
+        id: true,
+        kind: true,
+        severity: true,
+        title: true,
+        detail: true,
+        source: true,
+        dedupeKey: true,
+      },
     });
 
     const told = await this.prisma.client.notificationLog.findMany({
@@ -127,7 +136,14 @@ export class SystemIssueNotifier {
       // Sequential, not parallel: this is a handful of rows by
       // definition — if it were ever many, the right response is to ask
       // why that many problems are open, not to send them faster.
-      await this.notify({ ...issue, issueId: issue.id });
+      await this.notify({
+        issueId: issue.id,
+        kind: issue.kind,
+        severity: issue.severity,
+        title: issue.title,
+        detail: issue.detail,
+        audience: issueAudience(issue.kind, issue.source, issue.dedupeKey),
+      });
       announced += 1;
     }
     return { open: open.length, announced, alreadyAnnounced: open.length - announced };
@@ -151,6 +167,8 @@ export class SystemIssueNotifier {
     readonly severity: SystemIssueSeverity;
     readonly title: string;
     readonly detail: string;
+    /** Which list it is on; decides who is told and which page the message names. */
+    readonly audience?: IssueAudience;
   }): Promise<void> {
     const p = this.send(input).finally(() => {
       this.inFlight.delete(p);
@@ -165,6 +183,8 @@ export class SystemIssueNotifier {
     readonly severity: SystemIssueSeverity;
     readonly title: string;
     readonly detail: string;
+    /** Which list it is on; decides who is told and which page the message names. */
+    readonly audience?: IssueAudience;
   }): Promise<void> {
     if (
       input.severity !== SystemIssueSeverity.HIGH &&
@@ -203,11 +223,11 @@ export class SystemIssueNotifier {
         // The detail says what to DO — it is written at the call site,
         // where the context is — so it is carried through verbatim
         // rather than summarised into something less useful.
-        body: `${input.detail}\n\nOpen /system-issues to act on this.`,
+        body: `${input.detail}\n\nOpen ${ISSUE_PAGE[input.audience ?? 'SYSTEM']} to act on this.`,
         channels: critical
           ? [NotificationChannel.IN_APP, NotificationChannel.EMAIL]
           : [NotificationChannel.IN_APP],
-        audience: permissionsFor(input.kind).map((permission) => ({
+        audience: permissionsFor(input.kind, input.audience).map((permission) => ({
           kind: 'STAFF_PERMISSION' as const,
           permission,
         })),
@@ -229,6 +249,12 @@ export class SystemIssueNotifier {
   }
 }
 
+/** The admin page each list lives on. */
+export const ISSUE_PAGE = {
+  OPERATIONS: '/needs-a-person',
+  SYSTEM: '/system-issues',
+} as const satisfies Record<IssueAudience, string>;
+
 /**
  * Who to tell, per kind.
  *
@@ -238,11 +264,18 @@ export class SystemIssueNotifier {
  * with nobody addressed by it, which is the exact hole this file
  * exists to close.
  *
- * `system.settings.view` is on every list because it is what opens the
- * page where an issue is resolved.
+ * The issue's own list's view key (`issues.operations.view` or
+ * `issues.system.view`) is on every list because it is what opens the
+ * page where the issue is resolved.
  */
-export function permissionsFor(kind: SystemIssueKind): readonly string[] {
-  const RESOLVER = 'system.settings.view';
+export function permissionsFor(
+  kind: SystemIssueKind,
+  audience: IssueAudience = 'SYSTEM',
+): readonly string[] {
+  // Since 2026-12-03 the board is two pages, each behind its own key, so
+  // "whoever opens the page" is that LIST's view key — the floor is told
+  // about a return to receive, not about a courier sign-in.
+  const RESOLVER = VIEW_PERMISSION[audience];
   switch (kind) {
     case SystemIssueKind.WAREHOUSE_SCAN:
       // A blocked operator is standing at a bench holding a parcel. The

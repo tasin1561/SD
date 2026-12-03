@@ -596,6 +596,16 @@ export const inv = defineMessages({
   'systemIssuesSystemIssuesIndex.cancel': ['Cancel', 'বাতিল'],
   'systemIssuesSystemIssuesIndex.closed': ['Closed.', 'বন্ধ করা হয়েছে।'],
   'systemIssuesSystemIssuesIndex.operations': ['Operations', 'অপারেশন্স'],
+  'systemIssuesSystemIssuesIndex.system': ['System', 'সিস্টেম'],
+  'systemIssuesSystemIssuesIndex.systemIssues': ['System issues', 'সিস্টেমের সমস্যা'],
+  'systemIssuesSystemIssuesIndex.operationsListAbout': [
+    'Work for the team: returns to receive, handover holds, courier escalations and pickups, and money that does not add up. Each one says what to do. Problems only a code or setting change can fix are on System issues.',
+    'টিমের কাজ: যে রিটার্ন রিসিভ করতে হবে, হ্যান্ডওভারে আটকে থাকা পার্সেল, কুরিয়ারের এসকেলেশন ও পিকআপ, আর যে টাকার হিসাব মিলছে না। প্রতিটিতে লেখা আছে কী করতে হবে। যে সমস্যা শুধু কোড বা সেটিং বদলে ঠিক হয়, সেগুলো System issues-এ।',
+  ],
+  'systemIssuesSystemIssuesIndex.systemListAbout': [
+    'What only a code or setting change fixes: courier sign-in and website changes, nightly jobs that failed, errors in our own system, email and tracking outages, backups. Work for the team is on Needs a person.',
+    'যা শুধু কোড বা সেটিং বদলে ঠিক হয়: কুরিয়ারে সাইন-ইন ও ওয়েবসাইটের পরিবর্তন, রাতের যে কাজ ব্যর্থ হয়েছে, আমাদের সিস্টেমের ত্রুটি, ইমেইল ও ট্র্যাকিং বন্ধ থাকা, ব্যাকআপ। টিমের কাজ Needs a person-এ।',
+  ],
   'systemIssuesSystemIssuesIndex.needsAPerson': ['Needs a person', 'মানুষের হস্তক্ষেপ দরকার'],
   'systemIssuesSystemIssuesIndex.everythingTheSystemCouldNot': [
     'Everything the system could not fix by itself. These do not break a screen — they stop figures moving — so they are collected here rather than left in a log.',

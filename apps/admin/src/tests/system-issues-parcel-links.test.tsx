@@ -44,10 +44,10 @@ function render(rows: unknown[]) {
   );
   renderWithProviders(
     <ToastProvider>
-      <SystemIssuesIndex />
+      <SystemIssuesIndex audience="OPERATIONS" />
     </ToastProvider>,
     {
-      identity: makeStaff(['OPS'], ['system.settings.view', 'system.settings.manage']),
+      identity: makeStaff(['OPS'], ['issues.operations.view', 'issues.operations.resolve']),
       fetchImpl,
     },
   );

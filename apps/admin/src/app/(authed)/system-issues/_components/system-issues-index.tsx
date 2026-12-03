@@ -17,6 +17,8 @@ import {
   useResolveIssue,
   useSystemIssues,
   type SystemIssueView,
+  ISSUE_LIST_PERMISSIONS,
+  type IssueAudience,
 } from '@/lib/ops-hooks';
 import { usePermission } from '@/lib/use-permission';
 import { serverVerdict } from '@/lib/server-verdict';
@@ -111,13 +113,32 @@ function since(t: Translate<MessageKey>, iso: string): string {
  * same thing. It does NOT close the issue — the problem is still there.
  * Several of these close themselves the moment the job works again.
  */
-export function SystemIssuesIndex(): ReactElement {
+/**
+ * One of the two issue lists (2026-12-03): `OPERATIONS` is "Needs a
+ * person" — returns, holds, escalations, money — and `SYSTEM` is "System
+ * issues" — what only code or configuration fixes. Each reads and closes
+ * with its own keys; the server decides which list a row is on.
+ */
+export function SystemIssuesIndex({
+  audience,
+}: {
+  readonly audience: IssueAudience;
+}): ReactElement {
   const t = useT();
+  const keys = ISSUE_LIST_PERMISSIONS[audience];
+  const isOps = audience === 'OPERATIONS';
+  const pageTitle = isOps
+    ? t('systemIssuesSystemIssuesIndex.needsAPerson')
+    : t('systemIssuesSystemIssuesIndex.systemIssues');
 
-  const mayResolve = usePermission('system.settings.manage');
+  const mayResolve = usePermission(keys.resolve);
+  // Telling people about issues nobody was told of still reaches real
+  // people across both lists, so it keeps the settings-manage gate the
+  // endpoint carries.
+  const mayAnnounce = usePermission('system.settings.manage');
   const canManagePickups = usePermission('courier.pickups.manage');
   const [includeResolved, setIncludeResolved] = useState(false);
-  const list = useSystemIssues(includeResolved, usePermission('system.settings.view'));
+  const list = useSystemIssues(includeResolved, usePermission(keys.view), audience);
   const ack = useAcknowledgeIssue();
   const resolve = useResolveIssue();
   const announce = useAnnounceUnnotifiedIssues();
@@ -184,22 +205,30 @@ export function SystemIssuesIndex(): ReactElement {
     <div className="af-page ez-touch">
       <PageHeader
         breadcrumbs={[
-          { label: t('systemIssuesSystemIssuesIndex.operations') },
-          { label: t('systemIssuesSystemIssuesIndex.needsAPerson') },
+          {
+            label: isOps
+              ? t('systemIssuesSystemIssuesIndex.operations')
+              : t('systemIssuesSystemIssuesIndex.system'),
+          },
+          { label: pageTitle },
         ]}
         Link={Link}
         title={
           <span className="ez-titled">
-            {t('systemIssuesSystemIssuesIndex.needsAPerson')}
+            {pageTitle}
             <InfoButton
-              title={t('systemIssuesSystemIssuesIndex.needsAPerson')}
-              text={t('systemIssuesSystemIssuesIndex.everythingTheSystemCouldNot')}
+              title={pageTitle}
+              text={
+                isOps
+                  ? t('systemIssuesSystemIssuesIndex.operationsListAbout')
+                  : t('systemIssuesSystemIssuesIndex.systemListAbout')
+              }
             />
           </span>
         }
         action={
           <div className="af-row">
-            {mayResolve && (
+            {mayAnnounce && (
               <span className="ez-titled">
                 <Button
                   variant="secondary"

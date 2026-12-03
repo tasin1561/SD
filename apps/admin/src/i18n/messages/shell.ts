@@ -25,6 +25,7 @@ export const shell = defineMessages({
 
   'nav.dashboard': ['Dashboard', 'ড্যাশবোর্ড', 'डैशबोर्ड'],
   'nav.needsAPerson': ['Needs a person', 'মানুষের হস্তক্ষেপ দরকার', 'किसी के देखने की ज़रूरत'],
+  'nav.systemIssues': ['System issues', 'সিস্টেমের সমস্যা', 'सिस्टम की समस्याएँ'],
   'nav.orders': ['Orders', 'অর্ডার', 'ऑर्डर'],
   'nav.failedDeliveries': ['Failed deliveries', 'ব্যর্থ ডেলিভারি', 'नाकाम डिलीवरी'],
   'nav.courierDecisions': ['Courier decisions', 'কুরিয়ারের সিদ্ধান্ত', 'कूरियर के फ़ैसले'],

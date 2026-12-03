@@ -397,8 +397,8 @@ export const money = defineMessages({
     'আমাদের রেকর্ডের চেয়ে পুরোনো {beforeRecords}টি লাইন, তুলনা করা হয়নি',
   ],
   'costSyncShiprocketCostSection.namedOnSystemIssues': [
-    '— named on /system-issues',
-    '— /system-issues-এ নাম আছে',
+    '— named on /needs-a-person',
+    '— /needs-a-person-এ নাম আছে',
   ],
   'costSyncShiprocketCostSection.wouldWrite': ['would write', 'লিখত'],
   'costSyncShiprocketCostSection.hasNotRunYet': ['has not run yet', 'এখনও চলেনি'],
@@ -542,8 +542,8 @@ export const money = defineMessages({
     ', {amountMismatched}টির পরিমাণ ভিন্ন',
   ],
   'costSyncShiprocketCostSection.theRestAreNamedOn': [
-    ' — the rest are named on /system-issues',
-    ' — বাকিগুলো /system-issues-এ নাম ধরে আছে',
+    ' — the rest are named on /needs-a-person',
+    ' — বাকিগুলো /needs-a-person-এ নাম ধরে আছে',
   ],
   'costSyncShiprocketCostSection.shiprocket': ['Shiprocket', 'Shiprocket'],
   'costSyncShiprocketCostSection.loadingShiprocketCosts': [
