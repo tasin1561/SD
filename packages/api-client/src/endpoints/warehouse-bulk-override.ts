@@ -33,7 +33,7 @@ export interface WarehouseBulkHandoverRequest {
 export interface WarehouseBulkItem {
   shipmentId: string;
   outcome: 'DONE' | 'SKIPPED' | 'FAILED';
-  /** e.g. PARCEL_ON_HOLD, UNIT_SCAN_REQUIRED, ALREADY_PACKED, COURIER_MISMATCH, NOT_PACKED, ALREADY_HANDED_OVER. */
+  /** e.g. PARCEL_ON_HOLD, UNIT_SCAN_REQUIRED, ALREADY_PACKED, WRONG_COURIER, NOT_PACKED, ALREADY_HANDED_OVER. */
   code?: string;
   /** The server's own words; show verbatim. */
   message?: string;

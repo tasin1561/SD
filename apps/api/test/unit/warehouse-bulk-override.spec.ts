@@ -17,6 +17,7 @@ function make(
     shipments?: Record<string, unknown>;
     replayed?: boolean;
     audited?: unknown;
+    openBoxFor?: string;
   } = {},
 ) {
   const ship = (id: string) =>
@@ -29,6 +30,11 @@ function make(
   const prisma = {
     client: {
       auditLog: { findFirst: jest.fn(async () => opts.audited ?? null) },
+      packBox: {
+        findFirst: jest.fn(async ({ where }: { where: { shipmentId: string } }) =>
+          where.shipmentId === opts.openBoxFor ? { id: 'box-1' } : null,
+        ),
+      },
       staffUser: {
         findFirst: jest.fn(async () => (opts.superAdmin === false ? null : { id: 's' })),
       },
@@ -155,7 +161,7 @@ describe('super-admin bulk handover', () => {
     expect(r.done).toBe(1);
     expect(r.results.map((x) => x.code ?? 'DONE')).toEqual([
       'DONE',
-      'COURIER_MISMATCH',
+      'WRONG_COURIER',
       'NOT_PACKED',
       'ALREADY_HANDED_OVER',
     ]);
@@ -224,5 +230,25 @@ describe('bulk review fixes (2026-12-03)', () => {
     const real = plainToInstance(WarehouseBulkPackDto, { ...base, reason: `  ${REASON}  ` });
     expect(validateSync(real)).toHaveLength(0);
     expect(real.reason).toBe(REASON);
+  });
+});
+
+describe('bulk pack never takes a parcel from a packer (cloud review, 2026-12-03)', () => {
+  it('skips a parcel with a box OPEN at a bench, and packs the rest', async () => {
+    const { svc, pack } = make({ openBoxFor: 'a' });
+    const r = await svc.bulkPack({
+      staffId: 'st',
+      shipmentIds: ['a', 'b'],
+      reason: 'Bench down, parcels checked by hand',
+      idempotencyKey: KEY,
+    });
+    expect(r.results[0]).toMatchObject({
+      shipmentId: 'a',
+      outcome: 'SKIPPED',
+      code: 'PACK_IN_PROGRESS',
+    });
+    expect(r.done).toBe(1);
+    expect(pack.complete).toHaveBeenCalledTimes(1);
+    expect(pack.complete).toHaveBeenCalledWith('b', 'st', undefined, undefined, expect.any(String));
   });
 });

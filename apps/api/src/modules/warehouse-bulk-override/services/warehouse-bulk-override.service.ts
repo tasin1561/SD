@@ -1,5 +1,5 @@
 import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
-import { ActorType, ShipmentStatus } from '@skydrop/db';
+import { ActorType, PackBoxStatus, ShipmentStatus } from '@skydrop/db';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../../auth-common/services/audit-log.service';
 import { BulkRunnerService, type BulkResult } from '../../../common/bulk/bulk-runner.service';
@@ -89,6 +89,20 @@ export class WarehouseBulkOverrideService {
         // The bench refuses a held parcel when its box is opened; the
         // force path never opens one, so the hold is checked here.
         await this.scanBlock.assertParcelNotOnHold(shipmentId, 'PACK');
+        // A packer scanning this parcel RIGHT NOW wins. The force path
+        // cancels any open box after packing, which is fine for the one
+        // parcel a supervisor is standing over and wrong for a tick-all
+        // that would pack it unchecked and pull the box from under them.
+        const openBox = await this.prisma.client.packBox.findFirst({
+          where: { shipmentId, status: PackBoxStatus.OPEN },
+          select: { id: true },
+        });
+        if (openBox !== null) {
+          throw new ConflictException({
+            code: 'PACK_IN_PROGRESS',
+            message: 'Being packed at a bench right now',
+          });
+        }
         const r = await this.pack.complete(shipmentId, input.staffId, input.ctx, undefined, reason);
         // Counted as SKIPPED, not DONE: `done` says what THIS click packed.
         if (r.alreadyComplete) {
@@ -131,7 +145,7 @@ export class WarehouseBulkOverrideService {
         }
         if (s.courierCode !== input.courierCode) {
           throw new ConflictException({
-            code: 'COURIER_MISMATCH',
+            code: 'WRONG_COURIER',
             message: `This parcel is for ${s.courierCode}, not ${input.courierCode}`,
           });
         }
