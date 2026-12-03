@@ -4,6 +4,7 @@ import { getActiveLocale } from '@/lib/locale';
 import { t } from '@/lib/i18n';
 import { SearchForm } from './_components/search-form';
 import { TopBar } from './_components/top-bar';
+import { SolustationCredit } from './_components/solustation-credit';
 
 /**
  * Public landing — anonymous AWB lookup, brand skin (apps restyle).
@@ -26,6 +27,7 @@ export default async function Home(): Promise<ReactElement> {
             <p className="tr-lookup__sub">{t(locale, 'landingSubtitle')}</p>
             <SearchForm locale={locale} />
           </div>
+          <SolustationCredit />
         </main>
       </div>
     </div>

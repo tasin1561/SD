@@ -357,3 +357,94 @@ body {
   :is(.tr-summary__title, .tr-lookup__title, .tr-brand__name) {
   letter-spacing: 0;
 }
+
+/* ── "Built by solustation" credit under the lookup card ──────────────────
+ * Same mark as the marketing footer's `.sol-credit` (apps/marketing chrome.css),
+ * on this app's tokens: ink `--fg-strong`, paper `--surface-2`. The one colour
+ * that is not Skydrop's is Solustation's own orange, scoped to this component
+ * as a variable rather than added to the theme (a third-party mark, not a role). */
+.tr-credit {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--sp-6);
+}
+.tr-credit__link {
+  --sol-accent: #e85d2a;
+  --sol-ink: var(--fg-strong);
+  --sol-paper: var(--surface-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 30px;
+  padding: 0 0.7rem 0 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--sol-paper);
+  color: var(--fg-muted);
+  font-size: 12.5px;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.tr-credit__link svg {
+  flex: none;
+  width: 18px;
+  height: auto;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.tr-credit__link path {
+  fill: none;
+  stroke: var(--sol-accent);
+  stroke-width: 6.5;
+  stroke-linecap: round;
+}
+.tr-credit__link circle {
+  fill: var(--sol-paper);
+  stroke: var(--sol-ink);
+  stroke-width: 2.6;
+}
+.tr-credit__link circle:last-child {
+  fill: var(--sol-ink);
+  stroke: var(--sol-accent);
+  stroke-width: 3;
+}
+.tr-credit__link b {
+  color: var(--sol-ink);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.tr-credit__link::after {
+  content: '\2197';
+  font-size: 11px;
+  opacity: 0.7;
+}
+.tr-credit__link:hover,
+.tr-credit__link:focus-visible {
+  transform: translateY(-1px);
+  border-color: var(--sol-accent);
+  color: var(--fg-strong);
+}
+.tr-credit__link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.tr-credit__link:hover svg,
+.tr-credit__link:focus-visible svg {
+  transform: rotate(-8deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tr-credit__link,
+  .tr-credit__link svg {
+    transition: none;
+  }
+  .tr-credit__link:hover,
+  .tr-credit__link:focus-visible,
+  .tr-credit__link:hover svg,
+  .tr-credit__link:focus-visible svg {
+    transform: none;
+  }
+}
