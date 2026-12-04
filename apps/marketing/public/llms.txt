@@ -1,0 +1,24 @@
+# Skydrop
+
+> Skydrop is cross-border courier and fulfilment for Bangladeshi e-commerce businesses selling to customers in India. It holds the client's stock in India, confirms every cash-on-delivery order by phone, dispatches through Indian couriers (Delhivery and Shiprocket), handles returns unit by unit, and pays the COD money back to Bangladesh. The corridor also runs India to Bangladesh.
+
+Key facts:
+- Website: https://skydrop.global · email hello@skydrop.global
+- Invite-only during the beta: businesses write in with what they sell and where it sells
+- No Indian GST registration or Indian office needed to start; stock is held and dispatched under Skydrop's
+- Every COD order is confirmed by phone before dispatch, in the customer's language
+- Couriers: Delhivery and Shiprocket and the couriers in their networks; a person places a parcel by hand if both refuse it
+- Stock moves direct to India or two-leg via a Dhaka intake, counted at each leg
+- Returns are inspected unit by unit; each unit is restocked, kept aside as damaged, or written off
+- COD is collected in rupees, settled to the client's wallet (or at delivery with Instant Pay), and withdrawn in Bangladesh
+- Pricing: one flat delivery fee per order agreed before shipping, plus a fee on returned parcels
+- Clients can sell through member stores: other businesses selling the client's goods under their own name
+- Built with Solustation (https://solustation.site)
+
+## Pages
+
+- [Home](https://skydrop.global/): how the corridor works, FAQ
+- [Request an invite](https://skydrop.global/request-invite)
+- [Privacy](https://skydrop.global/privacy)
+- [Track a parcel](https://track.skydrop.global/)
+- [Client sign-in](https://client.skydrop.global/)
