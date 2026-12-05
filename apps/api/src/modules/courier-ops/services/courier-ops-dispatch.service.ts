@@ -7,6 +7,7 @@ import {
 import { DelhiveryPickupService } from '../../courier-delhivery/services/delhivery-pickup.service';
 import { DelhiveryWarehouseService } from '../../courier-delhivery/services/delhivery-warehouse.service';
 import { ShiprocketClientService } from '../../courier-shiprocket/services/shiprocket-client.service';
+import { shiprocketPickupStanding } from '../../courier-shiprocket/services/shiprocket-pickup-status';
 import type { CourierCredentialActor } from '../../courier-shared/services/courier-credential.service';
 import { DelhiveryHttpService } from '../../courier-delhivery/services/delhivery-http.service';
 import { ShiprocketHttpService } from '../../courier-shiprocket/services/shiprocket-http.service';
@@ -28,6 +29,37 @@ export interface PickupDispatchInput {
   /** Shiprocket schedules a pickup for a specific parcel, not for a
    *  location and a day — see the note on `requestPickup` below. */
   readonly courierShipmentIds: readonly string[];
+  /**
+   * Read each parcel's status and report it, but book nothing — the
+   * twice-daily check when the courier's auto-pickup switch is off
+   * (CUR-10: no physical-world call nobody switched on).
+   */
+  readonly checkOnly?: boolean;
+}
+
+/**
+ * What happened to ONE parcel of a per-parcel pickup (Shiprocket).
+ *
+ * - BOOKED          asked for, and the courier scheduled it.
+ * - ALREADY_BOOKED  the courier already has a pickup for it: not re-asked.
+ * - COLLECTED       the courier already has the parcel: not asked.
+ * - NEEDS_REBOOK    cancelled / excepted at the courier: not asked, and
+ *                   nobody is coming — a person must rebook it.
+ * - REFUSED         asked for, and the courier said no (message says why).
+ * - NOT_BOOKED      waiting for a pickup, not asked for (`checkOnly`).
+ */
+export interface ParcelPickupOutcome {
+  readonly courierShipmentId: string;
+  readonly outcome:
+    | 'BOOKED'
+    | 'ALREADY_BOOKED'
+    | 'COLLECTED'
+    | 'NEEDS_REBOOK'
+    | 'REFUSED'
+    | 'NOT_BOOKED';
+  /** The courier's own status label, when it could be read. */
+  readonly courierStatus: string | null;
+  readonly message: string | null;
 }
 
 export interface WarehouseDispatchInput {
@@ -363,7 +395,15 @@ export class CourierOpsDispatchService {
   async requestPickup(
     input: PickupDispatchInput,
     actor: CourierCredentialActor,
-  ): Promise<OpsActionResult & { pickupId: string | null; scheduled: number; failed: number }> {
+  ): Promise<
+    OpsActionResult & {
+      pickupId: string | null;
+      scheduled: number;
+      failed: number;
+      /** Per parcel, for a courier that books per parcel. Absent otherwise. */
+      parcels?: readonly ParcelPickupOutcome[];
+    }
+  > {
     switch (input.courierCode) {
       case 'shiprocket': {
         if (input.courierAccountId === null) {
@@ -373,41 +413,88 @@ export class CourierOpsDispatchService {
             pickupId: null,
             scheduled: 0,
             failed: 0,
+            parcels: [],
           };
         }
-        let scheduled = 0;
-        let failed = 0;
-        const problems: string[] = [];
+        const parcels: ParcelPickupOutcome[] = [];
         for (const id of input.courierShipmentIds) {
+          // READ FIRST (2026-12-05). Shiprocket refuses a pickup for any
+          // parcel that is no longer "Ready to ship" — one already
+          // scheduled, out for pickup, cancelled — with the same
+          // "Invalid Status for pickup generation". Re-asking every day
+          // turned a handful of real problems into an anonymous "9
+          // failed". See `shiprocket-pickup-status.ts`.
+          const courierStatus = await this.shiprocket.fetchShipmentStatus(
+            id,
+            input.courierAccountId,
+          );
+          const standing = shiprocketPickupStanding(courierStatus);
+          if (
+            standing === 'ALREADY_BOOKED' ||
+            standing === 'COLLECTED' ||
+            standing === 'NEEDS_REBOOK'
+          ) {
+            parcels.push({
+              courierShipmentId: id,
+              outcome: standing,
+              courierStatus,
+              message: null,
+            });
+            continue;
+          }
+          if (input.checkOnly === true) {
+            parcels.push({
+              courierShipmentId: id,
+              outcome: 'NOT_BOOKED',
+              courierStatus,
+              message: null,
+            });
+            continue;
+          }
           try {
             const r = await this.shiprocket.requestPickup(id, input.courierAccountId);
-            if (r.ok) scheduled += 1;
-            else {
-              failed += 1;
-              if (r.message !== null) problems.push(r.message);
-            }
+            parcels.push({
+              courierShipmentId: id,
+              outcome: r.ok ? 'BOOKED' : 'REFUSED',
+              courierStatus,
+              message: r.ok ? null : (r.message ?? 'Shiprocket did not schedule the pickup'),
+            });
           } catch (err) {
             // One parcel failing must not lose the rest of the day's
             // collection — the van is still coming for the others.
-            failed += 1;
-            problems.push(err instanceof Error ? err.message : String(err));
+            const message = err instanceof Error ? err.message : String(err);
+            parcels.push({ courierShipmentId: id, outcome: 'REFUSED', courierStatus, message });
             this.logger.warn(
-              { courierShipmentId: id, err: problems[problems.length - 1] },
+              { courierShipmentId: id, courierStatus, err: message },
               'Shiprocket pickup failed for one parcel; continuing',
             );
           }
         }
+        const count = (o: ParcelPickupOutcome['outcome']): number =>
+          parcels.filter((p) => p.outcome === o).length;
+        const booked = count('BOOKED');
+        const already = count('ALREADY_BOOKED');
+        const collected = count('COLLECTED');
+        const rebook = count('NEEDS_REBOOK');
+        const refused = parcels.filter((p) => p.outcome === 'REFUSED');
+        const notBooked = count('NOT_BOOKED');
+        const parts: string[] = [`${booked} booked`];
+        if (notBooked > 0) parts.push(`${notBooked} waiting for a pickup`);
+        if (already > 0) parts.push(`${already} already had a pickup`);
+        if (collected > 0) parts.push(`${collected} already collected`);
+        if (rebook > 0) parts.push(`${rebook} cancelled at Shiprocket — rebook`);
+        if (refused.length > 0) {
+          parts.push(`${refused.length} refused: ${refused[0]?.message ?? ''}`.trim());
+        }
         return {
-          // ANY parcel scheduled means a van is coming, which is the
-          // fact the pickup row records. The counts carry the rest.
-          success: scheduled > 0,
-          message:
-            failed === 0
-              ? null
-              : `${scheduled} scheduled, ${failed} failed${problems.length > 0 ? `: ${problems[0]}` : ''}`,
+          // A van is coming if anything was booked now OR already
+          // booked — that is the fact the pickup row records.
+          success: booked + already > 0,
+          message: booked === parcels.length ? null : parts.join(', '),
           pickupId: null,
-          scheduled,
-          failed,
+          scheduled: booked + already,
+          failed: refused.length + rebook,
+          parcels,
         };
       }
       case 'delhivery': {

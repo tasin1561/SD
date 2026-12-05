@@ -14,6 +14,8 @@ import { CourierOpsDispatchService } from './services/courier-ops-dispatch.servi
 import { CourierShipmentActionService } from './services/courier-shipment-action.service';
 import { CourierShipmentInsightService } from './services/courier-shipment-insight.service';
 import { ShipmentCourierContextService } from './services/shipment-courier-context.service';
+import { ParcelPickupCheckQueue } from './queue/parcel-pickup-check.queue';
+import { ParcelPickupCheckWorker } from './queue/parcel-pickup-check.worker';
 
 /**
  * courier-ops — the orchestration layer over the Delhivery adapter.
@@ -48,6 +50,10 @@ import { ShipmentCourierContextService } from './services/shipment-courier-conte
     CourierPickupService,
     CourierMarginReportService,
     CourierWarehouseRegistrationService,
+    // Twice a day: read every uncollected per-parcel courier parcel and
+    // name the ones nobody is coming for (CourierPickupService.checkWaitingParcels).
+    ParcelPickupCheckQueue,
+    ParcelPickupCheckWorker,
     StaffJwtGuard,
   ],
   // The ONE export, and it is deliberate. `delivery-action` turns a

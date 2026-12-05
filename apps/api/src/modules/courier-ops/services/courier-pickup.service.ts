@@ -1,9 +1,13 @@
-import { CourierOpsDispatchService } from './courier-ops-dispatch.service';
+import {
+  CourierOpsDispatchService,
+  type ParcelPickupOutcome,
+} from './courier-ops-dispatch.service';
 import {
   BadRequestException,
   ConflictException,
   HttpException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -38,6 +42,14 @@ import { courierActor } from '../../courier-shared/services/courier-credential.s
  * through `SettingsResolverService`.
  */
 const DEFAULT_COURIER_SETTING = 'ops.default_courier_code';
+
+/** "Out for pickup" longer than this since the AWB means the van is not coming. */
+const STALE_PICKUP_DAYS = 2;
+
+/** How far back a parcel still counts as waiting for its pickup. Shiprocket
+ *  auto-cancels after 10 days; 30 keeps a cancelled one visible until a
+ *  person has rebooked it. */
+const WAITING_WINDOW_DAYS = 30;
 
 /**
  * Where a courier's registered pickup location name is kept.
@@ -162,6 +174,8 @@ export interface RaisePickupInput {
  */
 @Injectable()
 export class CourierPickupService {
+  private readonly logger = new Logger(CourierPickupService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditLogService,
@@ -675,12 +689,25 @@ export class CourierPickupService {
       });
     }
 
+    // Per-parcel couriers: name the parcels behind the counts, and make
+    // sure a person hears about the ones nobody is coming for.
+    const courierMessage =
+      result.parcels === undefined
+        ? result.message
+        : await this.followUpParcels(
+            courierCode,
+            warehouse.id,
+            warehouse.name,
+            result.parcels,
+            result.message,
+          );
+
     const updated = await this.prisma.client.courierPickupRequest.update({
       where: { id: row.id },
       data: {
         status: result.success ? PickupRequestStatus.REQUESTED : PickupRequestStatus.FAILED,
         courierPickupId: result.pickupId,
-        courierMessage: result.message,
+        courierMessage,
       },
     });
     await this.auditRaise(staffId, row.id, warehouse.id, result.success, result.message, ctx);
@@ -798,7 +825,227 @@ export class CourierPickupService {
     return { released: true };
   }
 
+  /**
+   * The twice-daily check of every parcel a per-parcel courier has not
+   * collected (2026-12-05). The pickup run only happens when a new AWB
+   * is booked, so a quiet day used to mean nobody looked: Shiprocket
+   * auto-cancelled parcels after ten days and Blue Dart sat at "out for
+   * pickup" for five, and neither was seen until a person opened their
+   * panel.
+   *
+   * Per (warehouse, account): every waiting parcel's status is read. If
+   * the courier's auto-pickup switch is ON, any still waiting for a
+   * pickup is booked (the safety net for a booking that failed at AWB
+   * time); if OFF, nothing is booked (CUR-10) and it is only reported.
+   * Then the warehouse's rebook issue is restated or cleared, and an
+   * issue for a warehouse with nothing waiting any more is cleared too.
+   *
+   * Never throws per warehouse: one account's failure must not hide the
+   * others' parcels.
+   */
+  async checkWaitingParcels(): Promise<{
+    readonly checked: number;
+    readonly booked: number;
+    readonly toRebook: number;
+  }> {
+    let checked = 0;
+    let booked = 0;
+    let toRebook = 0;
+    for (const courierCode of this.opsDispatch.pickupCourierCodes()) {
+      if (!this.opsDispatch.pickupSchedulesPerParcel(courierCode)) continue;
+      const autoOn = await this.autoPickupEnabled(courierCode);
+      const rows = await this.prisma.client.shipment.findMany({
+        where: {
+          courierCode,
+          deletedAt: null,
+          awbNumber: { not: null },
+          courierShipmentId: { not: null },
+          courierAccountId: { not: null },
+          ...waitingForCourierWhere(),
+        },
+        select: { courierShipmentId: true, courierAccountId: true, originWarehouseId: true },
+        orderBy: { awbGeneratedAt: 'asc' },
+        take: 500,
+      });
+      const groups = new Map<string, { warehouseId: string; accountId: string; ids: string[] }>();
+      for (const r of rows) {
+        if (r.courierShipmentId === null || r.courierAccountId === null) {
+          continue;
+        }
+        const k = `${r.originWarehouseId}|${r.courierAccountId}`;
+        const g = groups.get(k) ?? {
+          warehouseId: r.originWarehouseId,
+          accountId: r.courierAccountId,
+          ids: [],
+        };
+        g.ids.push(r.courierShipmentId);
+        groups.set(k, g);
+      }
+
+      // One warehouse may hold parcels under two accounts: collect the
+      // outcomes per warehouse so its one issue lists all of them.
+      const byWarehouse = new Map<string, ParcelPickupOutcome[]>();
+      for (const g of groups.values()) {
+        try {
+          const result = await this.opsDispatch.requestPickup(
+            {
+              courierCode,
+              courierAccountId: g.accountId,
+              pickupLocation: '',
+              pickupDate: new Date().toISOString().slice(0, 10),
+              pickupTime: '',
+              expectedPackageCount: g.ids.length,
+              courierShipmentIds: g.ids,
+              checkOnly: !autoOn,
+            },
+            courierActor.runner('parcel-pickup-check', `${courierCode}:${g.warehouseId}`),
+          );
+          const list = byWarehouse.get(g.warehouseId) ?? [];
+          list.push(...(result.parcels ?? []));
+          byWarehouse.set(g.warehouseId, list);
+        } catch (err) {
+          this.logger.warn(
+            { courierCode, warehouseId: g.warehouseId, err: errorMessage(err) },
+            'Parcel pickup check failed for one warehouse/account; continuing',
+          );
+        }
+      }
+
+      for (const [warehouseId, parcels] of byWarehouse) {
+        checked += parcels.length;
+        booked += parcels.filter((p) => p.outcome === 'BOOKED').length;
+        const where = await this.warehouseLabel(warehouseId);
+        await this.followUpParcels(courierCode, warehouseId, where, parcels, null);
+        toRebook += await this.issues
+          .openDedupeKeys(parcelRebookIssueKey(courierCode, warehouseId))
+          .then((k) => k.length)
+          .catch(() => 0);
+      }
+      // A warehouse with nothing waiting any more: its issue is stale.
+      const prefix = `pickup-rebook:${courierCode}:`;
+      for (const key of await this.issues
+        .openDedupeKeys(prefix)
+        .catch(() => [] as readonly string[])) {
+        if (!byWarehouse.has(key.slice(prefix.length))) {
+          await this.issues.resolveByKey(
+            key,
+            'No parcel is waiting for a pickup at this warehouse any more.',
+          );
+        }
+      }
+    }
+    await this.audit.log({
+      actorType: ActorType.SYSTEM,
+      action: 'courier.pickup.parcel_check',
+      entityType: 'courier_pickup_request',
+      entityId: null,
+      severity: 'LOW',
+      metadata: { checked, booked, warehousesWithRebook: toRebook },
+    });
+    return { checked, booked, toRebook };
+  }
+
   // ── internal ────────────────────────────────────────────────────────
+
+  /**
+   * The parcels behind a per-parcel pickup's counts, by order number,
+   * and ONE open issue per (courier, warehouse) listing every parcel
+   * nobody is coming for (2026-12-05).
+   *
+   * "Nobody is coming" is two things:
+   * - the courier cancelled or excepted the pickup (NEEDS_REBOOK), and
+   * - "out for pickup" for more than `STALE_PICKUP_DAYS` days since the
+   *   AWB — Blue Dart sat at "out for pickup" for five days on parcels
+   *   it never collected, and re-asking is refused while it says that.
+   *
+   * The issue is RESTATED on every day's run (the dedupe key holds its
+   * identity, the detail follows the latest list) and cleared on the
+   * first run that finds none. Never throws: a follow-up failure must not
+   * lose the pickup row that records the van.
+   */
+  private async followUpParcels(
+    courierCode: string,
+    warehouseId: string,
+    warehouseName: string,
+    parcels: readonly ParcelPickupOutcome[],
+    countsMessage: string | null,
+  ): Promise<string | null> {
+    try {
+      const shipments = await this.prisma.client.shipment.findMany({
+        where: { courierCode, courierShipmentId: { in: parcels.map((p) => p.courierShipmentId) } },
+        select: {
+          courierShipmentId: true,
+          awbNumber: true,
+          awbGeneratedAt: true,
+          orderShipments: { select: { order: { select: { orderNumber: true } } }, take: 1 },
+        },
+      });
+      const byId = new Map(shipments.map((s) => [s.courierShipmentId, s]));
+      const name = (id: string): string => {
+        const s = byId.get(id);
+        return s?.orderShipments[0]?.order.orderNumber ?? s?.awbNumber ?? `shipment ${id}`;
+      };
+      const staleBefore = Date.now() - STALE_PICKUP_DAYS * 24 * 60 * 60 * 1000;
+
+      const rebook: string[] = [];
+      const refused: string[] = [];
+      for (const p of parcels) {
+        const status = p.courierStatus ?? 'status unreadable';
+        if (p.outcome === 'NEEDS_REBOOK') {
+          rebook.push(`${name(p.courierShipmentId)} — ${status}`);
+        } else if (p.outcome === 'REFUSED') {
+          refused.push(`${name(p.courierShipmentId)} — ${p.message ?? status}`);
+        } else if (p.outcome === 'NOT_BOOKED') {
+          const awbAt = byId.get(p.courierShipmentId)?.awbGeneratedAt ?? null;
+          if (awbAt !== null && awbAt.getTime() < Date.now() - 24 * 60 * 60 * 1000) {
+            rebook.push(
+              `${name(p.courierShipmentId)} — ${status}, no pickup booked since ${awbAt.toISOString().slice(0, 10)} (book one on /warehouse/pickups)`,
+            );
+          }
+        } else if (
+          p.outcome === 'ALREADY_BOOKED' &&
+          /OUT FOR PICKUP/i.test(p.courierStatus ?? '')
+        ) {
+          const awbAt = byId.get(p.courierShipmentId)?.awbGeneratedAt ?? null;
+          if (awbAt !== null && awbAt.getTime() < staleBefore) {
+            rebook.push(
+              `${name(p.courierShipmentId)} — still OUT FOR PICKUP since ${awbAt.toISOString().slice(0, 10)}, never collected`,
+            );
+          }
+        }
+      }
+
+      const key = parcelRebookIssueKey(courierCode, warehouseId);
+      if (rebook.length === 0) {
+        await this.issues.resolveByKey(key, 'No parcel is waiting for a rebook any more.');
+      } else {
+        await this.issues.raise({
+          kind: SystemIssueKind.INTEGRATION,
+          severity: SystemIssueSeverity.HIGH,
+          title: `${rebook.length} ${courierCode} parcel${rebook.length === 1 ? '' : 's'} at ${warehouseName} will not be picked up`,
+          detail:
+            `Nobody is coming for these, and ${courierCode} refuses a new pickup while they stand like this:\n` +
+            rebook.map((r) => `• ${r}`).join('\n') +
+            `\nRebook each one: cancel it in the ${courierCode} panel and generate a fresh AWB (or move it to another courier), then print the new label. This list is rechecked with every day's pickup and clears itself once it is empty.`,
+          source: 'courier-pickup.parcels',
+          dedupeKey: key,
+          metadata: { courierCode, warehouseId, parcels: rebook },
+        });
+      }
+
+      const named: string[] = [];
+      if (rebook.length > 0) named.push(`Rebook: ${rebook.join('; ')}`);
+      if (refused.length > 0) named.push(`Refused: ${refused.join('; ')}`);
+      if (named.length === 0) return countsMessage;
+      return `${countsMessage ?? ''}${countsMessage === null ? '' : '. '}${named.join('. ')}`;
+    } catch (err) {
+      this.logger.warn(
+        { courierCode, warehouseId, err: errorMessage(err) },
+        'Could not follow up the per-parcel pickup outcomes',
+      );
+      return countsMessage;
+    }
+  }
 
   /**
    * The parcels standing at this warehouse that the courier has not
@@ -817,9 +1064,7 @@ export class CourierPickupService {
         deletedAt: null,
         awbNumber: { not: null },
         courierShipmentId: { not: null },
-        // Not yet with the courier. Once handed over, a second pickup
-        // request for the same parcel is a van sent for nothing.
-        status: { in: [ShipmentStatus.CREATED, ShipmentStatus.AWB_GENERATED] },
+        ...waitingForCourierWhere(),
       },
       select: { courierShipmentId: true },
       // A day's collection, not a backlog sweep: an unbounded list here
@@ -976,6 +1221,35 @@ export class CourierPickupService {
 
 /** One issue per (courier, warehouse) — NOT per day: a location that is
  *  still unconfigured tomorrow is the same problem, not a new one. */
+/** One open issue per (courier, warehouse) listing the parcels to rebook. */
+export function parcelRebookIssueKey(courierCode: string, warehouseId: string): string {
+  return `pickup-rebook:${courierCode}:${warehouseId}`;
+}
+
+/**
+ * The parcels a per-parcel courier has not collected yet, as far as WE
+ * know: an AWB within the last `WAITING_WINDOW_DAYS` days, and no pickup
+ * scan from the courier.
+ *
+ * HANDED_TO_COURIER is in the set (2026-12-05). That status is OUR dock
+ * scan, not the courier's — parcels were handed over on our side while
+ * Shiprocket still showed them "Ready to ship" or "Out for pickup", and
+ * dropping them from the set is exactly how they went unseen. Including
+ * them is safe because each parcel's real status is read before anything
+ * is booked: one the courier already has is skipped.
+ */
+function waitingForCourierWhere(): Prisma.ShipmentWhereInput {
+  return {
+    status: {
+      in: [ShipmentStatus.CREATED, ShipmentStatus.AWB_GENERATED, ShipmentStatus.HANDED_TO_COURIER],
+    },
+    OR: [
+      { awbGeneratedAt: null },
+      { awbGeneratedAt: { gte: new Date(Date.now() - WAITING_WINDOW_DAYS * 24 * 60 * 60 * 1000) } },
+    ],
+  };
+}
+
 export function autoPickupIssueKey(courierCode: string, warehouseId: string): string {
   return `auto-pickup:${courierCode}:${warehouseId}`;
 }

@@ -9,7 +9,11 @@ import type { ShiprocketClientService } from '../../src/modules/courier-shiprock
 const ACTOR = { type: ActorType.SYSTEM };
 
 function makeService(
-  opts: { srPickup?: (id: string) => { ok: boolean; message: string | null } } = {},
+  opts: {
+    srPickup?: (id: string) => { ok: boolean; message: string | null };
+    /** Shiprocket's own status per parcel; unset = unreadable (null). */
+    srStatus?: Record<string, string>;
+  } = {},
 ) {
   const dlCancel = jest.fn(async () => ({
     success: true,
@@ -34,6 +38,7 @@ function makeService(
     opts.srPickup ? opts.srPickup(id) : { ok: true, message: null },
   );
   const srWarehouse = jest.fn(async () => ({ success: true, name: 'BLR', message: null }));
+  const srStatus = jest.fn(async (id: string) => opts.srStatus?.[id] ?? null);
 
   const svc = new CourierOpsDispatchService(
     { cancel: dlCancel } as unknown as DelhiveryShipmentEditService,
@@ -46,13 +51,14 @@ function makeService(
     {
       cancelShipment: srCancel,
       requestPickup: srPickup,
+      fetchShipmentStatus: srStatus,
       registerPickupLocation: srWarehouse,
     } as unknown as ShiprocketClientService,
     { isStubMode: async () => false } as never,
     { isStubMode: async () => false } as never,
     { isProduction: false } as never,
   );
-  return { svc, dlCancel, dlPickup, dlWarehouse, srCancel, srPickup, srWarehouse };
+  return { svc, dlCancel, dlPickup, dlWarehouse, srCancel, srPickup, srWarehouse, srStatus };
 }
 
 function pickupInput(over: Record<string, unknown> = {}) {
@@ -135,7 +141,9 @@ describe('CourierOpsDispatchService', () => {
     expect(r.success).toBe(true);
     expect(r.scheduled).toBe(2);
     expect(r.failed).toBe(1);
-    expect(r.message).toContain('2 scheduled, 1 failed');
+    expect(r.message).toContain('2 booked');
+    expect(r.message).toContain('1 refused: already scheduled');
+    expect(r.parcels?.find((p) => p.courierShipmentId === '2')?.outcome).toBe('REFUSED');
   });
 
   it('one parcel throwing does not lose the rest of the day’s collection', async () => {
@@ -155,6 +163,61 @@ describe('CourierOpsDispatchService', () => {
     );
     expect(r.scheduled).toBe(1);
     expect(r.failed).toBe(1);
+  });
+
+  // 2026-12-05: 9 of 11 parcels came back "Invalid Status for pickup
+  // generation" because they already had a pickup, or a cancelled one.
+  it('reads each parcel first and never re-asks one already booked, collected or cancelled', async () => {
+    const { svc, srPickup } = makeService({
+      srStatus: {
+        '1': 'READY TO SHIP',
+        '2': 'OUT FOR PICKUP',
+        '3': 'PICKUP SCHEDULED',
+        '4': 'PICKUP EXCEPTION',
+        '5': 'CANCELED',
+        '6': 'IN TRANSIT',
+      },
+    });
+    const r = await svc.requestPickup(
+      pickupInput({
+        courierCode: 'shiprocket',
+        courierAccountId: 'sr-1',
+        courierShipmentIds: ['1', '2', '3', '4', '5', '6', '7'],
+      }),
+      ACTOR,
+    );
+
+    // Only the bookable one and the unreadable one (7) are asked for.
+    expect(srPickup.mock.calls.map((c) => c[0])).toEqual(['1', '7']);
+    expect(r.parcels?.map((p) => p.outcome)).toEqual([
+      'BOOKED',
+      'ALREADY_BOOKED',
+      'ALREADY_BOOKED',
+      'NEEDS_REBOOK',
+      'NEEDS_REBOOK',
+      'COLLECTED',
+      'BOOKED',
+    ]);
+    expect(r.success).toBe(true);
+    expect(r.scheduled).toBe(4);
+    expect(r.failed).toBe(2);
+    expect(r.message).toBe(
+      '2 booked, 2 already had a pickup, 1 already collected, 2 cancelled at Shiprocket — rebook',
+    );
+  });
+
+  it('a day where every parcel already has a pickup still counts as a van coming', async () => {
+    const { svc, srPickup } = makeService({ srStatus: { '1': 'PICKUP SCHEDULED' } });
+    const r = await svc.requestPickup(
+      pickupInput({
+        courierCode: 'shiprocket',
+        courierAccountId: 'sr-1',
+        courierShipmentIds: ['1'],
+      }),
+      ACTOR,
+    );
+    expect(srPickup).not.toHaveBeenCalled();
+    expect(r.success).toBe(true);
   });
 
   it('registers a pickup location with the named courier', async () => {

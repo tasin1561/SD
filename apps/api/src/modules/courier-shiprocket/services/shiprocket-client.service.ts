@@ -25,6 +25,7 @@ import { parseIstTimestamp } from '../../tracking-events/services/courier-time';
 import type { CourierOption } from '../../courier-shared/services/courier-option-selection.service';
 import { CourierWriteGuardService } from '../../courier-shared/services/courier-write-guard.service';
 import { ShiprocketHttpService } from './shiprocket-http.service';
+import { shiprocketStatusLabel } from './shiprocket-pickup-status';
 
 /** Their refusals that mean "not this address", as opposed to "not now". */
 const NON_SERVICEABLE_HINTS = [
@@ -976,6 +977,44 @@ export class ShiprocketClientService {
     // progress, not that the parcel stopped. CUR-11 already holds here:
     // their scans decide where the parcel is, not this response.
     return { ok: true, message: res.message ?? null };
+  }
+
+  /**
+   * The status Shiprocket shows for one parcel ("PICKUP SCHEDULED",
+   * "OUT FOR PICKUP", "CANCELED" …), read before a pickup is asked for —
+   * see `shiprocket-pickup-status.ts` for why. A read, never a write.
+   *
+   * Null when unreadable (stub mode, a failed call, a shape we do not
+   * know): the caller then asks for the pickup as it always did, so a
+   * broken read can cost a refused request but never a missed van.
+   */
+  async fetchShipmentStatus(
+    courierShipmentId: string,
+    courierAccountId: string,
+  ): Promise<string | null> {
+    if (await this.http.isStubMode()) return null;
+    try {
+      const res = await this.http.request<{
+        data?: { status?: unknown; status_code?: unknown; shipment_status?: unknown };
+      }>({
+        method: 'GET',
+        path: `/v1/external/shipments/${encodeURIComponent(courierShipmentId)}`,
+        actor: this.actor(),
+        courierAccountId,
+      });
+      const d = res.data ?? {};
+      return (
+        shiprocketStatusLabel(d.status) ??
+        shiprocketStatusLabel(d.shipment_status) ??
+        shiprocketStatusLabel(d.status_code)
+      );
+    } catch (err) {
+      this.logger.warn(
+        { courierShipmentId, err: err instanceof Error ? err.message : String(err) },
+        'Shiprocket shipment status read failed; the pickup will be asked for anyway',
+      );
+      return null;
+    }
   }
 
   async requestPickup(
