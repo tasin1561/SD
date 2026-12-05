@@ -165,6 +165,14 @@ function Row({ row }: { row: WaitingCourierChoice }): ReactElement {
         <Link href={`/orders/${row.orderId}`} className="oo-link sk-ident">
           {row.orderNumber}
         </Link>
+        {/* Who it is for and the client's own order id: what a person
+            picking a carrier is asked about on the phone (owner, 2026-12-05). */}
+        <div className="oo-strong oo-wrap">{row.recipientName}</div>
+        {row.sellerOrderRef !== null && row.sellerOrderRef !== '' && (
+          <span className="oo-sub">
+            {t('courierDecisionsCourierDecisionIndex.orderRef', { ref: row.sellerOrderRef })}
+          </span>
+        )}
         <span className="oo-sub">{row.sellerCompanyName}</span>
       </Td>
       <Td>

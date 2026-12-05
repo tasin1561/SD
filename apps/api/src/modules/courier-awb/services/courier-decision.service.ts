@@ -27,6 +27,8 @@ export interface WaitingParcel {
   readonly sellerId: string;
   readonly sellerCompanyName: string;
   readonly recipientName: string;
+  /** The client's own order id (CSV "Order ID"), when they gave one. */
+  readonly sellerOrderRef: string | null;
   readonly destCity: string;
   readonly destPostalCode: string;
   readonly totalWeightGrams: number;
@@ -302,6 +304,7 @@ export class CourierDecisionService {
         sellerId: true,
         seller: { select: { companyName: true } },
         recipientName: true,
+        sellerOrderRef: true,
         orderShipments: {
           orderBy: { shipmentSequence: 'asc' },
           select: {
@@ -338,6 +341,7 @@ export class CourierDecisionService {
         sellerId: o.sellerId,
         sellerCompanyName: o.seller.companyName,
         recipientName: o.recipientName,
+        sellerOrderRef: o.sellerOrderRef,
         destCity: live.destCity,
         destPostalCode: live.destPostalCode,
         totalWeightGrams: live.totalWeightGrams,

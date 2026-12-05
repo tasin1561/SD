@@ -2941,6 +2941,8 @@ export interface WaitingCourierChoice {
   sellerId: string;
   sellerCompanyName: string;
   recipientName: string;
+  /** The client's own order id, when they gave one. */
+  sellerOrderRef: string | null;
   destCity: string;
   destPostalCode: string;
   totalWeightGrams: number;

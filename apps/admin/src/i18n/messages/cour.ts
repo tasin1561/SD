@@ -315,6 +315,7 @@ export const cour = defineMessages({
     'এই পার্সেলের জন্য কোনো ক্যারিয়ার রেকর্ড করা হয়নি। বুক করলে অ্যাগ্রিগেটর বেছে নেবে।',
   ],
   'courierDecisionsCourierDecisionIndex.order': ['Order', 'অর্ডার'],
+  'courierDecisionsCourierDecisionIndex.orderRef': ['Client ref: {ref}', 'ক্লায়েন্টের রেফ: {ref}'],
   'courierDecisionsCourierDecisionIndex.destination': ['Destination', 'গন্তব্য'],
   'courierDecisionsCourierDecisionIndex.parcel': ['Parcel', 'পার্সেল'],
   'courierDecisionsCourierDecisionIndex.waiting': ['Waiting', 'অপেক্ষায়'],
