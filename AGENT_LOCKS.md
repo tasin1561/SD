@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/courier-ops/services/courier-pickup.service.ts`, `apps/api/src/modules/courier-ops/services/courier-ops-dispatch.service.ts`, `apps/api/src/modules/courier-shiprocket/services/shiprocket-client.service.ts`, `apps/api/src/modules/courier-shiprocket/services/shiprocket-pickup-status.ts` (NEW), `apps/api/test/unit/shiprocket-pickup-status.spec.ts` (NEW), `apps/api/test/unit/courier-ops-dispatch.service.spec.ts`, `apps/api/test/unit/courier-pickup-auto.spec.ts`, `docs/invariants/couriers.md` — 2026-12-05 — Shiprocket pickups: read each parcel's status first, skip ones already booked, name the ones to rebook. COD/pickup claim released (5660a598, acdbde52 merged).
+- `apps/api/src/modules/courier-ops/services/courier-pickup.service.ts`, `apps/api/src/modules/courier-ops/services/courier-ops-dispatch.service.ts`, `apps/api/src/modules/courier-shiprocket/services/shiprocket-client.service.ts`, `apps/api/src/modules/courier-shiprocket/services/shiprocket-pickup-status.ts` (NEW), `apps/api/test/unit/shiprocket-pickup-status.spec.ts` (NEW), `apps/api/src/modules/courier-ops/courier-ops.module.ts`, `apps/api/src/modules/courier-ops/queue/**` (NEW), `apps/api/test/unit/courier-pickup-parcel-check.spec.ts` (NEW), `apps/api/test/unit/courier-ops-dispatch.service.spec.ts`, `apps/api/test/unit/courier-pickup-auto.spec.ts`, `docs/invariants/couriers.md` — 2026-12-05 — Shiprocket pickups: read each parcel's status first, skip ones already booked, name the ones to rebook. COD/pickup claim released (5660a598, acdbde52 merged).
 
 ## Claimed by Claude Code
 
