@@ -744,9 +744,15 @@ export interface PackInProgress {
  * moves to `inProgress` instead, so the list and the pull agree and
  * nobody is sent after a parcel somebody else already has.
  */
-export function usePackQueue(
-  courierCode?: string,
-): UseQueryResult<{ waiting: WaitingPack[]; inProgress: PackInProgress[] }, Error> {
+export function usePackQueue(courierCode?: string): UseQueryResult<
+  {
+    waiting: WaitingPack[];
+    inProgress: PackInProgress[];
+    /** How many are really waiting; `waiting` stops at 100. Null from an older API. */
+    waitingTotal: number | null;
+  },
+  Error
+> {
   const client = useApiClient();
   return useQuery({
     queryKey: ['warehouse-pack', 'queue', courierCode ?? null],
@@ -761,12 +767,17 @@ export function usePackQueue(
         .request<{
           waiting: WaitingPack[];
           inProgress?: PackInProgress[];
+          waitingTotal?: number;
         }>(
           `/api/warehouse/packs/queue${courierCode === undefined ? '' : `?courierCode=${encodeURIComponent(courierCode)}`}`,
         )
         // Optional on the wire so a browser tab open across a deploy
         // still renders rather than throwing on a missing field.
-        .then((r) => ({ waiting: r.waiting, inProgress: r.inProgress ?? [] })),
+        .then((r) => ({
+          waiting: r.waiting,
+          inProgress: r.inProgress ?? [],
+          waitingTotal: r.waitingTotal ?? null,
+        })),
   });
 }
 

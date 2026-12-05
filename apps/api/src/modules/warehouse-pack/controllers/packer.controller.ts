@@ -84,12 +84,14 @@ export class PackerController {
   async queueList(
     @CurrentStaff() staff: AuthenticatedStaff,
     @Query('courierCode') courierCode?: string,
-  ): Promise<{ waiting: WaitingPack[]; inProgress: PackInProgress[] }> {
-    const [waiting, inProgress] = await Promise.all([
+  ): Promise<{ waiting: WaitingPack[]; inProgress: PackInProgress[]; waitingTotal: number }> {
+    const [waiting, inProgress, waitingTotal] = await Promise.all([
       this.queue.listWaiting(staff.id, courierCode),
       this.queue.listInProgress(staff.id, courierCode),
+      // The list stops at 100; this is how many there really are.
+      this.queue.countWaiting(staff.id, courierCode),
     ]);
-    return { waiting, inProgress };
+    return { waiting, inProgress, waitingTotal };
   }
 
   /**

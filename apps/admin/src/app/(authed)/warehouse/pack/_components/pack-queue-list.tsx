@@ -140,16 +140,23 @@ export function PackQueueList(): ReactElement {
   }
 
   const unlabelled = waiting.filter((w) => w.labelPrintedAtIso === null).length;
+  const total = Math.max(q.data?.waitingTotal ?? waiting.length, waiting.length);
 
   return withBar(
     <section className="wh-card" data-flush="1">
       <div className="wh-card__head">
         <h2 className="wh-card__title">
           {richMessage(t('warehousePackPackQueueList.waitingToBePacked'), {
-            span: <span className="sk-figure">{waiting.length}</span>,
+            // The real total, not the length of the list — the list stops
+            // at 100 (owner, 2026-12-05: "always showing 100").
+            span: <span className="sk-figure">{total}</span>,
           })}
         </h2>
-        <div className="wh-card__sub">{t('warehousePackPackQueueList.oldestFirstScanALabel')}</div>
+        <div className="wh-card__sub">
+          {total > waiting.length
+            ? t('warehousePackPackQueueList.showingOldest', { shown: waiting.length })
+            : t('warehousePackPackQueueList.oldestFirstScanALabel')}
+        </div>
       </div>
       {unlabelled > 0 && (
         <p className="wh-card__note">

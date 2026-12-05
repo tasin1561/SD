@@ -517,6 +517,10 @@ export const rest = defineMessages({
     '{span} waiting for a van',
     'ভ্যানের অপেক্ষায় {span}',
   ],
+  'warehousePackPackQueueList.showingOldest': [
+    'Showing the oldest {shown}. Scan any label to start on it.',
+    'সবচেয়ে পুরোনো {shown}টি দেখানো হচ্ছে। যেকোনো লেবেল স্ক্যান করে শুরু করুন।',
+  ],
   'warehousePackPackQueueList.waitingToBePacked': [
     '{span} waiting to be packed',
     'প্যাক হওয়ার অপেক্ষায় {span}',

@@ -210,6 +210,26 @@ export class PackQueueService {
    * another bench holds is not in `waiting`; it is in `inProgress` with
    * a name and a deadline on it.
    */
+  /**
+   * How many parcels `listWaiting` would return with no limit — the same
+   * predicate, counted. The list stops at 100, and a heading that counted
+   * the list read "100 waiting" all day however many were packed
+   * (owner, 2026-12-05).
+   */
+  async countWaiting(staffId: string, courierCode?: string): Promise<number> {
+    const rows = await this.prisma.client.$queryRawUnsafe<Array<{ n: bigint }>>(
+      `SELECT COUNT(*) AS n
+         FROM shipments s
+         JOIN order_shipments os ON os.shipment_id = s.id
+         JOIN orders o ON o.id = os.order_id
+        WHERE ${packEligibleSql('s', 'o')}
+          ${PACK_UNCLAIMED_SQL('s')}
+          ${courierCode === undefined ? '' : 'AND s.courier_code = $2'}`,
+      ...(courierCode === undefined ? [staffId] : [staffId, courierCode]),
+    );
+    return Number(rows[0]?.n ?? 0);
+  }
+
   async listWaiting(staffId: string, courierCode?: string, limit = 100): Promise<WaitingPack[]> {
     const rows = await this.prisma.client.$queryRawUnsafe<
       Array<{
