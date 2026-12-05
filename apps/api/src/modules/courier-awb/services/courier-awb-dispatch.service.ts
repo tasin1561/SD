@@ -1,3 +1,4 @@
+import { shiprocketOrderMoney } from './shiprocket-order-money';
 import { Injectable, Logger } from '@nestjs/common';
 import { assertPublicHttpsUrl } from '../../../common/net/ssrf-guard';
 import { DelhiveryAwbService } from '../../courier-delhivery/services/delhivery-awb.service';
@@ -471,6 +472,11 @@ export class CourierAwbDispatchService {
       recipient fields are where the parcel is COLLECTED, and marshalling
       that intent twice is how the two copies come to disagree.
     */
+    const money = shiprocketOrderMoney({
+      codAmountInr: input.codAmountInr,
+      declaredValueInr: input.declaredValueInr,
+      items: input.items,
+    });
     const req: ShiprocketAwbRequest = {
       ...(input.isReverse === true ? { isReverse: true } : {}),
       shipmentId: input.shipmentId,
@@ -485,14 +491,17 @@ export class CourierAwbDispatchService {
         phoneE164: input.recipientPhoneE164,
         email: null,
       },
-      items: input.items.map((i) => ({
+      // COD: the total Shiprocket has the courier collect IS the COD
+      // amount — it was the declared value (5 Dec 2026, ₹1,400 asked for
+      // a ₹1,000 parcel). See `shiprocketOrderMoney`.
+      items: input.items.map((i, k) => ({
         name: i.name,
         sku: i.sku,
         quantity: i.quantity,
-        unitPriceInr: i.unitPriceInr,
+        unitPriceInr: money.unitPricesInr[k] ?? i.unitPriceInr,
       })),
       paymentMode: input.codAmountInr !== null ? 'COD' : 'PREPAID',
-      subTotalInr: Number(input.declaredValueInr),
+      subTotalInr: money.subTotalInr,
       weightGrams: input.totalWeightGrams,
       lengthCm: input.lengthCm,
       breadthCm: input.breadthCm,

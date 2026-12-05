@@ -92,7 +92,10 @@ function make(
         update,
         findMany: jest.fn(async () => []),
       },
-      shipment: { findMany: findManyShipment },
+      shipment: {
+        findMany: findManyShipment,
+        findUnique: jest.fn(async () => ({ courierShipmentId: 'cs-this-box' })),
+      },
       courierAccount: {
         findUnique: jest.fn(async () => ({
           pickupLocationName: opts.accountPickupLocation ?? null,
@@ -216,6 +219,65 @@ describe('CourierPickupService.raiseIfDue', () => {
     });
     expect(create).not.toHaveBeenCalled();
     expect(requestPickup).not.toHaveBeenCalled();
+  });
+
+  // 5 Dec 2026: Shiprocket books per PARCEL. Only the first box of the
+  // day was ever booked; every later one sat "Ready to ship" until
+  // Shiprocket cancelled it after 10 days.
+  it('a SHIPROCKET box on an already-claimed day books its OWN parcel', async () => {
+    const { svc, create, requestPickup } = make({
+      autoPickupEnabled: true,
+      existingToday: { id: 'already-there', status: 'REQUESTED' },
+    });
+    const r = await svc.raiseIfDue({
+      warehouseId: WAREHOUSE_ID,
+      courierCode: 'shiprocket',
+      courierAccountId: 'acct-sr',
+      triggeredByShipmentId: 's2',
+    });
+    expect(r).toEqual({ fired: true, reason: 'REQUESTED', requestId: 'already-there' });
+    expect(create).not.toHaveBeenCalled();
+    expect(requestPickup).toHaveBeenCalledTimes(1);
+    expect(requestPickup.mock.calls[0]?.[0]).toMatchObject({
+      courierCode: 'shiprocket',
+      courierAccountId: 'acct-sr',
+      courierShipmentIds: ['cs-this-box'],
+    });
+  });
+
+  it('…even when the day itself FAILED: one refusal must not strand the rest of the day', async () => {
+    const { svc, requestPickup } = make({
+      autoPickupEnabled: true,
+      existingToday: { id: 'failed-day', status: 'FAILED', courierMessage: 'nope' },
+    });
+    const r = await svc.raiseIfDue({
+      warehouseId: WAREHOUSE_ID,
+      courierCode: 'shiprocket',
+      courierAccountId: 'acct-sr',
+      triggeredByShipmentId: 's3',
+    });
+    expect(r.reason).toBe('REQUESTED');
+    expect(requestPickup).toHaveBeenCalledTimes(1);
+  });
+
+  it('a Shiprocket refusal for one parcel is reported, never thrown to the packer', async () => {
+    const { svc, raiseIssue } = make({
+      autoPickupEnabled: true,
+      existingToday: { id: 'already-there', status: 'REQUESTED' },
+      requestPickupResult: { success: false, pickupId: null, message: 'already scheduled' },
+    });
+    const r = await svc.raiseIfDue({
+      warehouseId: WAREHOUSE_ID,
+      courierCode: 'shiprocket',
+      courierAccountId: 'acct-sr',
+      triggeredByShipmentId: 's4',
+    });
+    expect(r).toMatchObject({
+      fired: false,
+      reason: 'COURIER_FAILED',
+      detail: 'PARCEL_PICKUP_FAILED',
+    });
+    expect(raiseIssue).toHaveBeenCalled();
   });
 
   it('a van already booked today clears an open "no van" issue for the building', async () => {

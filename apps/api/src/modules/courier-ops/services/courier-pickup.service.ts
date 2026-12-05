@@ -282,6 +282,17 @@ export class CourierPickupService {
       },
       select: { id: true, status: true, courierMessage: true },
     });
+    // ── A PER-PARCEL COURIER IS ASKED FOR EVERY PARCEL (5 Dec 2026) ──
+    // The day claim below is right for Delhivery, whose one request
+    // covers the warehouse for the day. Shiprocket books a pickup PER
+    // PARCEL, so "already requested today" meant only the first box of
+    // the day was ever booked: every later parcel sat "Ready to ship",
+    // the pickup man's app called its label "Invalid AWB", and after 10
+    // days Shiprocket cancelled the booking. Once the day exists, each
+    // further parcel is booked on its own.
+    if (existing !== null && this.opsDispatch.pickupSchedulesPerParcel(input.courierCode)) {
+      return this.bookThisParcel(input, existing.id, pickupDate, pickupTime);
+    }
     if (existing !== null && existing.status === PickupRequestStatus.FAILED) {
       // Never retried automatically (CUR-10 #3) — but the parcel that
       // just got packed is one more with no van, so the issue is
@@ -375,6 +386,61 @@ export class CourierPickupService {
   }
 
   /** Could not ask at all. Audit (no request row exists) + issue. */
+  /**
+   * One parcel's pickup, for a courier that books per parcel, on a day
+   * that already has its request row. Never throws (see `raiseIfDue`): a
+   * refusal raises the same HIGH issue as any other van not asked for.
+   */
+  private async bookThisParcel(
+    input: {
+      warehouseId: string;
+      courierCode: string;
+      courierAccountId: string | null;
+      triggeredByShipmentId: string;
+    },
+    requestId: string,
+    pickupDate: string,
+    pickupTime: string,
+  ): Promise<AutoPickupOutcome> {
+    const parcel = await this.prisma.client.shipment.findUnique({
+      where: { id: input.triggeredByShipmentId },
+      select: { courierShipmentId: true },
+    });
+    const id = parcel?.courierShipmentId ?? null;
+    if (id === null) {
+      await this.reportNotRaised(
+        input,
+        pickupDate,
+        'NO_COURIER_SHIPMENT_ID',
+        'This parcel has no courier shipment id, so its pickup could not be booked.',
+      );
+      return { fired: false, reason: 'NOT_RAISED', requestId, detail: 'NO_COURIER_SHIPMENT_ID' };
+    }
+    const result = await this.opsDispatch.requestPickup(
+      {
+        courierCode: input.courierCode,
+        courierAccountId: input.courierAccountId,
+        pickupLocation: '',
+        pickupDate,
+        pickupTime,
+        expectedPackageCount: 1,
+        courierShipmentIds: [id],
+      },
+      courierActor.runner('pack-auto-pickup', requestId),
+    );
+    if (!result.success) {
+      const message = result.message ?? 'the courier did not schedule the pickup';
+      await this.reportNotRaised(input, pickupDate, 'PARCEL_PICKUP_FAILED', message);
+      return { fired: false, reason: 'COURIER_FAILED', requestId, detail: 'PARCEL_PICKUP_FAILED' };
+    }
+    await this.clearAutoPickupIssue(
+      input.courierCode,
+      input.warehouseId,
+      `This parcel's pickup is booked for ${pickupDate}.`,
+    );
+    return { fired: true, reason: 'REQUESTED', requestId };
+  }
+
   private async reportNotRaised(
     input: { warehouseId: string; courierCode: string; triggeredByShipmentId: string },
     pickupDate: string | null,
