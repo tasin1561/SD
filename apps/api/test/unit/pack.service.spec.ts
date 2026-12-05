@@ -105,7 +105,7 @@ function makeService(
   const raiseIfDue =
     opts.raiseIfDue ??
     jest.fn(async () => ({ fired: false, reason: 'AUTO_PICKUP_DISABLED', requestId: null }));
-  const pickups = { raiseIfDue };
+  const pickups = { raiseIfDue, booksPickupWithAwb: (c: string) => c === 'shiprocket' };
   const svc = new PackService(
     { client } as unknown as PrismaService,
     audit as unknown as AuditLogService,
@@ -324,6 +324,27 @@ describe('PackService.complete — the auto-pickup hook', () => {
         courierCode: 'manual',
         isManualCourier: true,
         courierAccountId: null,
+        originWarehouseId: 'wh-1',
+        orderShipments: [{ orderId: ORDER, order: { sellerId: 'seller-1' } }],
+      },
+    });
+    await svc.complete(SHIP, STAFF);
+    expect(raiseIfDue).not.toHaveBeenCalled();
+  });
+
+  it('never asks for SHIPROCKET at pack time — its pickup was booked with the AWB (2026-12-05)', async () => {
+    const raiseIfDue = jest.fn();
+    const { svc } = makeService({
+      raiseIfDue,
+      shipment: {
+        id: SHIP,
+        status: ShipmentStatus.CREATED,
+        packCompletedAt: null,
+        manifestId: null,
+        manifest: null,
+        courierCode: 'shiprocket',
+        isManualCourier: false,
+        courierAccountId: 'acct-sr',
         originWarehouseId: 'wh-1',
         orderShipments: [{ orderId: ORDER, order: { sellerId: 'seller-1' } }],
       },

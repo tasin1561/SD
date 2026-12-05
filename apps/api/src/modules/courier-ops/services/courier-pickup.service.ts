@@ -387,6 +387,15 @@ export class CourierPickupService {
 
   /** Could not ask at all. Audit (no request row exists) + issue. */
   /**
+   * Whether this courier's pickup is booked with the AWB and never again
+   * at pack time: a per-parcel courier (Shiprocket). Owner, 2026-12-05:
+   * "not when packed — when we get the AWB from Shiprocket".
+   */
+  booksPickupWithAwb(courierCode: string): boolean {
+    return this.opsDispatch.pickupSchedulesPerParcel(courierCode);
+  }
+
+  /**
    * One parcel's pickup, for a courier that books per parcel, on a day
    * that already has its request row. Never throws (see `raiseIfDue`): a
    * refusal raises the same HIGH issue as any other van not asked for.

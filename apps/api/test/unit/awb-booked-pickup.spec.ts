@@ -30,6 +30,7 @@ function harness(
   const rows: Row[] = [];
   const settings: Record<string, unknown> = {
     'courier.delhivery_auto_pickup_enabled': opts.delhiveryAuto ?? true,
+    'courier.shiprocket_auto_pickup_enabled': true,
     'courier.default_pickup_time': '',
     'courier.delhivery_pickup_location': 'Skydrop',
   };
@@ -71,7 +72,8 @@ function harness(
       },
       shipment: {
         findMany: jest.fn(async () => [{ courierShipmentId: 'cs' }]),
-        findUnique: jest.fn(async () => ({
+        findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({
+          courierShipmentId: `cs-${where.id}`,
           originWarehouseId: WH,
           courierCode: opts.courierCode ?? 'delhivery',
           courierAccountId: null,
@@ -150,6 +152,16 @@ describe('AWB booked → pickup requested (CUR-10 #4)', () => {
     await h.job.processOrder('o2');
     expect(h.rows).toHaveLength(1);
     expect(h.requestPickup).toHaveBeenCalledTimes(1);
+  });
+
+  // 5 Dec 2026: Shiprocket books per PARCEL, at the moment its AWB arrives.
+  it('SHIPROCKET: every AWB books its own parcel, not just the first of the day', async () => {
+    const h = harness({ courierCode: 'shiprocket' });
+    await h.job.processOrder('o1');
+    await h.job.processOrder('o2');
+    expect(h.rows).toHaveLength(1);
+    expect(h.requestPickup).toHaveBeenCalledTimes(2);
+    expect(h.raiseIssue).not.toHaveBeenCalled();
   });
 
   it('a box packed the same day after the AWB already raised is a no-op', async () => {

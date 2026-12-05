@@ -366,7 +366,12 @@ export class PackService {
     // courier — and `raiseIfDue` now raises a system issue for every
     // outcome that leaves a box without a van. The line below is for
     // whoever is reading the log beside it.
-    if (!shipment.isManualCourier) {
+    //
+    // A courier that books per PARCEL (Shiprocket) is booked the moment
+    // its AWB arrives (owner, 2026-12-05), not here: asking again at pack
+    // time would be refused as "already scheduled" and raise a false
+    // no-van alarm. Delhivery's one-van-a-day still has pack as backstop.
+    if (!shipment.isManualCourier && !this.pickups.booksPickupWithAwb(shipment.courierCode)) {
       try {
         const outcome = await this.pickups.raiseIfDue({
           warehouseId: shipment.originWarehouseId,
