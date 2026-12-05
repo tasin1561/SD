@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-_None. Released 2026-12-03: Delhivery greyed-list fix (2fbec863), bulk Pack/Handover buttons (9ebe3675), sign-in phone padding (a82fd3a6), super-admin invite exception (14649e41 + 5d64006b) — all merged and deployed._
+- `apps/api/src/modules/courier-awb/services/courier-decision.service.ts` (listWaiting: one extra read field), `apps/admin/src/app/(authed)/courier-decisions/_components/courier-decision-index.tsx`, `apps/admin/src/lib/api-hooks.ts` (WaitingCourierChoice: one field), `apps/admin/src/i18n/messages/cour.ts` (additive keys) — 2026-12-05 — Courier decisions: show the customer's name and the client's order ref.
 
 ## Claimed by Claude Code
 
