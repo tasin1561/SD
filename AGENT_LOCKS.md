@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/courier-awb/services/courier-decision.service.ts` (listWaiting: one extra read field), `apps/admin/src/app/(authed)/courier-decisions/_components/courier-decision-index.tsx`, `apps/admin/src/lib/api-hooks.ts` (WaitingCourierChoice: one field), `apps/admin/src/i18n/messages/cour.ts` (additive keys) — 2026-12-05 — Courier decisions: show the customer's name and the client's order ref.
+- `apps/api/src/modules/warehouse-pack/services/pack-queue.service.ts` (new countWaiting), `apps/api/src/modules/warehouse-pack/controllers/packer.controller.ts` (queue: + waitingTotal), `apps/admin/src/app/(authed)/warehouse/pack/_components/pack-queue-list.tsx`, `apps/admin/src/lib/api-hooks.ts` (usePackQueue type), `apps/admin/src/i18n/messages/wh.ts` (additive) — 2026-12-05 — Pack station: true waiting count (list stops at 100). Courier-decisions claim released (eff8e382 merged).
 
 ## Claimed by Claude Code
 
