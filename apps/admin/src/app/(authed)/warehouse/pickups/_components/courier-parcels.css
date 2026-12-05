@@ -1,0 +1,274 @@
+/* Shiprocket parcels waiting for collection, on /warehouse/pickups.
+   Mobile first: cards, 44px targets, tokens only (FE-6). Only transform
+   and opacity animate; reduced motion gets the end state at once. */
+
+.cpx-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.cpx-wallet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+  color: var(--fg-body);
+}
+.cpx-wallet[data-low='1'] {
+  border-color: var(--red-line);
+  background: var(--red-tint);
+  color: var(--red-on-tint);
+}
+.cpx-wallet__label {
+  color: var(--fg-muted);
+}
+.cpx-wallet[data-low='1'] .cpx-wallet__label {
+  color: inherit;
+}
+.cpx-wallet__note {
+  flex-basis: 100%;
+  font-size: var(--fs-xs);
+}
+@media (min-width: 40rem) {
+  .cpx-wallet__note {
+    flex-basis: auto;
+  }
+}
+
+.cpx-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--green-text);
+  font-size: var(--fs-sm);
+}
+
+.cpx-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.cpx-pill {
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--fg-body);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.cpx-pill:active {
+  transform: scale(0.97);
+}
+.cpx-pill:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.cpx-pill[data-on='1'] {
+  border-color: var(--blue-line);
+  background: var(--blue-tint);
+  color: var(--blue-on-tint);
+}
+.cpx-pill[data-on='1'][data-tone='bad'] {
+  border-color: var(--red-line);
+  background: var(--red-tint);
+  color: var(--red-on-tint);
+}
+.cpx-tally {
+  flex-basis: 100%;
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+.cpx-list {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 64rem) {
+  .cpx-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cpx-card {
+  position: relative;
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-input);
+  animation: cpx-in var(--dur) var(--ease-out) both;
+}
+/* The accent bar: painted, never resized. */
+.cpx-card::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--sp-2);
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 999px;
+  background: transparent;
+}
+.cpx-card[data-attention='REBOOK']::before {
+  background: var(--red-text);
+}
+.cpx-card[data-attention='STALE']::before,
+.cpx-card[data-attention='NOT_BOOKED']::before {
+  background: var(--saffron-text);
+}
+@keyframes cpx-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cpx-card {
+    animation: none;
+  }
+  .cpx-pill {
+    transition: none;
+  }
+}
+
+.cpx-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.cpx-card__who {
+  display: grid;
+  min-width: 0;
+}
+.cpx-card__order {
+  color: var(--fg-strong);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-md);
+}
+.cpx-card__name {
+  color: var(--fg-body);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.cpx-card__meta {
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+.cpx-card__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+}
+.cpx-card__facts dt {
+  color: var(--fg-faint);
+  font-size: var(--fs-xs);
+}
+.cpx-card__facts dd {
+  margin: 0;
+  color: var(--fg-body);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.cpx-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.cpx-card__why {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-sm);
+  flex: 1 1 14rem;
+}
+
+.cpx-dialog {
+  display: grid;
+  gap: var(--sp-3);
+}
+.cpx-dialog__refusal,
+.cpx-dialog__result p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+}
+.cpx-dialog__refusal {
+  color: var(--red-text);
+}
+.cpx-dialog__result {
+  display: grid;
+  gap: var(--sp-2);
+}
+.cpx-dialog__result[data-ok='1'] p:first-child {
+  color: var(--green-text);
+  font-weight: var(--fw-semibold);
+}
+.cpx-dialog__hint {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+}
+
+.cpx-carriers {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cpx-carriers legend {
+  margin-bottom: var(--sp-1);
+  color: var(--fg-strong);
+  font-weight: var(--fw-medium);
+  font-size: var(--fs-sm);
+}
+.cpx-carrier {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.cpx-carrier[data-on='1'] {
+  border-color: var(--blue-line);
+  background: var(--blue-tint);
+}
+.cpx-carrier:focus-within {
+  box-shadow: var(--focus-ring);
+}
+.cpx-carrier__name {
+  color: var(--fg-strong);
+  font-size: var(--fs-sm);
+}
+.cpx-carrier__meta {
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}

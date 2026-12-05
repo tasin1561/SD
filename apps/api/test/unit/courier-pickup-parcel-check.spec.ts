@@ -5,7 +5,7 @@ import {
 import type { ParcelPickupOutcome } from '../../src/modules/courier-ops/services/courier-ops-dispatch.service';
 
 /**
- * The twice-daily parcel check (2026-12-05).
+ * The hourly parcel check (2026-12-05).
  *
  * On 5 Dec nine of eleven Shiprocket pickups came back "Invalid Status
  * for pickup generation": they already had a pickup, or a cancelled one,

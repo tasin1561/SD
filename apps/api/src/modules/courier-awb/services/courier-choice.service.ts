@@ -202,6 +202,42 @@ export class CourierChoiceService {
   }
 
   /** Best-effort, and null on anything unexpected — see the class note. */
+  /**
+   * The carriers an aggregator quotes for a lane NOW, cheapest first —
+   * for the rebook dialog (owner, 2026-12-05). Quotes only: no policy,
+   * nothing persisted. Empty for a courier with no carriers to choose
+   * between, with no origin configured, or when the quote fails.
+   */
+  async quoteCarriers(input: {
+    readonly courierCode: string;
+    readonly courierAccountId: string;
+    readonly deliveryPincode: string;
+    readonly weightGrams: number;
+    readonly isCod: boolean;
+  }): Promise<CourierOption[]> {
+    if (input.courierCode !== 'shiprocket') return [];
+    const pickupPincode = await this.originPincode();
+    if (pickupPincode === null) return [];
+    try {
+      const r = await this.shiprocket.listCourierOptions(
+        {
+          pickupPincode,
+          deliveryPincode: input.deliveryPincode,
+          weightGrams: input.weightGrams,
+          isCod: input.isCod,
+        },
+        input.courierAccountId,
+      );
+      return [...r.options].sort((a, b) => a.rateInr - b.rateInr);
+    } catch (err) {
+      this.logger.warn(
+        { err: err instanceof Error ? err.message : String(err) },
+        'could not quote carriers for the lane',
+      );
+      return [];
+    }
+  }
+
   private async originPincode(): Promise<string | null> {
     try {
       const row = await this.prisma.client.systemSetting.findUnique({

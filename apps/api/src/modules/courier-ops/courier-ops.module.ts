@@ -50,7 +50,7 @@ import { ParcelPickupCheckWorker } from './queue/parcel-pickup-check.worker';
     CourierPickupService,
     CourierMarginReportService,
     CourierWarehouseRegistrationService,
-    // Twice a day: read every uncollected per-parcel courier parcel and
+    // Hourly 08:20–20:20 IST + 12:40 before the cutoff: read every uncollected per-parcel courier parcel and
     // name the ones nobody is coming for (CourierPickupService.checkWaitingParcels).
     ParcelPickupCheckQueue,
     ParcelPickupCheckWorker,

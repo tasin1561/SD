@@ -193,8 +193,12 @@ export class AwbGenerationService {
         courierCode: true,
         isManualCourier: true,
         status: true,
+        // A replacement parcel (rebook / supersede) books under its own
+        // courier-side order id — see `replacementSequence` below.
+        supersedesShipmentId: true,
         orderShipments: {
           select: {
+            shipmentSequence: true,
             order: {
               select: {
                 sellerId: true,
@@ -361,6 +365,14 @@ export class AwbGenerationService {
       shipmentId,
       shipmentNumber: shipment.shipmentNumber,
       orderNumber: shipment.orderShipments[0]?.order.orderNumber ?? shipment.shipmentNumber,
+      // A REPLACEMENT parcel's sequence on the order. The courier's own
+      // order id must be new for it: the first booking's id is still on
+      // the courier's books (cancelled), and an aggregator refuses — or
+      // worse, updates — an order id it has seen. The adapter decides
+      // what that means on the wire (CUR-12).
+      ...(shipment.supersedesShipmentId !== null
+        ? { replacementSequence: shipment.orderShipments[0]?.shipmentSequence ?? 2 }
+        : {}),
       /*
         ── WHAT THE LABEL'S SECOND BARCODE IS CAPTIONED FROM ──────────
         The owner's reference label shows the SELLER'S own order

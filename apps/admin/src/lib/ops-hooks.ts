@@ -5052,3 +5052,126 @@ export function useShiprocketConnectivity(): UseMutationResult<
       ),
   });
 }
+
+// ── Courier parcels waiting for collection (2026-12-05) ──────────────
+
+/** One parcel a per-parcel courier (Shiprocket) has not collected. */
+export interface WaitingCourierParcel {
+  shipmentId: string;
+  orderId: string | null;
+  orderNumber: string | null;
+  sellerOrderRef: string | null;
+  recipientName: string;
+  awbNumber: string | null;
+  codAmountInr: string | null;
+  ourStatus: string;
+  awbGeneratedAt: string | null;
+  warehouseName: string;
+  /** The courier's own status, read live; null when unreadable. */
+  courierStatus: string | null;
+  standing: 'BOOKABLE' | 'ALREADY_BOOKED' | 'NEEDS_REBOOK' | 'COLLECTED' | 'UNKNOWN';
+  attention: 'REBOOK' | 'STALE' | 'NOT_BOOKED' | null;
+}
+
+export interface CourierWallet {
+  courierCode: string;
+  accountId: string;
+  accountLabel: string;
+  balanceInr: string | null;
+  warnBelowInr: string;
+  averageDailySpendInr: string | null;
+  low: boolean;
+}
+
+/** Read LIVE from the courier on every load, so it is not refetched on focus. */
+export function useWaitingCourierParcels(
+  courier = 'shiprocket',
+): UseQueryResult<{ parcels: WaitingCourierParcel[]; wallets: CourierWallet[] }> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ['courier-pickups', 'parcels', courier],
+    queryFn: () =>
+      client.request<{ parcels: WaitingCourierParcel[]; wallets: CourierWallet[] }>(
+        `/api/admin/courier-ops/pickups/parcels?courier=${encodeURIComponent(courier)}`,
+      ),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useRunParcelCheck(): UseMutationResult<
+  { queued: boolean; jobId: string | null },
+  Error,
+  void
+> {
+  const client = useApiClient();
+  return useMutation({
+    mutationFn: () =>
+      client.request<{ queued: boolean; jobId: string | null }>(
+        '/api/admin/courier-ops/pickups/parcels/check',
+        { method: 'POST', body: {} },
+      ),
+  });
+}
+
+export interface RebookCarrierOption {
+  courierCompanyId: number;
+  courierName: string;
+  rateInr: number;
+  estimatedDays: number | null;
+  etd: string | null;
+}
+
+export interface RebookPreview {
+  shipmentId: string;
+  orderNumber: string | null;
+  awbNumber: string | null;
+  codAmountInr: string | null;
+  courierStatus: string | null;
+  canRebook: boolean;
+  refusal: string | null;
+  options: RebookCarrierOption[];
+}
+
+export interface RebookResult {
+  oldShipmentId: string;
+  newShipmentId: string;
+  newShipmentNumber: string;
+  awbNumber: string | null;
+  booking: string;
+  bookingMessage: string | null;
+  pickup: string | null;
+}
+
+export function useRebookPreview(shipmentId: string | null): UseQueryResult<RebookPreview> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ['courier-parcels', 'rebook-preview', shipmentId],
+    queryFn: () => {
+      const id = shipmentId as string;
+      return client.request<RebookPreview>(`/api/admin/courier-ops/parcels/${id}/rebook`);
+    },
+    enabled: shipmentId !== null,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useRebookParcel(): UseMutationResult<
+  RebookResult,
+  Error,
+  { shipmentId: string; courierCompanyId: number | null }
+> {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ shipmentId, courierCompanyId }) =>
+      client.request<RebookResult>(`/api/admin/courier-ops/parcels/${shipmentId}/rebook`, {
+        method: 'POST',
+        body: courierCompanyId === null ? {} : { courierCompanyId },
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['courier-pickups'] });
+    },
+  });
+}

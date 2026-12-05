@@ -31,6 +31,13 @@ export class ParcelPickupCheckWorker implements OnModuleInit, OnModuleDestroy {
         }
         const r = await this.pickups.checkWaitingParcels();
         this.logger.log(r, 'Parcel pickup check done');
+        // The wallet rides on the same schedule: an empty prepaid wallet
+        // is the other way a parcel ends up with nobody coming for it.
+        const wallets = await this.pickups.checkWallets();
+        this.logger.log(
+          { wallets: wallets.length, low: wallets.filter((w) => w.low).length },
+          'Courier wallet check done',
+        );
       },
       { connection: this.redis.createConnection(), concurrency: 1 },
     );

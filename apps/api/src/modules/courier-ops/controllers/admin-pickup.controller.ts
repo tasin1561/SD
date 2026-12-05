@@ -22,7 +22,13 @@ import { StaffJwtGuard } from '../../../common/guards/staff-jwt.guard';
 import { ThrottleKey } from '../../../common/throttler/throttle-key.decorator';
 import type { AuthenticatedStaff } from '../../../common/types/request';
 import { ClosePickupDto, RaisePickupDto, ReleasePickupDayDto } from '../dto/courier-ops.dto';
-import { CourierPickupService, type PickupRequestView } from '../services/courier-pickup.service';
+import {
+  CourierPickupService,
+  type CourierWalletView,
+  type PickupRequestView,
+  type WaitingParcelView,
+} from '../services/courier-pickup.service';
+import { ParcelPickupCheckQueue } from '../queue/parcel-pickup-check.queue';
 import { RequirePermissions } from '../../../common/auth/require-permissions.decorator';
 
 /**
@@ -40,7 +46,35 @@ import { RequirePermissions } from '../../../common/auth/require-permissions.dec
 @RequirePermissions('courier.pickups.manage')
 @Controller('admin/courier-ops/pickups')
 export class AdminPickupController {
-  constructor(private readonly pickups: CourierPickupService) {}
+  constructor(
+    private readonly pickups: CourierPickupService,
+    private readonly parcelCheck: ParcelPickupCheckQueue,
+  ) {}
+
+  @Get('parcels')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Parcels a per-parcel courier (Shiprocket) has not collected, with their LIVE courier status',
+    description:
+      'Each parcel’s status is read from the courier as the page loads; the ones nobody is coming for come first. Also returns each courier wallet’s balance.',
+  })
+  parcels(
+    @Query('courier') courier?: string,
+  ): Promise<{ parcels: readonly WaitingParcelView[]; wallets: readonly CourierWalletView[] }> {
+    return this.pickups.listWaitingParcels(courier ?? 'shiprocket');
+  }
+
+  @Post('parcels/check')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: 'Run the hourly parcel and wallet check now',
+    description:
+      'Queues the same check the scheduler runs hourly 08:20–20:20 IST and at 12:40 IST, just before the courier’s 1 PM pickup cutoff. It books pickups only when the courier’s auto-pickup switch is on.',
+  })
+  checkNow(): Promise<{ readonly queued: boolean; readonly jobId: string | null }> {
+    return this.parcelCheck.requestRun();
+  }
 
   @Get()
   @HttpCode(HttpStatus.OK)

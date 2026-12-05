@@ -39,6 +39,7 @@ import {
   mutationPhase,
 } from '../../../inventory/_components/stock-kit';
 import { useT } from '@/i18n/client';
+import { CourierParcels } from './courier-parcels';
 
 const MIN_RELEASE_REASON = 10;
 
@@ -96,6 +97,10 @@ export function PickupsIndex(): ReactElement {
           </Button>
         }
       />
+
+      {/* Shiprocket books per PARCEL: each one's live status, and a
+          one-tap rebook for the ones nobody is coming for. */}
+      <CourierParcels />
 
       {list.isError ? (
         <InlineError message={serverVerdict(list.error)} retry={() => void list.refetch()} />

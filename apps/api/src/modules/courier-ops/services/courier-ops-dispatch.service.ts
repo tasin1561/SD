@@ -7,7 +7,10 @@ import {
 import { DelhiveryPickupService } from '../../courier-delhivery/services/delhivery-pickup.service';
 import { DelhiveryWarehouseService } from '../../courier-delhivery/services/delhivery-warehouse.service';
 import { ShiprocketClientService } from '../../courier-shiprocket/services/shiprocket-client.service';
-import { shiprocketPickupStanding } from '../../courier-shiprocket/services/shiprocket-pickup-status';
+import {
+  shiprocketPickupStanding,
+  type ShiprocketPickupStanding,
+} from '../../courier-shiprocket/services/shiprocket-pickup-status';
 import type { CourierCredentialActor } from '../../courier-shared/services/courier-credential.service';
 import { DelhiveryHttpService } from '../../courier-delhivery/services/delhivery-http.service';
 import { ShiprocketHttpService } from '../../courier-shiprocket/services/shiprocket-http.service';
@@ -31,7 +34,7 @@ export interface PickupDispatchInput {
   readonly courierShipmentIds: readonly string[];
   /**
    * Read each parcel's status and report it, but book nothing — the
-   * twice-daily check when the courier's auto-pickup switch is off
+   * hourly check when the courier's auto-pickup switch is off
    * (CUR-10: no physical-world call nobody switched on).
    */
   readonly checkOnly?: boolean;
@@ -384,6 +387,39 @@ export class CourierOpsDispatchService {
    */
   pickupSchedulesPerParcel(courierCode: string): boolean {
     return courierCode === 'shiprocket';
+  }
+
+  /**
+   * One parcel's status as the COURIER shows it, and what that means for
+   * its pickup. Null for a courier that has no per-parcel status read, or
+   * when the read fails. A read, never a write.
+   */
+  async readParcelStatus(
+    courierCode: string,
+    courierAccountId: string,
+    courierShipmentId: string,
+  ): Promise<{ label: string | null; standing: ShiprocketPickupStanding } | null> {
+    switch (courierCode) {
+      case 'shiprocket': {
+        const label = await this.shiprocket.fetchShipmentStatus(
+          courierShipmentId,
+          courierAccountId,
+        );
+        return { label, standing: shiprocketPickupStanding(label) };
+      }
+      default:
+        return null;
+    }
+  }
+
+  /** The prepaid wallet balance in rupees, for a courier that has one. */
+  async readWalletBalance(courierCode: string, courierAccountId: string): Promise<number | null> {
+    switch (courierCode) {
+      case 'shiprocket':
+        return this.shiprocket.fetchWalletBalance(courierAccountId);
+      default:
+        return null;
+    }
   }
 
   /**

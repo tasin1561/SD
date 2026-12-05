@@ -27,6 +27,18 @@ import { CourierWriteGuardService } from '../../courier-shared/services/courier-
 import { ShiprocketHttpService } from './shiprocket-http.service';
 import { shiprocketStatusLabel } from './shiprocket-pickup-status';
 
+/**
+ * An empty prepaid wallet (2026-12-05). Their refusal arrives as a 4xx,
+ * which the classifier below reads as "not this address" — so a parcel
+ * that only needed a top-up was failed over to another courier or sent
+ * to manual placement. A wallet refusal is "not now": TRANSIENT, retried
+ * once the wallet is topped up, and named so the watchdog says why.
+ */
+const WALLET_HINTS = ['wallet', 'insufficient', 'recharge', 'low balance', 'balance is low'];
+
+/** The prefix a wallet refusal carries, for the watchdog and the issue. */
+export const SHIPROCKET_WALLET_EMPTY = 'WALLET_EMPTY';
+
 /** Their refusals that mean "not this address", as opposed to "not now". */
 const NON_SERVICEABLE_HINTS = [
   'not serviceable',
@@ -208,7 +220,9 @@ export class ShiprocketClientService {
 
       const awb = assigned.response?.data?.awb_code;
       if (assigned.awb_assign_status !== 1 || typeof awb !== 'string' || awb === '') {
-        const message = assigned.message ?? 'Shiprocket assigned no AWB and gave no reason';
+        const message = walletNamed(
+          assigned.message ?? 'Shiprocket assigned no AWB and gave no reason',
+        );
         return {
           ok: false,
           failure: this.classify(message),
@@ -229,7 +243,7 @@ export class ShiprocketClientService {
         { orderNumber: req.orderNumber, shipmentId: created.shipmentId, message },
         'Shiprocket created the order but would not assign an AWB',
       );
-      return { ok: false, failure: this.classify(message), message };
+      return { ok: false, failure: this.classify(message), message: walletNamed(message) };
     }
   }
 
@@ -536,7 +550,7 @@ export class ShiprocketClientService {
       return { ok: true, orderId: res.order_id, shipmentId: res.shipment_id };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      return { ok: false, failure: this.classify(message), message };
+      return { ok: false, failure: this.classify(message), message: walletNamed(message) };
     }
   }
 
@@ -576,6 +590,9 @@ export class ShiprocketClientService {
    * to do.
    */
   private classify(message: string): 'NON_SERVICEABLE' | 'TRANSIENT' {
+    // Checked FIRST: their wallet refusal is a 4xx, and a 4xx otherwise
+    // reads as "will not carry".
+    if (isWalletRefusal(message)) return 'TRANSIENT';
     const status = /failed \((\d{3})\)/.exec(message)?.[1];
     if (status !== undefined) {
       const code = Number(status);
@@ -980,6 +997,36 @@ export class ShiprocketClientService {
   }
 
   /**
+   * The wallet balance, in rupees. A read, never a write; null when it
+   * cannot be read (stub mode, a failed call, an unknown shape).
+   */
+  async fetchWalletBalance(courierAccountId: string): Promise<number | null> {
+    if (await this.http.isStubMode()) return null;
+    try {
+      const res = await this.http.request<{ data?: { balance_amount?: unknown } }>({
+        method: 'GET',
+        path: '/v1/external/account/details/wallet-balance',
+        actor: this.actor(),
+        courierAccountId,
+      });
+      const raw = res.data?.balance_amount;
+      const n =
+        typeof raw === 'number'
+          ? raw
+          : typeof raw === 'string'
+            ? Number(raw.replace(/,/g, ''))
+            : NaN;
+      return Number.isFinite(n) ? n : null;
+    } catch (err) {
+      this.logger.warn(
+        { courierAccountId, err: err instanceof Error ? err.message : String(err) },
+        'Shiprocket wallet balance read failed',
+      );
+      return null;
+    }
+  }
+
+  /**
    * The status Shiprocket shows for one parcel ("PICKUP SCHEDULED",
    * "OUT FOR PICKUP", "CANCELED" …), read before a pickup is asked for —
    * see `shiprocket-pickup-status.ts` for why. A read, never a write.
@@ -1111,4 +1158,17 @@ export class ShiprocketClientService {
       courierName: 'Stub Courier',
     };
   }
+}
+
+/** Is this refusal about an empty wallet rather than the parcel? */
+export function isWalletRefusal(message: string): boolean {
+  const m = message.toLowerCase();
+  return WALLET_HINTS.some((h) => m.includes(h));
+}
+
+/** Prefix a wallet refusal so every screen that shows it says why. */
+function walletNamed(message: string): string {
+  return isWalletRefusal(message) && !message.startsWith(SHIPROCKET_WALLET_EMPTY)
+    ? `${SHIPROCKET_WALLET_EMPTY}: top up the Shiprocket wallet — ${message}`
+    : message;
 }

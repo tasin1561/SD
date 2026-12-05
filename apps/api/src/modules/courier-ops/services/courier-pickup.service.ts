@@ -46,6 +46,8 @@ const DEFAULT_COURIER_SETTING = 'ops.default_courier_code';
 /** "Out for pickup" longer than this since the AWB means the van is not coming. */
 const STALE_PICKUP_DAYS = 2;
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** How far back a parcel still counts as waiting for its pickup. Shiprocket
  *  auto-cancels after 10 days; 30 keeps a cancelled one visible until a
  *  person has rebooked it. */
@@ -97,6 +99,43 @@ export interface AutoPickupOutcome {
   readonly requestId: string | null;
   /** The code behind a NOT_RAISED / COURIER_FAILED, for the log line. */
   readonly detail?: string;
+}
+
+/** One parcel a per-parcel courier has not collected, for the Pickups screen. */
+export interface WaitingParcelView {
+  readonly shipmentId: string;
+  readonly orderId: string | null;
+  readonly orderNumber: string | null;
+  readonly sellerOrderRef: string | null;
+  readonly recipientName: string;
+  readonly awbNumber: string | null;
+  readonly codAmountInr: string | null;
+  /** OUR status: AWB_GENERATED, or HANDED_TO_COURIER after our dock scan. */
+  readonly ourStatus: string;
+  readonly awbGeneratedAt: string | null;
+  readonly warehouseName: string;
+  /** The courier's own status, read live; null when it could not be read. */
+  readonly courierStatus: string | null;
+  readonly standing: 'BOOKABLE' | 'ALREADY_BOOKED' | 'NEEDS_REBOOK' | 'COLLECTED' | 'UNKNOWN';
+  /**
+   * What a person should do, if anything:
+   * - REBOOK      cancelled / excepted at the courier: nobody is coming.
+   * - STALE       "out for pickup" for more than STALE_PICKUP_DAYS.
+   * - NOT_BOOKED  waiting with no pickup booked for over a day.
+   */
+  readonly attention: 'REBOOK' | 'STALE' | 'NOT_BOOKED' | null;
+}
+
+/** A courier wallet as the Pickups screen shows it. */
+export interface CourierWalletView {
+  readonly courierCode: string;
+  readonly accountId: string;
+  readonly accountLabel: string;
+  readonly balanceInr: string | null;
+  /** The level below which bookings are at risk (floor or 3 days of spend). */
+  readonly warnBelowInr: string;
+  readonly averageDailySpendInr: string | null;
+  readonly low: boolean;
 }
 
 export interface PickupRequestView {
@@ -826,7 +865,7 @@ export class CourierPickupService {
   }
 
   /**
-   * The twice-daily check of every parcel a per-parcel courier has not
+   * The hourly check (08:20–20:20 IST, plus 12:40 before the 1 PM cutoff) of every parcel a per-parcel courier has not
    * collected (2026-12-05). The pickup run only happens when a new AWB
    * is booked, so a quiet day used to mean nobody looked: Shiprocket
    * auto-cancelled parcels after ten days and Blue Dart sat at "out for
@@ -943,6 +982,220 @@ export class CourierPickupService {
       metadata: { checked, booked, warehousesWithRebook: toRebook },
     });
     return { checked, booked, toRebook };
+  }
+
+  /**
+   * Every parcel a per-parcel courier has not collected, with its LIVE
+   * status at the courier — the Pickups screen's answer to "where is it
+   * at Shiprocket?" without opening their panel (owner, 2026-12-05).
+   *
+   * Read live and in parallel (eight at a time) rather than stored: a
+   * status read once an hour would still be up to an hour stale on the one
+   * screen people open to check it.
+   */
+  async listWaitingParcels(courierCode: string): Promise<{
+    readonly parcels: readonly WaitingParcelView[];
+    readonly wallets: readonly CourierWalletView[];
+  }> {
+    if (!this.opsDispatch.pickupSchedulesPerParcel(courierCode)) {
+      return { parcels: [], wallets: [] };
+    }
+    const rows = await this.prisma.client.shipment.findMany({
+      where: {
+        courierCode,
+        deletedAt: null,
+        supersededAt: null,
+        awbNumber: { not: null },
+        courierShipmentId: { not: null },
+        courierAccountId: { not: null },
+        ...waitingForCourierWhere(),
+      },
+      select: {
+        id: true,
+        awbNumber: true,
+        courierShipmentId: true,
+        courierAccountId: true,
+        codAmountInr: true,
+        status: true,
+        awbGeneratedAt: true,
+        destRecipientName: true,
+        originWarehouse: { select: { name: true } },
+        orderShipments: {
+          orderBy: { shipmentSequence: 'asc' },
+          take: 1,
+          select: { order: { select: { id: true, orderNumber: true, sellerOrderRef: true } } },
+        },
+      },
+      orderBy: { awbGeneratedAt: 'asc' },
+      take: 150,
+    });
+
+    const now = Date.now();
+    const parcels = await mapLimit(rows, 8, async (r): Promise<WaitingParcelView> => {
+      const read =
+        r.courierShipmentId === null || r.courierAccountId === null
+          ? null
+          : await this.opsDispatch
+              .readParcelStatus(courierCode, r.courierAccountId, r.courierShipmentId)
+              .catch(() => null);
+      const standing = read?.standing ?? 'UNKNOWN';
+      const label = read?.label ?? null;
+      const ageMs = r.awbGeneratedAt === null ? 0 : now - r.awbGeneratedAt.getTime();
+      const attention: WaitingParcelView['attention'] =
+        standing === 'NEEDS_REBOOK'
+          ? 'REBOOK'
+          : standing === 'ALREADY_BOOKED' &&
+              /OUT FOR PICKUP/i.test(label ?? '') &&
+              ageMs > STALE_PICKUP_DAYS * DAY_MS
+            ? 'STALE'
+            : standing === 'BOOKABLE' && ageMs > DAY_MS
+              ? 'NOT_BOOKED'
+              : null;
+      const order = r.orderShipments[0]?.order ?? null;
+      return {
+        shipmentId: r.id,
+        orderId: order?.id ?? null,
+        orderNumber: order?.orderNumber ?? null,
+        sellerOrderRef: order?.sellerOrderRef ?? null,
+        recipientName: r.destRecipientName,
+        awbNumber: r.awbNumber,
+        codAmountInr: r.codAmountInr === null ? null : r.codAmountInr.toFixed(2),
+        ourStatus: r.status,
+        awbGeneratedAt: r.awbGeneratedAt?.toISOString() ?? null,
+        warehouseName: r.originWarehouse.name,
+        courierStatus: label,
+        standing,
+        attention,
+      };
+    });
+    // Needs-a-person first, then oldest first (the query order).
+    const rank = (p: WaitingParcelView): number =>
+      p.attention === 'REBOOK'
+        ? 0
+        : p.attention === 'STALE'
+          ? 1
+          : p.attention === 'NOT_BOOKED'
+            ? 2
+            : 3;
+    const sorted = [...parcels].sort((a, b) => rank(a) - rank(b));
+    return { parcels: sorted, wallets: await this.readWallets(courierCode, false) };
+  }
+
+  /**
+   * Prepaid courier wallets: read each, and raise or clear one issue per
+   * account (2026-12-05). At zero Shiprocket stops assigning couriers and
+   * every booking fails, so this runs with the hourly parcel check
+   * rather than only with the nightly cost sync.
+   *
+   * "Low" is below the per-courier floor (`courier.<code>_wallet_low_balance_inr`)
+   * OR below three days of the last fortnight's average spend, whichever
+   * is higher — a fixed floor that suits a quiet week is a day's spend in
+   * a busy one. CRITICAL under one day of spend, HIGH otherwise.
+   */
+  async checkWallets(): Promise<readonly CourierWalletView[]> {
+    const out: CourierWalletView[] = [];
+    for (const courierCode of this.opsDispatch.pickupCourierCodes()) {
+      out.push(...(await this.readWallets(courierCode, true)));
+    }
+    return out;
+  }
+
+  private async readWallets(
+    courierCode: string,
+    raiseIssues: boolean,
+  ): Promise<CourierWalletView[]> {
+    const accounts = await this.prisma.client.courierAccount
+      .findMany({
+        where: {
+          courier: { code: courierCode },
+          isActive: true,
+          deletedAt: null,
+          credentialId: { not: null },
+        },
+        select: { id: true, label: true },
+        orderBy: { createdAt: 'asc' },
+      })
+      .catch(() => [] as Array<{ id: string; label: string }>);
+    if (accounts.length === 0) return [];
+
+    const floorRow = await this.prisma.client.systemSetting
+      .findUnique({
+        where: { key: `courier.${courierCode}_wallet_low_balance_inr` },
+        select: { valueDecimal: true },
+      })
+      .catch(() => null);
+    const floor = Number(floorRow?.valueDecimal?.toString() ?? '1000');
+
+    const out: CourierWalletView[] = [];
+    for (const a of accounts) {
+      const balance = await this.opsDispatch.readWalletBalance(courierCode, a.id).catch(() => null);
+      if (balance === null && !raiseIssues) {
+        out.push({
+          courierCode,
+          accountId: a.id,
+          accountLabel: a.label,
+          balanceInr: null,
+          warnBelowInr: floor.toFixed(2),
+          averageDailySpendInr: null,
+          low: false,
+        });
+        continue;
+      }
+      if (balance === null) continue; // a courier with no wallet read, or a failed read
+      const spent = await this.prisma.client.shipment
+        .aggregate({
+          where: {
+            courierCode,
+            courierAccountId: a.id,
+            awbGeneratedAt: { gte: new Date(Date.now() - 14 * DAY_MS) },
+          },
+          _sum: { actualCourierCostInr: true },
+        })
+        .catch(() => null);
+      const spentTotal = Number(spent?._sum.actualCourierCostInr?.toString() ?? '0');
+      const daily = spentTotal > 0 ? spentTotal / 14 : null;
+      const warnBelow = Math.max(floor, daily === null ? 0 : daily * 3);
+      const low = balance < warnBelow;
+      out.push({
+        courierCode,
+        accountId: a.id,
+        accountLabel: a.label,
+        balanceInr: balance.toFixed(2),
+        warnBelowInr: warnBelow.toFixed(2),
+        averageDailySpendInr: daily === null ? null : daily.toFixed(2),
+        low,
+      });
+      if (!raiseIssues) continue;
+
+      const key = walletLowIssueKey(courierCode, a.id);
+      if (!low) {
+        await this.issues.resolveByKey(key, `Wallet topped up: ₹${balance.toFixed(2)}.`);
+        continue;
+      }
+      const critical = daily !== null ? balance < daily : balance <= 0;
+      const daysLeft = daily === null ? null : Math.max(0, balance / daily);
+      await this.issues.raise({
+        kind: SystemIssueKind.INTEGRATION,
+        severity: critical ? SystemIssueSeverity.CRITICAL : SystemIssueSeverity.HIGH,
+        title: `${a.label} wallet is low: ₹${balance.toFixed(2)}${daysLeft === null ? '' : ` (about ${daysLeft.toFixed(1)} days)`}`,
+        detail:
+          `The ${courierCode} wallet is prepaid: at zero they stop assigning couriers and every new booking fails. ` +
+          `Balance ₹${balance.toFixed(2)}; warning level ₹${warnBelow.toFixed(2)} ` +
+          `(the higher of the ₹${floor.toFixed(2)} floor in courier.${courierCode}_wallet_low_balance_inr` +
+          `${daily === null ? '' : ` and three days of the last fortnight's average spend, ₹${daily.toFixed(2)} a day`}). ` +
+          'Top it up, then record the top-up on the courier wallet screen. This clears itself on the next check above the warning level.',
+        source: 'courier-pickup.wallet',
+        dedupeKey: key,
+        metadata: {
+          courierCode,
+          accountId: a.id,
+          balanceInr: balance,
+          warnBelowInr: warnBelow,
+          dailySpendInr: daily,
+        },
+      });
+    }
+    return out;
   }
 
   // ── internal ────────────────────────────────────────────────────────
@@ -1221,6 +1474,29 @@ export class CourierPickupService {
 
 /** One issue per (courier, warehouse) — NOT per day: a location that is
  *  still unconfigured tomorrow is the same problem, not a new one. */
+/** One open issue per courier account whose prepaid wallet is low. */
+export function walletLowIssueKey(courierCode: string, accountId: string): string {
+  return `courier-wallet-low:${courierCode}:${accountId}`;
+}
+
+/** `fn` over `items`, at most `limit` at once, results in input order. */
+async function mapLimit<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
+  return out;
+}
+
 /** One open issue per (courier, warehouse) listing the parcels to rebook. */
 export function parcelRebookIssueKey(courierCode: string, warehouseId: string): string {
   return `pickup-rebook:${courierCode}:${warehouseId}`;

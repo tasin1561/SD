@@ -23,6 +23,14 @@ export interface DispatchAwbInput {
   readonly shipmentNumber: string;
   readonly orderNumber: string;
   /**
+   * Set only for a REPLACEMENT parcel (a rebook or supersede): its
+   * sequence on the order. Shiprocket keys an order on our `order_id`,
+   * and the first booking's id is still on their books after a cancel,
+   * so a replacement books as `<order>-R<sequence>` there. Delhivery's
+   * reference is unchanged.
+   */
+  readonly replacementSequence?: number;
+  /**
    * The SELLER'S own order reference, when the order carries one.
    *
    * Delhivery captions the label's second barcode from the reference we
@@ -480,7 +488,10 @@ export class CourierAwbDispatchService {
     const req: ShiprocketAwbRequest = {
       ...(input.isReverse === true ? { isReverse: true } : {}),
       shipmentId: input.shipmentId,
-      orderNumber: input.orderNumber,
+      orderNumber:
+        input.replacementSequence === undefined
+          ? input.orderNumber
+          : `${input.orderNumber}-R${input.replacementSequence}`,
       recipient: {
         name: input.recipientName,
         addressLine1: input.addressLine1,

@@ -22,6 +22,8 @@ import { AdminCourierDecisionController } from './controllers/admin-courier-deci
 import { AdminAwbLabelController } from './controllers/admin-awb-label.controller';
 import { AwbLabelRecoveryService } from './services/awb-label-recovery.service';
 import { SystemIssuesModule } from '../system-issues/system-issues.module';
+import { ParcelRebookService } from './services/parcel-rebook.service';
+import { AdminParcelRebookController } from './controllers/admin-parcel-rebook.controller';
 
 /**
  * Module 9 — courier-awb: the AWB generation saga (CP2).
@@ -61,10 +63,16 @@ import { SystemIssuesModule } from '../system-issues/system-issues.module';
     // confirmation without closing an order ↔ courier-awb cycle.
     LifecycleEventsModule,
   ],
-  controllers: [AdminCourierDecisionController, AdminAwbLabelController],
+  controllers: [
+    AdminCourierDecisionController,
+    AdminAwbLabelController,
+    AdminParcelRebookController,
+  ],
   providers: [
     // CUR-6 — a waybill with no stored label, found and fixed.
     AwbLabelRecoveryService,
+    // One-tap rebook of a stuck per-parcel courier parcel (2026-12-05).
+    ParcelRebookService,
     CourierAwbDispatchService,
     CourierDecisionService,
     CourierChoiceService,
