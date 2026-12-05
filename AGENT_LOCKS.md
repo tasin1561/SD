@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/warehouse-pack/services/pack-queue.service.ts` (new countWaiting), `apps/api/src/modules/warehouse-pack/controllers/packer.controller.ts` (queue: + waitingTotal), `apps/admin/src/app/(authed)/warehouse/pack/_components/pack-queue-list.tsx`, `apps/admin/src/lib/api-hooks.ts` (usePackQueue type), `apps/admin/src/i18n/messages/wh.ts` (additive) — 2026-12-05 — Pack station: true waiting count (list stops at 100). Courier-decisions claim released (eff8e382 merged).
+- `apps/api/src/modules/courier-awb/services/courier-awb-dispatch.service.ts`, `apps/api/src/modules/courier-awb/services/shiprocket-order-money.ts` (NEW), `apps/api/src/modules/courier-ops/services/courier-pickup.service.ts`, `apps/api/test/unit/shiprocket-order-money.spec.ts` (NEW), `apps/api/test/unit/courier-pickup-auto.spec.ts`, `docs/invariants/couriers.md` — 2026-12-05 — Shiprocket: COD amount sent as the order total; a pickup booked for EVERY parcel. Pack-count claim released (763c3a92 merged).
 
 ## Claimed by Claude Code
 
