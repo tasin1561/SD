@@ -2419,6 +2419,11 @@ export const wh = defineMessages({
     'পরের পিক করা শিপমেন্ট টানুন, পার্সেল প্যাক করুন, সম্পন্ন চিহ্নিত করুন।',
   ],
   'warehousePage.handover': ['Handover', 'হ্যান্ডওভার'],
+  'warehousePage.pickups': ['Pickups', 'পিকআপ'],
+  'warehousePage.pickupsSubtitle': [
+    'Each Shiprocket parcel’s live pickup status, Rebook for the stuck ones, the courier wallet, and van requests.',
+    'প্রতিটি Shiprocket পার্সেলের সরাসরি পিকআপ স্ট্যাটাস, আটকে থাকাগুলোর জন্য আবার বুক, কুরিয়ার ওয়ালেট এবং ভ্যানের অনুরোধ।',
+  ],
   'warehousePage.scanEachParcelAsIt': [
     'Scan each parcel as it goes onto the van. The scan is the handover — the parcel dispatches there and then.',
     'প্রতিটি পার্সেল ভ্যানে ওঠার সময় স্ক্যান করুন। স্ক্যানই হ্যান্ডওভার — পার্সেল সেখানেই ডিসপ্যাচ হয়ে যায়।',

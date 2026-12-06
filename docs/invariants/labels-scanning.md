@@ -35,3 +35,5 @@
 
 <!-- from CLAUDE.md lines 1115-1115 · MUST / MUST NOT -->
 24. Honor SCAN-1 through SCAN-3 (warehouse scanning, 2026-09-04; AMENDED 2026-11-20: a repeated box puts THAT PARCEL on hold (`PARCEL_ON_HOLD` at pack and handover), not the operator, who carries on). The parcel stays held until an admin resolves the `WAREHOUSE_SCAN` issue with a note; never restore a silent no-op on a repeat scan. The hold is per PARCEL so every operator keeps working, and it fails OPEN on a read failure. A scan gun double-firing is not a duplicate: converge on it rather than blocking.
+
+**Own label, per courier (owner, 2026-12-06).** `courier.<code>_use_own_label_pdf`, when the row exists and is set, overrides `courier.use_own_label_pdf` for that courier alone (`AwbGenerationService.ownLabelBytes`). `courier.shiprocket_use_own_label_pdf` is OFF ("in Shiprocket … use their own labels, like before"): Shiprocket parcels print Shiprocket's own sheet whatever the global switch says, while Delhivery keeps following the global switch. No row, or a null value, means "follow the global switch". It only changes new bookings; a label already stored is not redrawn.

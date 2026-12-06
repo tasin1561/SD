@@ -11,6 +11,7 @@ import {
   Printer,
   ScanLine,
   Hand,
+  Truck,
 } from 'lucide-react';
 import './_components/benches.css';
 import { InfoButton } from '@/components/easy/info-button';
@@ -72,6 +73,15 @@ export default async function WarehouseHubPage(): Promise<ReactElement> {
           icon={<ScanLine size={20} />}
           title={t('warehousePage.handover')}
           subtitle={t('warehousePage.scanEachParcelAsIt')}
+        />
+        {/* Pickups: each Shiprocket parcel's live status, Rebook, the
+            courier wallet, and the van requests (owner, 2026-12-06:
+            "where is the Shiprocket pickup status?"). */}
+        <Tile
+          href="/warehouse/pickups"
+          icon={<Truck size={20} />}
+          title={t('warehousePage.pickups')}
+          subtitle={t('warehousePage.pickupsSubtitle')}
         />
         {/* Who has a parcel, a box or a picking sheet right now. On the
             hub because the question is asked with no parcel in mind —

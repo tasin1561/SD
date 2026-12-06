@@ -919,6 +919,14 @@ export class AwbGenerationService {
    *
    * It returns null when `courier.use_own_label_pdf` is off and when the
    * shipment cannot be read.
+   *
+   * PER COURIER (owner, 2026-12-06: "in Shiprocket, instead of using our
+   * own custom labels, use their own labels — like before"). A
+   * `courier.<code>_use_own_label_pdf` row, when it exists and is set,
+   * wins over the global switch for that courier alone: Shiprocket's is
+   * seeded OFF, so its parcels print Shiprocket's own sheet while
+   * Delhivery keeps ours. No row, or a null value, means "follow the
+   * global switch" — every courier behaves exactly as before.
    */
   private async ownLabelBytes(
     shipmentId: string,
@@ -926,9 +934,13 @@ export class AwbGenerationService {
     courierCode: string,
   ): Promise<{ bytes: Buffer; mimeType: string } | null> {
     try {
-      const [onRow, acctRow] = await Promise.all([
+      const [onRow, perCourierRow, acctRow] = await Promise.all([
         this.prisma.client.systemSetting.findUnique({
           where: { key: 'courier.use_own_label_pdf' },
+          select: { valueBoolean: true },
+        }),
+        this.prisma.client.systemSetting.findUnique({
+          where: { key: `courier.${courierCode}_use_own_label_pdf` },
           select: { valueBoolean: true },
         }),
         this.prisma.client.systemSetting.findUnique({
@@ -936,7 +948,9 @@ export class AwbGenerationService {
           select: { valueString: true },
         }),
       ]);
-      if (onRow?.valueBoolean !== true) return null;
+      const perCourier = perCourierRow?.valueBoolean ?? null;
+      const useOwn = perCourier ?? onRow?.valueBoolean === true;
+      if (!useOwn) return null;
       // Unset simply prints nothing there; unlike the sort code this is
       // not something a hub routes on, so a blank is not a defect.
       const accountName = (acctRow?.valueString ?? '').trim() || null;

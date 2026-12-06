@@ -1177,6 +1177,15 @@ const systemSettings: SystemSettingSeed[] = [
       "OFF = the courier renders the label and we store their PDF (today's behaviour). ON = we render it ourselves, so the masthead carries the SELLER's business name instead of Skydrop's — the courier's own sheet is drawn from our account and always says Skydrop, which is wrong on a parcel a seller's customer opens. OFF is the safe default: a hub sorts from the label it expects, so the first parcels printed this way should be checked with the courier before this is left on. Turning it off is instant and needs no deploy — if a hub ever refuses one of these, flip this and the next booking is back on the courier's own sheet. Our label deliberately prints NO return address (owner, 2026-11-12): an RTO is routed from the AWB, not from printed text.",
   },
   {
+    key: 'courier.shiprocket_use_own_label_pdf',
+    category: 'courier',
+    valueType: SettingValueType.BOOLEAN,
+    valueBoolean: false,
+    displayName: 'Shiprocket — print our own shipping label',
+    description:
+      'Overrides "Print our own shipping label" for Shiprocket parcels only. OFF (owner, 2026-12-06) = Shiprocket parcels print Shiprocket\'s own label, as before, whatever the global switch says; Delhivery keeps following the global switch. ON = Shiprocket parcels get our own label too. Takes effect on the next booking.',
+  },
+  {
     key: 'courier.own_label_account_name',
     category: 'courier',
     valueType: SettingValueType.STRING,

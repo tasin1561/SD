@@ -1767,6 +1767,20 @@ export const SETTING_GUIDE: Readonly<Record<string, SettingGuide>> = {
       ],
     ),
   },
+  'courier.shiprocket_use_own_label_pdf': {
+    name: 'Shiprocket — print our own shipping label',
+    group: 'Courier connection',
+    what: 'The same choice as “Print our own shipping label”, for Shiprocket parcels only, and it wins over that switch for them. Off, a Shiprocket parcel carries Shiprocket’s own label, as it did before; Delhivery parcels still follow the main switch.',
+    example:
+      'Off with the main switch on: a Delhivery parcel prints our label with the client’s name, a Shiprocket parcel prints Shiprocket’s own label.',
+    values: onOff(
+      ['Shiprocket parcels get our own label too.', 'Takes effect on the next Shiprocket booking.'],
+      [
+        'Shiprocket parcels print Shiprocket’s own label, as before.',
+        'Labels already printed are not changed; only new bookings.',
+      ],
+    ),
+  },
   'courier.own_label_account_name': {
     name: 'Account name printed on our own label',
     group: 'Courier connection',

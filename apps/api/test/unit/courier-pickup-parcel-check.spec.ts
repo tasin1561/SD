@@ -164,5 +164,9 @@ describe('CourierPickupService.checkWaitingParcels', () => {
     const where = (findMany.mock.calls[0]?.[0] as { where: AnyArgs }).where;
     expect(where.courierCode).toBe('shiprocket');
     expect(JSON.stringify(where.status)).toContain('HANDED_TO_COURIER');
+    // A cancelled order's box is waiting for nobody (owner, 2026-12-06).
+    const live = JSON.stringify(where.orderShipments);
+    expect(live).toContain('DISPATCHED');
+    expect(live).not.toContain('CANCELLED');
   });
 });

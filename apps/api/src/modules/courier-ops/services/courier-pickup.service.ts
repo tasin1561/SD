@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   ActorType,
+  OrderStatus,
   PickupRequestStatus,
   Prisma,
   SystemIssueKind,
@@ -1516,6 +1517,28 @@ export function parcelRebookIssueKey(courierCode: string, warehouseId: string): 
  */
 function waitingForCourierWhere(): Prisma.ShipmentWhereInput {
   return {
+    // A CANCELLED order's parcel is waiting for nobody (owner, 2026-12-06:
+    // 27 never-collected Shiprocket orders cancelled — "why still
+    // showing?"). Cancelling the order does not touch the shipment row,
+    // so the order's own status decides: only an order that is still
+    // meant to reach its customer counts. This also stops the hourly
+    // check asking a courier to collect a cancelled order's box.
+    orderShipments: {
+      some: {
+        order: {
+          status: {
+            in: [
+              OrderStatus.CONFIRMED,
+              OrderStatus.PENDING_PICK,
+              OrderStatus.PICKED,
+              OrderStatus.PACKED,
+              OrderStatus.PENDING_DISPATCH,
+              OrderStatus.DISPATCHED,
+            ],
+          },
+        },
+      },
+    },
     status: {
       in: [ShipmentStatus.CREATED, ShipmentStatus.AWB_GENERATED, ShipmentStatus.HANDED_TO_COURIER],
     },
