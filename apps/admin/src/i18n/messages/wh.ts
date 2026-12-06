@@ -1518,6 +1518,44 @@ export const wh = defineMessages({
     'The label is not ready yet — try again in a minute.',
     'লেবেল এখনও তৈরি হয়নি — এক মিনিট পরে আবার চেষ্টা করুন।',
   ],
+  'warehousePrintingRebooked.title': [
+    'Rebooked parcels — print the new label',
+    'আবার বুক করা পার্সেল — নতুন লেবেল প্রিন্ট করুন',
+  ],
+  'warehousePrintingRebooked.why': [
+    'These boxes are already packed but got a new AWB (the courier cancelled or never came). Print the new label, confirm, then re-label them at the Pack station.',
+    'এই বাক্সগুলো আগেই প্যাক করা, কিন্তু নতুন AWB পেয়েছে (কুরিয়ার বাতিল করেছে বা আসেনি)। নতুন লেবেল প্রিন্ট করুন, নিশ্চিত করুন, তারপর প্যাক স্টেশনে আবার লেবেল লাগান।',
+  ],
+  'warehousePrintingRebooked.printNew': ['Print new labels', 'নতুন লেবেল প্রিন্ট করুন'],
+  'warehousePrintingRebooked.preparing': ['Preparing…', 'প্রস্তুত হচ্ছে…'],
+  'warehousePrintingRebooked.confirmPrinted': ['Labels are printed', 'লেবেল প্রিন্ট হয়েছে'],
+  'warehousePrintingRebooked.nowRelabel': [
+    'Done — now re-label the boxes at the Pack station.',
+    'হয়েছে — এখন প্যাক স্টেশনে বাক্সে লেবেল লাগান।',
+  ],
+  'warehousePrintingRebooked.someFailed': [
+    'Some labels could not be made yet — try again in a minute.',
+    'কিছু লেবেল এখনও তৈরি হয়নি — এক মিনিট পরে আবার চেষ্টা করুন।',
+  ],
+  'warehousePackRelabel.title': ['Re-label rebooked boxes', 'আবার বুক করা বাক্সে নতুন লেবেল'],
+  'warehousePackRelabel.how': [
+    'Find the box, stick the new label over the old one, then scan the NEW label. Do not open or re-pack the box.',
+    'বাক্সটি খুঁজুন, পুরনো লেবেলের ওপর নতুন লেবেল লাগান, তারপর নতুন লেবেল স্ক্যান করুন। বাক্স খুলবেন না বা আবার প্যাক করবেন না।',
+  ],
+  'warehousePackRelabel.scanNew': ['Scan the NEW label', 'নতুন লেবেল স্ক্যান করুন'],
+  'warehousePackRelabel.confirm': ['Confirm', 'নিশ্চিত করুন'],
+  'warehousePackRelabel.done': [
+    '{order} re-labelled — it goes to Handover.',
+    '{order}-এ নতুন লেবেল লাগানো হয়েছে — এটি হ্যান্ডওভারে যাবে।',
+  ],
+  'warehousePackRelabel.newOld': [
+    'new {next} (covers old {old})',
+    'নতুন {next} (পুরনো {old}-এর ওপর)',
+  ],
+  'warehousePickupsCourierParcels.sentBackToFloor': [
+    'It is now back on the floor: Printing (new label) → Pack station (re-label) → Handover.',
+    'এটি আবার কাজের ধারায়: প্রিন্টিং (নতুন লেবেল) → প্যাক স্টেশন (নতুন লেবেল লাগানো) → হ্যান্ডওভার।',
+  ],
   'warehousePickupsPickupsIndex.requestAPickup': ['Request a pickup', 'পিকআপের অনুরোধ করুন'],
   'warehousePickupsPickupsIndex.date': ['Date', 'তারিখ'],
   'warehousePickupsPickupsIndex.warehouse': ['Warehouse', 'ওয়্যারহাউস'],

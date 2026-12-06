@@ -96,6 +96,15 @@ export class WarehousePrintingController {
     return this.queues.awaitingLabel(q.warehouseId);
   }
 
+  @Get('rebooked-label-queue')
+  @ApiOperation({
+    summary:
+      'Rebooked parcels (a new waybill after the box was packed) waiting for their NEW label — print with labels/build, confirm with labels/confirm-printed, then re-label at the pack station',
+  })
+  rebookedLabelQueue(@Query() q: QueueQueryDto): Promise<PrintQueueRow[]> {
+    return this.queues.awaitingRebookedLabel(q.warehouseId);
+  }
+
   @Get('label-groups')
   @ApiOperation({
     summary:

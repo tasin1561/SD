@@ -456,6 +456,9 @@ function RebookDialog({
                 <p className="cpx-dialog__hint">
                   {t('warehousePickupsCourierParcels.stickNewLabel')}
                 </p>
+                <p className="cpx-dialog__hint">
+                  {t('warehousePickupsCourierParcels.sentBackToFloor')}
+                </p>
               </>
             ) : (
               <p>

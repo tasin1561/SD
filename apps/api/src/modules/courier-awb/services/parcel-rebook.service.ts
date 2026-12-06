@@ -25,6 +25,13 @@ const REBOOKABLE_ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set([
   OrderStatus.DISPATCHED,
 ]);
 
+/** The goods are packed (stock already left at the closing pack scan). */
+const PAST_PACK_ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set([
+  OrderStatus.PACKED,
+  OrderStatus.PENDING_DISPATCH,
+  OrderStatus.DISPATCHED,
+]);
+
 const REBOOKABLE_SHIPMENT_STATUSES: ReadonlySet<ShipmentStatus> = new Set([
   ShipmentStatus.CREATED,
   ShipmentStatus.AWB_GENERATED,
@@ -181,9 +188,30 @@ export class ParcelRebookService {
     // The replacement books under the same account, with the carrier the
     // person picked (generateForShipment honours a stamped choice before
     // any policy — CUR-17).
+    //
+    // BACK THROUGH THE FLOOR (owner, 2026-12-06: "send them to print and
+    // pack station again, as we need to do the same printing, packing,
+    // handover and all again"). When the old box was already PACKED, the
+    // replacement leaves here unpacked and unprinted, so it shows up at
+    // Printing (new label), then at the Pack station's re-label list
+    // (`RelabelService` — stamps the pack, moves NO stock: the goods left
+    // inventory at the first pack and are still in that box), then at
+    // Handover. Supersede copies the pack stamp because the goods ARE
+    // packed; clearing it is what puts the parcel back on those lists.
+    const pastPack = PAST_PACK_ORDER_STATUSES.has(
+      s.orderShipments[0]?.order.status ?? OrderStatus.CONFIRMED,
+    );
     await this.prisma.client.shipment.update({
       where: { id: replacementId },
       data: {
+        ...(pastPack
+          ? {
+              packCompletedAt: null,
+              packedByStaffId: null,
+              labelPrintedAt: null,
+              labelPrintedByStaffId: null,
+            }
+          : {}),
         ...(s.courierAccountId !== null ? { courierAccountId: s.courierAccountId } : {}),
         ...(input.courierCompanyId !== null
           ? {

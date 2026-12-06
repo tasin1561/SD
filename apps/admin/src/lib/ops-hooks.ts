@@ -4076,6 +4076,7 @@ export function useConfirmLabelsPrinted(): UseMutationResult<
     onSuccess: () => {
       // The parcel leaves one tab and appears in the other. Both.
       void qc.invalidateQueries({ queryKey: ['admin', 'label-queue'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'rebooked-label-queue'] });
       void qc.invalidateQueries({ queryKey: ['admin', 'pick-print-queue'] });
     },
   });
@@ -5172,6 +5173,64 @@ export function useRebookParcel(): UseMutationResult<
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['courier-pickups'] });
+    },
+  });
+}
+
+// ── Rebooked parcels back through the floor (2026-12-06) ─────────────
+
+/** Rebooked boxes (new waybill after packing) waiting for their NEW label. */
+export function useRebookedLabelQueue(): UseQueryResult<PrintQueueRow[], Error> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ['admin', 'rebooked-label-queue'],
+    queryFn: () =>
+      client.request<PrintQueueRow[]>('/api/admin/warehouse/printing/rebooked-label-queue'),
+  });
+}
+
+/** A rebooked box whose new label is printed, waiting to be put on it. */
+export interface RelabelRow {
+  shipmentId: string;
+  shipmentNumber: string;
+  awbNumber: string;
+  courierCode: string;
+  orderNumber: string;
+  recipientName: string;
+  oldAwbNumber: string | null;
+  labelPrintedAtIso: string;
+}
+
+export function useRelabelQueue(): UseQueryResult<RelabelRow[], Error> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ['warehouse', 'relabel-queue'],
+    queryFn: () => client.request<RelabelRow[]>('/api/warehouse/packs/relabel-queue'),
+  });
+}
+
+export function useRelabelScan(): UseMutationResult<
+  {
+    shipmentId: string;
+    shipmentNumber: string;
+    orderNumber: string | null;
+    alreadyRelabelled: boolean;
+  },
+  Error,
+  string
+> {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (awbNumber) =>
+      client.request<{
+        shipmentId: string;
+        shipmentNumber: string;
+        orderNumber: string | null;
+        alreadyRelabelled: boolean;
+      }>('/api/warehouse/packs/relabel', { method: 'POST', body: { awbNumber } }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['warehouse', 'relabel-queue'] });
     },
   });
 }

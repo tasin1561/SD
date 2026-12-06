@@ -42,6 +42,7 @@ import { ScanSoundToggle } from '@/components/scan-sound-toggle';
 import { BarcodeCamera, CameraScanButton } from '@/components/barcode-camera';
 import { SerialScanner } from '@/components/ui/serial-scanner';
 import { PackQueueList } from './pack-queue-list';
+import { RelabelPanel } from './relabel-panel';
 import { PackStepStrip } from './pack-step-strip';
 import {
   DISMISS_TRIPLE,
@@ -718,8 +719,12 @@ export function PackStation(): ReactElement {
         </section>
       ) : box === null ? (
         // Nothing in hand — so show what is coming rather than an empty
-        // card telling the packer what they already know.
-        <PackQueueList />
+        // card telling the packer what they already know. Rebooked boxes
+        // waiting for their new label sit on top (2026-12-06).
+        <>
+          <RelabelPanel />
+          <PackQueueList />
+        </>
       ) : (
         <>
           <section

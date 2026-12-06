@@ -168,18 +168,38 @@ export class DispatchHandoffService {
    * not block each other over a screen.
    */
   async listWaiting(courierCode?: string, limit = 200): Promise<WaitingHandover[]> {
+    const live = {
+      // A parcel with no waybill has nothing to scan, and one already
+      // with the courier has gone. Neither belongs on a to-do list.
+      awbNumber: { not: null },
+      status: { not: ShipmentStatus.HANDED_TO_COURIER },
+      supersededAt: null,
+      deletedAt: null,
+      ...(courierCode === undefined ? {} : { courierCode }),
+    } as const;
     const links = await this.prisma.client.orderShipment.findMany({
       where: {
-        order: { status: { in: [...HANDOVER_READY] }, deletedAt: null },
-        shipment: {
-          // A parcel with no waybill has nothing to scan, and one already
-          // with the courier has gone. Neither belongs on a to-do list.
-          awbNumber: { not: null },
-          status: { not: ShipmentStatus.HANDED_TO_COURIER },
-          supersededAt: null,
-          deletedAt: null,
-          ...(courierCode === undefined ? {} : { courierCode }),
-        },
+        OR: [
+          {
+            order: { status: { in: [...HANDOVER_READY] }, deletedAt: null },
+            // A REBOOKED box is not ready until its new label is on it
+            // (the pack station's re-label scan stamps it packed).
+            shipment: {
+              ...live,
+              OR: [{ supersedesShipmentId: null }, { packCompletedAt: { not: null } }],
+            },
+          },
+          // A REBOOKED box whose order already went DISPATCHED with the
+          // first, cancelled waybill — see `isRebookedRedo` below.
+          {
+            order: { status: OrderStatus.DISPATCHED, deletedAt: null },
+            shipment: {
+              ...live,
+              supersedesShipmentId: { not: null },
+              packCompletedAt: { not: null },
+            },
+          },
+        ],
       },
       select: {
         shipment: {
@@ -284,6 +304,8 @@ export class DispatchHandoffService {
         handoverScannedBy: { select: { emailDisplay: true, email: true } },
         status: true,
         manifestId: true,
+        supersedesShipmentId: true,
+        packCompletedAt: true,
         orderShipments: {
           select: { orderId: true, order: { select: { status: true, sellerId: true } } },
           orderBy: { shipmentSequence: 'asc' },
@@ -386,9 +408,26 @@ export class DispatchHandoffService {
       });
     }
 
+    // A REBOOKED box (owner, 2026-12-06): the courier cancelled or never
+    // came, so it got a new waybill and went round the floor again —
+    // new label printed, re-labelled at the pack station, now here. Its
+    // ORDER may already be DISPATCHED (the first, cancelled waybill was
+    // handed over on our side), so this scan hands the BOX over and
+    // leaves the order where it is.
+    const isRebooked = shipment.supersedesShipmentId !== null;
+    if (isRebooked && shipment.packCompletedAt === null) {
+      throw new ConflictException({
+        code: 'REBOOKED_NOT_RELABELLED',
+        message:
+          `${shipment.shipmentNumber} was rebooked: print its new label at Printing and ` +
+          `scan it at the pack station's re-label list before handing it over.`,
+      });
+    }
+    const isRebookedRedo = isRebooked && orderStatus === OrderStatus.DISPATCHED;
+
     // The parcel has to be packed and still here. Anything else is
     // named, because "cannot scan this" sends somebody hunting.
-    if (dispatches && orderStatus !== null && !HANDOVER_READY.has(orderStatus)) {
+    if (dispatches && !isRebookedRedo && orderStatus !== null && !HANDOVER_READY.has(orderStatus)) {
       throw new ConflictException({
         code: 'NOT_READY_FOR_HANDOVER',
         message:
@@ -424,6 +463,23 @@ export class DispatchHandoffService {
         requestId: ctx?.requestId ?? null,
       },
     });
+
+    // A rebooked box whose order is already DISPATCHED: the box leaves
+    // now, the order does not move again. Stamped above; mark it gone.
+    if (dispatches && isRebookedRedo) {
+      await this.prisma.client.shipment.updateMany({
+        where: { id: shipment.id, status: { not: ShipmentStatus.HANDED_TO_COURIER } },
+        data: { status: ShipmentStatus.HANDED_TO_COURIER, pickedUpByCourierAt: now },
+      });
+      return {
+        shipmentId: shipment.id,
+        shipmentNumber: shipment.shipmentNumber,
+        orderId,
+        alreadyScanned,
+        dispatched: true,
+        manifestDispatched: false,
+      };
+    }
 
     // Switch OFF: the old behaviour — the scan is a record, and a
     // supervisor still confirms the handoff per manifest.

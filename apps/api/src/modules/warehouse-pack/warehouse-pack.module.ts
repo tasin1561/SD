@@ -4,6 +4,7 @@ import { WarehouseManifestModule } from '../warehouse-manifest/warehouse-manifes
 import { PackQueueService } from './services/pack-queue.service';
 import { PackService } from './services/pack.service';
 import { PackBoxService } from './services/pack-box.service';
+import { RelabelService } from './services/relabel.service';
 import { PackBoxExpiryQueue } from './queue/pack-box-expiry.queue';
 import { PackBoxExpiryWorker } from './queue/pack-box-expiry.worker';
 import { PackerController } from './controllers/packer.controller';
@@ -49,6 +50,8 @@ import { CatalogReadModule } from '../catalog-read/catalog-read.module';
     PackQueueService,
     PackService,
     PackBoxService,
+    // Rebooked boxes get a new label, not a second pack (2026-12-06).
+    RelabelService,
     PackBoxExpiryQueue,
     PackBoxExpiryWorker,
     StaffJwtGuard,

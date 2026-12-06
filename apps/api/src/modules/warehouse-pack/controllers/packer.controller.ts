@@ -10,7 +10,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { CurrentStaff } from '../../../common/decorators/current-staff.decorator';
 import {
   ClientInfo,
@@ -35,6 +35,18 @@ import {
 } from '../dto/pack-box.dto';
 import { PackBoxService, type OpenBoxResult, type ScanResult } from '../services/pack-box.service';
 import { RequirePermissions } from '../../../common/auth/require-permissions.decorator';
+import { IsString, Length } from 'class-validator';
+import { RelabelService, type RelabelResult, type RelabelRow } from '../services/relabel.service';
+
+export class RelabelScanDto {
+  @ApiProperty({
+    description: 'The NEW waybill, scanned off the label now on the box',
+    example: '80210426483',
+  })
+  @IsString()
+  @Length(4, 64)
+  awbNumber!: string;
+}
 
 /**
  * Packer workflow (pull → complete). Staff JWT only — packer role
@@ -59,6 +71,7 @@ export class PackerController {
     private readonly queue: PackQueueService,
     private readonly pack: PackService,
     private readonly boxes: PackBoxService,
+    private readonly relabels: RelabelService,
   ) {}
 
   @Post('next')
@@ -101,6 +114,33 @@ export class PackerController {
    * outcome the packer wanted (somebody else can have it) is already
    * true, and a refusal here would teach them to stop using the button.
    */
+  /**
+   * REBOOKED boxes waiting for their new label (owner, 2026-12-06): the
+   * new label is printed; cover the old one and scan the new one here.
+   */
+  @Get('relabel-queue')
+  @ApiOperation({
+    summary:
+      'Rebooked boxes whose NEW label is printed and not yet on the box. Re-labelling moves no stock: the goods left at the first pack',
+  })
+  relabelQueue(): Promise<RelabelRow[]> {
+    return this.relabels.waiting();
+  }
+
+  @Post('relabel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Scan the NEW label on a rebooked box: stamps it packed (no stock movement, no order transition) so it goes to Handover. Scanning the old label is refused by name',
+  })
+  relabel(
+    @Body() body: RelabelScanDto,
+    @CurrentStaff() staff: AuthenticatedStaff,
+    @ClientInfo() ctx: ClientInfoPayload,
+  ): Promise<RelabelResult> {
+    return this.relabels.relabel(body.awbNumber, staff.id, ctx);
+  }
+
   @Post(':shipmentId/release')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

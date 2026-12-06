@@ -94,6 +94,23 @@ export class PrintQueueService {
    * and `reprintLabels` refuses it by name rather than quietly omitting
    * it.
    */
+  /**
+   * REBOOKED parcels waiting for their NEW label (owner, 2026-12-06).
+   *
+   * A parcel rebooked after it was packed — the courier cancelled or
+   * never came, so it got a fresh waybill (`ParcelRebookService`) — has
+   * to go round the floor again: print the new label, re-label the box at
+   * the pack station, hand it over. Its ORDER is already PACKED or later
+   * (the goods left stock at the first pack), so the ordinary label queue,
+   * which keys on CONFIRMED / PENDING_PICK, never shows it. This is that
+   * list: the replacement record (`supersedesShipmentId`), with a waybill
+   * and no label printed yet. Printing and confirming use the ordinary
+   * `labels/build` and `labels/confirm-printed`, which key on shipment ids.
+   */
+  async awaitingRebookedLabel(warehouseId?: string): Promise<PrintQueueRow[]> {
+    return this.query({ labelPrinted: false, warehouseId, rebooked: true });
+  }
+
   async reprintable(warehouseId?: string): Promise<PrintQueueRow[]> {
     // PICKED too (owner, 2026-11-25): a label torn while the parcel sits
     // in a picker's tote is still on an unsealed parcel. The boundary is
@@ -109,6 +126,8 @@ export class PrintQueueService {
     notPacked?: boolean;
     /** Also list orders already PICKED (the reprint list only). */
     includePicked?: boolean;
+    /** Rebooked replacements of PACKED parcels only (`awaitingRebookedLabel`). */
+    rebooked?: boolean;
   }): Promise<PrintQueueRow[]> {
     const links = await this.prisma.client.orderShipment.findMany({
       where: {
@@ -118,9 +137,11 @@ export class PrintQueueService {
         order: {
           status: {
             in:
-              opts.includePicked === true
-                ? [OrderStatus.CONFIRMED, OrderStatus.PENDING_PICK, OrderStatus.PICKED]
-                : [OrderStatus.CONFIRMED, OrderStatus.PENDING_PICK],
+              opts.rebooked === true
+                ? [OrderStatus.PACKED, OrderStatus.PENDING_DISPATCH, OrderStatus.DISPATCHED]
+                : opts.includePicked === true
+                  ? [OrderStatus.CONFIRMED, OrderStatus.PENDING_PICK, OrderStatus.PICKED]
+                  : [OrderStatus.CONFIRMED, OrderStatus.PENDING_PICK],
           },
           deletedAt: null,
         },
@@ -135,6 +156,9 @@ export class PrintQueueService {
           labelPrintedAt: opts.labelPrinted ? { not: null } : null,
           ...(opts.unbatchedOnly === true ? { pickBatchId: null } : {}),
           ...(opts.notPacked === true ? { packCompletedAt: null } : {}),
+          ...(opts.rebooked === true
+            ? { supersedesShipmentId: { not: null }, packCompletedAt: null }
+            : {}),
           ...(opts.warehouseId !== undefined ? { originWarehouseId: opts.warehouseId } : {}),
         },
       },

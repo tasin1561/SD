@@ -57,6 +57,7 @@ import { downloadPdf, printPdf } from '@/lib/print-pdf';
 import { SelectionTable } from './selection-table';
 import { ShortPickDialog } from './short-pick-dialog';
 import { LabelGroupsPanel } from './label-groups';
+import { RebookedLabels } from './relabel-print';
 import '../../_components/benches.css';
 import { useT } from '@/i18n/client';
 import { richMessage } from '@/i18n/client';
@@ -224,6 +225,8 @@ function LabelTab({
   const waiting = queue.data?.length ?? 0;
   return (
     <div className="wh-stack">
+      {/* Rebooked boxes (new waybill after packing) first: already late. */}
+      <RebookedLabels />
       <LabelGroupsPanel onOpenBatch={onOpenBatch} onOpenReprint={onOpenReprint} />
       <button
         type="button"

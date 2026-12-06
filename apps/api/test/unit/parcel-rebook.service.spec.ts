@@ -142,6 +142,19 @@ describe('ParcelRebookService', () => {
     const data = (update.mock.calls[0]?.[0] as { data: AnyArgs }).data;
     expect(data.chosenCourierCompanyId).toBe(7);
     expect(data.courierAccountId).toBe('acc-1');
+    // The old box was already packed: the replacement goes back through
+    // Printing → re-label → Handover (owner, 2026-12-06).
+    expect(data.packCompletedAt).toBeNull();
+    expect(data.labelPrintedAt).toBeNull();
+  });
+
+  it('leaves the pack state alone when the order was not packed yet', async () => {
+    const { svc, update } = make({
+      row: { orderShipments: [{ order: { orderNumber: 'X', status: 'PICKED' } }] },
+    });
+    await svc.rebook({ shipmentId: OLD, courierCompanyId: 7, staffId: 's', ctx });
+    const data = (update.mock.calls[0]?.[0] as { data: AnyArgs }).data;
+    expect('packCompletedAt' in data).toBe(false);
   });
 
   it('records a cancellation the courier already made instead of re-sending it', async () => {
