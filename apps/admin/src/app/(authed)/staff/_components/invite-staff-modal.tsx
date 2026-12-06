@@ -15,6 +15,7 @@ import { useRoles } from '@/lib/rbac-hooks';
 import { serverVerdict } from '@/lib/server-verdict';
 import { AcAlert, AcCallout, phaseOf } from '../../settings/_components/ac-parts';
 import { useT } from '@/i18n/client';
+import './staff-dialogs.css';
 
 /**
  * Inviting somebody onto the roles they will actually hold.
@@ -94,10 +95,10 @@ export function InviteStaffModal({
       title={t('staffInviteStaffModal.inviteStaffMember')}
       description={t('staffInviteStaffModal.theInviteeGetsAOne')}
       icon={<UserPlus size={18} />}
-      size="md"
+      size="lg"
       locked={busy}
     >
-      <form onSubmit={(e) => void onSubmit(e)} className="ac-form">
+      <form onSubmit={(e) => void onSubmit(e)} className="ac-form staff-dlg">
         <TextField
           label={t('staffInviteStaffModal.email')}
           type="email"
@@ -130,6 +131,7 @@ export function InviteStaffModal({
             placeholder={t('staffInviteStaffModal.typeToFindARole')}
             hint={t('staffInviteStaffModal.pickAnAccessTierFor')}
             disabled={busy}
+            className="staff-roles-field"
           />
         )}
 

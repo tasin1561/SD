@@ -1,0 +1,12 @@
+/* The staff role pickers (owner, 2026-12-06: "make the popup more big,
+   it's difficult to assign roles"). Each role carries a paragraph of
+   description, so the default dialog and an 18rem list showed one and a
+   half of them at a time. A wider dialog, room under the field for the
+   list to open into, and a taller list. Layout only: the dropdown's own
+   motion is untouched. */
+.staff-dlg {
+  min-height: min(34rem, 70dvh);
+}
+.staff-roles-field .sk-lb {
+  max-height: min(30rem, 62dvh);
+}

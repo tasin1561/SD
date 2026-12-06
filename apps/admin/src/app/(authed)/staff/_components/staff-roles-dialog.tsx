@@ -14,6 +14,7 @@ import type { RoleView } from '@/lib/rbac-hooks';
 import { serverVerdict } from '@/lib/server-verdict';
 import { AcAlert, AcCallout, phaseOf } from '../../settings/_components/ac-parts';
 import { useT } from '@/i18n/client';
+import './staff-dialogs.css';
 import { richMessage } from '@/i18n/client';
 
 /**
@@ -124,7 +125,7 @@ export function StaffRolesDialog({
       title={t('staffStaffRolesDialog.rolesFor', { emailDisplay: user.emailDisplay })}
       description={t('staffStaffRolesDialog.aPersonMayHoldSeveral')}
       icon={<ShieldCheck size={18} />}
-      size="md"
+      size="lg"
       locked={busy}
       footer={
         <DialogFooter>
@@ -148,7 +149,7 @@ export function StaffRolesDialog({
         </DialogFooter>
       }
     >
-      <div className="ac-form">
+      <div className="ac-form staff-dlg">
         <MultiSelect
           label={t('staffStaffRolesDialog.roles')}
           required
@@ -161,6 +162,7 @@ export function StaffRolesDialog({
           placeholder={t('staffStaffRolesDialog.typeToFindARole')}
           hint={t('staffStaffRolesDialog.pickAnAccessTierFor')}
           disabled={busy}
+          className="staff-roles-field"
         />
 
         {chosen.length === 0 ? (
