@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/courier-awb/services/awb-generation.service.ts`, `packages/db/prisma/seed.ts`, `packages/db/prisma/migrations/20261206120000_shiprocket_courier_label` (NEW), `apps/admin/src/lib/system-setting-guide.ts`, `apps/api/test/unit/own-label-per-courier.spec.ts` (NEW), `docs/invariants/labels-scanning.md` — 2026-12-06 — Shiprocket parcels print Shiprocket's own label again (per-courier switch over courier.use_own_label_pdf).
+- `apps/api/src/modules/courier-awb/services/awb-generation.service.ts`, `packages/db/prisma/seed.ts`, `packages/db/prisma/migrations/20261206120000_shiprocket_courier_label` (NEW), `apps/admin/src/lib/system-setting-guide.ts`, `apps/api/test/unit/own-label-per-courier.spec.ts` (NEW), `docs/invariants/labels-scanning.md`, `apps/admin/src/app/(authed)/warehouse/page.tsx`, `apps/api/src/modules/courier-ops/services/courier-pickup.service.ts`, `apps/admin/src/i18n/messages/wh.ts` — 2026-12-06 — Shiprocket parcels print Shiprocket's own label again (per-courier switch over courier.use_own_label_pdf).
 
 ## Claimed by Claude Code
 
