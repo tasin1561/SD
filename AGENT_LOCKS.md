@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/courier-awb/services/awb-generation.service.ts`, `packages/db/prisma/seed.ts`, `packages/db/prisma/migrations/20261206120000_shiprocket_courier_label` (NEW), `apps/admin/src/lib/system-setting-guide.ts`, `apps/api/test/unit/own-label-per-courier.spec.ts` (NEW), `docs/invariants/labels-scanning.md`, `apps/admin/src/app/(authed)/warehouse/page.tsx`, `apps/api/src/modules/courier-ops/services/courier-pickup.service.ts`, `apps/admin/src/i18n/messages/wh.ts`, `apps/admin/src/app/(authed)/staff/_components/invite-staff-modal.tsx`, `apps/admin/src/app/(authed)/staff/_components/staff-roles-dialog.tsx`, `apps/admin/src/app/(authed)/staff/_components/staff-dialogs.css` (NEW) — 2026-12-06 — Shiprocket parcels print Shiprocket's own label again (per-courier switch over courier.use_own_label_pdf).
+_None. Shiprocket label switch, pickup-list fix and staff dialogs merged (d2cbfa33, 6e1d8ff6); claim released 2026-12-06._
 
 ## Claimed by Claude Code
 
