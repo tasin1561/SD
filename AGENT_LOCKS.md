@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/seller/src/app/(authed)/team/_components/**`, `apps/seller/src/app/(authed)/inventory/_components/inventory-view.tsx`, `apps/seller/src/i18n/messages/inventory.ts`, `apps/seller/src/lib/api-hooks.ts` (useStockList only), `packages/api-client/src/endpoints/seller-stock.ts`, `apps/api/src/modules/inventory-stock/{dto/list-seller-stock.dto.ts,services/seller-stock.service.ts}`, `apps/api/test/unit/seller-stock-search.spec.ts` (NEW), `packages/ui/src/app/date-range/**` (shared: keep the panel on screen) — 2026-12-10 — client team role picker room, Inventory search, date picker overflow.
+_None. Inventory search, team dialogs, date picker merged (ad939dde); claim released 2026-12-10._
 
 ## Claimed by Claude Code
 
