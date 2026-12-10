@@ -87,3 +87,15 @@
   gap: 4px;
   min-width: 0;
 }
+
+/* Role pickers in the invite and change-roles dialogs (owner, 2026-12-10,
+   same fix as staff on admin): each role carries a line of description,
+   and the list opened into a dialog with no room below the field, so one
+   and a half roles showed at a time. Room under the field, a taller list. */
+.team-dlg {
+  min-height: min(30rem, 62dvh);
+  align-content: start;
+}
+.team-roles-field .sk-lb {
+  max-height: min(26rem, 52dvh);
+}

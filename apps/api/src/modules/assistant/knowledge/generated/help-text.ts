@@ -1651,6 +1651,7 @@ export const PORTAL_TEXT_SELLER: ReadonlyArray<TextRow> = [
   ["inventory.stockAvailableForOrders","Stock available for orders. Receiving happens at the warehouse — speak to ops to add inventory."],
   ["inventory.goodsThatHaveLeft","Goods that have left you but are not on our Indian shelf yet — in Dhaka or in the air. They are counted, and they cannot be sold until they arrive."],
   ["inventory.inDhakaOrIn","In Dhaka or in the air — not sellable yet."],
+  ["inventory.noStockMatchesHint","Try part of the SKU, like BMS, or part of the product name."],
   ["inventory.onceYourShipmentIs","Once your shipment is received at our Indian warehouse, your variants will show up here with on-hand qty."],
   ["inventoryUnits.forSkusTrackedPer","For SKUs tracked per unit by serial. Where a scan is missing, a parcel is unaccounted for, or the serials disagree with the stock count."],
   ["inventoryUnits.aSkuOnStrict","A SKU on strict mode carries a serial on every physical unit, and the warehouse scans it at receiving, pick and pack. Only those SKUs appear on this page. We set it, not you."],

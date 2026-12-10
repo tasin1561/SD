@@ -89,6 +89,10 @@ export function DateRangeField({
   const id = `sk-dr-${useId()}`;
   const panelId = `${id}-panel`;
   const [open, setOpen] = useState(false);
+  // Opens leftwards when there is no room on the right (2026-12-10): the
+  // last field of a filter bar opened its 25rem panel past the screen
+  // edge and the whole page grew a horizontal scrollbar.
+  const [alignEnd, setAlignEnd] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -134,6 +138,7 @@ export function DateRangeField({
       ref={wrap}
       className={className === undefined ? 'sk-dr' : `sk-dr ${className}`}
       data-open={open ? '1' : undefined}
+      data-align={alignEnd ? 'end' : undefined}
     >
       <FieldShell
         id={id}
@@ -155,7 +160,14 @@ export function DateRangeField({
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            if (!open && wrap.current !== null) {
+              const r = wrap.current.getBoundingClientRect();
+              const panelPx = Math.max(r.width, 25 * 16);
+              setAlignEnd(r.left + panelPx > document.documentElement.clientWidth - 12);
+            }
+            setOpen((v) => !v);
+          }}
         >
           <span className="sk-dr__value">{shown}</span>
         </button>

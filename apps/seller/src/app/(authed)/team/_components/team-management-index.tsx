@@ -636,24 +636,27 @@ export function TeamManagementIndex(): ReactElement {
           await onRolesChange(editingRoles.member.id, editingRoles.roleIds);
         }}
       >
-        <MultiSelect
-          label={t('team.roles')}
-          icon={<ShieldCheck size={15} />}
-          required
-          options={roleOptions}
-          value={editingRoles?.roleIds ?? []}
-          onChange={(next) => {
-            setRoleError(null);
-            setEditingRoles((cur) => (cur === null ? cur : { ...cur, roleIds: next }));
-          }}
-          placeholder={
-            (editingRoles?.roleIds.length ?? 0) === 0
-              ? t('team.chooseOneOrMore')
-              : t('team.addAnotherRole')
-          }
-          hint={t('team.theyCanDoEverything2')}
-          emptyText={t('team.noMatchingRole')}
-        />
+        <div className="team-dlg">
+          <MultiSelect
+            className="team-roles-field"
+            label={t('team.roles')}
+            icon={<ShieldCheck size={15} />}
+            required
+            options={roleOptions}
+            value={editingRoles?.roleIds ?? []}
+            onChange={(next) => {
+              setRoleError(null);
+              setEditingRoles((cur) => (cur === null ? cur : { ...cur, roleIds: next }));
+            }}
+            placeholder={
+              (editingRoles?.roleIds.length ?? 0) === 0
+                ? t('team.chooseOneOrMore')
+                : t('team.addAnotherRole')
+            }
+            hint={t('team.theyCanDoEverything2')}
+            emptyText={t('team.noMatchingRole')}
+          />
+        </div>
       </ConfirmDialog>
 
       <ConfirmDialog

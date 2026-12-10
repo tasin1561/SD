@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, type ReactElement } from 'react';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { Boxes, Plane, ScanLine, TriangleAlert, Wallet } from 'lucide-react';
 import { useStockList, useStockSummary } from '@/lib/api-hooks';
 import { Money } from '@skydrop/ui/components';
-import { Table, TBody, Td, Th, THead, Tr } from '@skydrop/ui/app/data-table';
+import { Table, TBody, Td, Th, THead, Tr, TableToolbar } from '@skydrop/ui/app/data-table';
 import { EmptyState, ErrorState } from '@skydrop/ui/app/empty-state';
 import { KpiCard } from '@skydrop/ui/app/kpi-card';
 import { PageHeader } from '@skydrop/ui/app/page-header';
@@ -68,7 +68,19 @@ export function InventoryView(): ReactElement {
   const pageParam = Number(searchParams?.get('page') ?? '1');
   const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
 
-  const list = useStockList({ page, pageSize: PAGE_SIZE });
+  // Search (owner, 2026-12-10): SKU, label or product name. Applied as
+  // you type, a beat after the last key, and always from page 1.
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  useEffect(() => {
+    const id = setTimeout(() => setSearch(searchInput.trim()), 300);
+    return () => clearTimeout(id);
+  }, [searchInput]);
+  const list = useStockList({
+    page,
+    pageSize: PAGE_SIZE,
+    ...(search === '' ? {} : { search }),
+  });
   const summary = useStockSummary();
   const s = summary.data;
 
@@ -82,6 +94,12 @@ export function InventoryView(): ReactElement {
     },
     [router, searchParams],
   );
+
+  // A new search starts on page 1, never on the page the last one was on.
+  useEffect(() => {
+    if (search !== '' && page !== 1) updateUrl(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a NEW search resets the page
+  }, [search]);
 
   return (
     <AreaPage>
@@ -225,6 +243,16 @@ export function InventoryView(): ReactElement {
         }
       >
         <Panel flush>
+          <form onSubmit={(e) => e.preventDefault()}>
+            <TableToolbar
+              search={{
+                value: searchInput,
+                onChange: setSearchInput,
+                label: t('inventory.searchStock'),
+                placeholder: t('inventory.searchStockPlaceholder'),
+              }}
+            />
+          </form>
           {list.isLoading ? (
             <PanelPad>
               <SkeletonRows rows={6} cols={7} label={t('inventory.loadingInventory')} />
@@ -234,6 +262,14 @@ export function InventoryView(): ReactElement {
               <ErrorState
                 message={list.error?.message ?? t('inventory.failedToLoadInventory')}
                 retry={() => void list.refetch()}
+              />
+            </PanelPad>
+          ) : search !== '' && list.data !== undefined && list.data.items.length === 0 ? (
+            <PanelPad>
+              <EmptyState
+                title={t('inventory.noStockMatches', { search })}
+                description={t('inventory.noStockMatchesHint')}
+                bare
               />
             </PanelPad>
           ) : !list.data || list.data.items.length === 0 ? (

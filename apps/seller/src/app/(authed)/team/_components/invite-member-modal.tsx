@@ -7,6 +7,7 @@ import { Button } from '@skydrop/ui/app/button';
 import { AsyncButton } from '@skydrop/ui/app/async-button';
 import { TextField } from '@skydrop/ui/app/text-field';
 import { MultiSelect } from '@skydrop/ui/app/multi-select';
+import './team.css';
 import { ErrorState } from '@skydrop/ui/app/empty-state';
 import { SkeletonRows } from '@skydrop/ui/app/skeleton';
 import type { CreatedTeamInvitation } from '@skydrop/api-client';
@@ -102,9 +103,9 @@ export function InviteMemberModal({
       icon={<UserPlus size={18} />}
       title={t('team.inviteTeamMember')}
       description={t('team.theInviteeGetsA')}
-      size="md"
+      size="lg"
     >
-      <form onSubmit={(e) => void onSubmit(e)} className="set-form-grid">
+      <form onSubmit={(e) => void onSubmit(e)} className="set-form-grid team-dlg">
         <TextField
           label={t('team.fullName')}
           icon={<User size={15} />}
@@ -136,6 +137,7 @@ export function InviteMemberModal({
           />
         ) : (
           <MultiSelect
+            className="team-roles-field"
             label={t('team.roles')}
             icon={<ShieldCheck size={15} />}
             required

@@ -48,6 +48,13 @@ export const inventory = defineMessages({
   'inventory.loadingInventory': ['Loading inventory…', 'ইনভেন্টরি লোড হচ্ছে…'],
   'inventory.failedToLoadInventory': ['Failed to load inventory.', 'ইনভেন্টরি লোড করা যায়নি।'],
   'inventory.noStockYet': ['No stock yet', 'এখনো কোনো স্টক নেই'],
+  'inventory.searchStock': ['Search stock', 'স্টক খুঁজুন'],
+  'inventory.searchStockPlaceholder': ['SKU or product name…', 'SKU বা পণ্যের নাম…'],
+  'inventory.noStockMatches': ['Nothing matches "{search}"', '"{search}"-এর সাথে কিছু মেলেনি'],
+  'inventory.noStockMatchesHint': [
+    'Try part of the SKU, like BMS, or part of the product name.',
+    'SKU-র একটি অংশ (যেমন BMS) বা পণ্যের নামের অংশ দিয়ে খুঁজুন।',
+  ],
   'inventory.onceYourShipmentIs': [
     'Once your shipment is received at our Indian warehouse, your variants will show up here with on-hand qty.',
     'আপনার চালান আমাদের ভারতের ওয়্যারহাউসে গ্রহণ করা হলে আপনার ভ্যারিয়েন্টগুলো হাতে থাকা পরিমাণসহ এখানে দেখা যাবে।',

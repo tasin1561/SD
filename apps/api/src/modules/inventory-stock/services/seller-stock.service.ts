@@ -70,12 +70,28 @@ export class SellerStockService {
 
   async list(
     sellerId: string,
-    opts: { status?: VariantStatus; page?: number; pageSize?: number },
+    opts: { status?: VariantStatus; page?: number; pageSize?: number; search?: string },
   ): Promise<AggregatedStockList> {
     const page = opts.page ?? 1;
     const pageSize = opts.pageSize ?? 20;
     const merged = await this.merged(sellerId, { status: opts.status });
-    const rows = [...merged.values()].sort((a, b) => a.skuCode.localeCompare(b.skuCode));
+    let rows = [...merged.values()].sort((a, b) => a.skuCode.localeCompare(b.skuCode));
+    // Search (owner, 2026-12-10): SKU, variant label or product name,
+    // any case. Filtered BEFORE paging, so page 1 holds the matches.
+    const q = opts.search?.trim().toLowerCase() ?? '';
+    if (q !== '') {
+      const named = await this.prisma.client.product.findMany({
+        where: { sellerId, deletedAt: null, name: { contains: q, mode: 'insensitive' } },
+        select: { id: true },
+      });
+      const byName = new Set(named.map((p) => p.id));
+      rows = rows.filter(
+        (r) =>
+          r.skuCode.toLowerCase().includes(q) ||
+          (r.variantLabel ?? '').toLowerCase().includes(q) ||
+          byName.has(r.productId),
+      );
+    }
     const items = rows.slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize);
     return { items, total: rows.length, page, pageSize };
   }

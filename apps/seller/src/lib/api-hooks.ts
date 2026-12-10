@@ -886,6 +886,7 @@ export function useStockList(query: ListSellerStockQuery): UseQueryResult<Seller
     queryFn: () => {
       const sp = new URLSearchParams();
       if (query.status) sp.set('status', query.status);
+      if (query.search) sp.set('search', query.search);
       if (query.page) sp.set('page', String(query.page));
       if (query.pageSize) sp.set('pageSize', String(query.pageSize));
       const qs = sp.toString();

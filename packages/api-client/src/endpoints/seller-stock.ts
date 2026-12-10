@@ -53,6 +53,8 @@ export interface SellerStockSummary {
 
 export interface ListSellerStockQuery {
   readonly status?: VariantStatus;
+  /** SKU, label or product name contains (any case). */
+  readonly search?: string;
   readonly page?: number;
   readonly pageSize?: number;
 }
