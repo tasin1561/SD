@@ -138,6 +138,9 @@ const ALL_TAB = 'all';
  */
 const CHIP_STATUSES: readonly OrderStatus[] = [
   OrderStatus.PENDING_CONFIRMATION,
+  // Waiting for stock (2026-12-10): its own tab whenever there are any,
+  // so a client can see at once which orders need stock sent.
+  OrderStatus.OUT_OF_STOCK,
   OrderStatus.CONFIRMED,
   OrderStatus.PENDING_PICK,
   OrderStatus.PICKED,
