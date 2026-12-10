@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/marketing/**`, `.claude/agents/impeccable-*.md` (NEW), `.claude/skills/impeccable/**` (NEW), `.gitignore` — 2026-12-10 — Impeccable design pass on skydrop.global (owner: "use impeccable.style on the whole site, specially skydrop.global"), and the Impeccable skill committed for both agents.
+_None. Impeccable pass on skydrop.global merged (9e7a9019, 98c0bf25); claim released 2026-12-10._
 
 ## Claimed by Claude Code
 
