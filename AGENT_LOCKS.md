@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-_None. Shiprocket label switch, pickup-list fix and staff dialogs merged (d2cbfa33, 6e1d8ff6); claim released 2026-12-06._
+- `apps/marketing/**`, `.claude/agents/impeccable-*.md` (NEW), `.claude/skills/impeccable/**` (NEW), `.gitignore` — 2026-12-10 — Impeccable design pass on skydrop.global (owner: "use impeccable.style on the whole site, specially skydrop.global"), and the Impeccable skill committed for both agents.
 
 ## Claimed by Claude Code
 
