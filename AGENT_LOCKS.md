@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/order-csv-import/services/staged-order-row.service.ts`, `apps/api/src/modules/order-csv-import/services/staged-order-bulk-fix.service.ts`, `apps/api/test/unit/staged-row-phone-normalise.spec.ts` (NEW), `docs/invariants/orders.md` — 2026-12-10 — a 10-digit Indian phone typed into a waiting CSV row is accepted as +91.
+- `apps/api/src/modules/order-csv-import/services/staged-order-row.service.ts`, `apps/api/src/modules/order-csv-import/services/staged-order-bulk-fix.service.ts`, `apps/api/test/unit/staged-row-phone-normalise.spec.ts` (NEW), `apps/api/test/unit/staged-order-bulk-fix.spec.ts`, `docs/invariants/orders.md` — 2026-12-10 — a 10-digit Indian phone typed into a waiting CSV row is accepted as +91.
 
 ## Claimed by Claude Code
 
