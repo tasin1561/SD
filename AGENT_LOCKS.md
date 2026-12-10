@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/catalog-variant/**`, `apps/api/test/unit/catalog-variant-sku-rename.spec.ts` (NEW), `apps/seller/src/app/(authed)/products/[id]/variants/**`, `apps/seller/src/i18n/messages/variantDetail.ts`, `packages/api-client/src/endpoints/seller-catalog.ts` (add one optional field), `docs/invariants/catalog-inventory.md`, `docs/invariants/labels-scanning.md`, `apps/api/src/modules/assistant/knowledge/generated/**` — 2026-12-10 — client (and admin acting as the client) can edit a product's SKU; old stickers keep scanning.
+_None. SKU edit merged (88e46345); claim released 2026-12-10._
 
 ## Claimed by Claude Code
 
