@@ -192,7 +192,7 @@ export class StagedOrderBulkFixService {
         }
       }
       const phone = this.val(r, 'customerPhone');
-      if (phone !== '' && !E164.test(phone)) {
+      if (phone !== '' && !E164.test(normalizeIndianPhone(phone))) {
         add(
           'customerPhone',
           'PHONE_FORMAT',
@@ -453,7 +453,12 @@ export class StagedOrderBulkFixService {
       for (const row of rows) {
         if (!this.matches(row, field, from)) continue;
         const data = { ...(row.data as Record<string, unknown>) };
-        data[field] = field === 'paymentMode' ? to.toUpperCase() : to;
+        data[field] =
+          field === 'paymentMode'
+            ? to.toUpperCase()
+            : field === 'customerPhone'
+              ? normalizeIndianPhone(to)
+              : to;
         const problems = await this.revalidate(sellerId, data, toSkuOk, stateCache, field);
         // Scoped again at the write: id + seller + still pending.
         await tx.stagedOrderRow.updateMany({

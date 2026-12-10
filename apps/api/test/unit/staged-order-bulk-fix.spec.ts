@@ -160,6 +160,7 @@ describe('StagedOrderBulkFixService.summary', () => {
   it('groups state, phone, pin and landmark problems with normalised suggestions', async () => {
     const { svc } = setup([
       row({ data: { state: 'Maharastra' } }),
+      row({ data: { customerPhone: '98450 1106' } }),
       row({ data: { customerPhone: '9845011068' } }),
       row({ data: { pinCode: '411 001' } }),
       row({ data: { addressLine2: '' } }),
@@ -169,7 +170,10 @@ describe('StagedOrderBulkFixService.summary', () => {
     expect(by('STATE_NOT_RECOGNISED').suggestions).toEqual([
       { value: 'Maharashtra', label: 'Maharashtra' },
     ]);
-    expect(by('PHONE_FORMAT').suggestions[0]!.value).toBe('+919845011068');
+    // A bare 10-digit Indian mobile is accepted as +91 (2026-12-10), so
+    // only the short number is a problem — and nothing can be suggested.
+    expect(by('PHONE_FORMAT')).toMatchObject({ badValue: '98450 1106', suggestions: [] });
+    expect(groups.filter((g) => g.kind === 'PHONE_FORMAT')).toHaveLength(1);
     expect(by('PIN_FORMAT').suggestions[0]!.value).toBe('411001');
     expect(by('LANDMARK_MISSING')).toMatchObject({ badValue: '', suggestions: [] });
   });

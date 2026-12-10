@@ -8,6 +8,7 @@ import {
 import { ActorType, OrderSource, OrderStatus, Prisma, StagedRowStatus } from '@skydrop/db';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { OrderService } from '../../order/services/order.service';
+import { normalizeIndianPhone } from './order-csv-parser.service';
 import {
   CatalogReadService,
   suggestSkusSafe,
@@ -92,7 +93,9 @@ export class StagedOrderRowService {
         problems.push({ field, reason: 'Required — the file did not supply this' });
       }
     }
-    const phone = str('customerPhone');
+    // A bare 10-digit Indian mobile typed into a waiting row reads as
+    // +91 here, exactly as the same value in the uploaded file did.
+    const phone = normalizeIndianPhone(str('customerPhone'));
     if (phone.length > 0 && !E164.test(phone)) {
       problems.push({
         field: 'customerPhone',
@@ -232,6 +235,11 @@ export class StagedOrderRowService {
   ): Promise<StagedRowView> {
     const row = await this.require(sellerId, rowId);
     const data = { ...(row.data as Record<string, unknown>), ...patch };
+    // Stored canonical, the way the uploaded file's phones are (the parser
+    // normalises at the import boundary; a hand edit is the same boundary).
+    if (typeof data['customerPhone'] === 'string') {
+      data['customerPhone'] = normalizeIndianPhone(data['customerPhone']);
+    }
     const problems = this.validate(data);
 
     const updated = await this.prisma.client.stagedOrderRow.update({
@@ -295,7 +303,7 @@ export class StagedOrderRowService {
       {
         sellerOrderRef: str('externalRef'),
         recipientName: str('customerName'),
-        recipientPhoneE164: str('customerPhone'),
+        recipientPhoneE164: normalizeIndianPhone(str('customerPhone')),
         recipientAddressLine1: str('addressLine1'),
         recipientCity: str('city'),
         recipientStateProvince: str('state'),
