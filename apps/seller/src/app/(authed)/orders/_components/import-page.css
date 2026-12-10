@@ -577,6 +577,16 @@
   font-weight: 600;
   white-space: nowrap;
 }
+/* A SKU is not a "Row 78": it can be any length, so its column takes the
+   width it needs and wraps, instead of a fixed 5.5rem it ran out of and
+   drew over the figures beside it. */
+.imp-review__item--sku {
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+}
+.imp-review__item--sku .imp-review__row {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 639px) {
   .sk-dialog.imp-review {
     inset: 0;

@@ -89,6 +89,7 @@ export const orderPending = defineMessages({
     'এটি এই তালিকা থেকে সরে যায় এবং এর থেকে কোনো অর্ডার তৈরি হয় না।',
   ],
   'orderPending.listTitle': ['Rows waiting', 'অপেক্ষায় থাকা সারি'],
+  'orderPending.colUploaded': ['Uploaded', 'আপলোড'],
   'orderPending.listInfo': [
     'One line per row your file could not turn into an order. Tap a row to open it and fix it. Tick rows to change, import or discard many at once.',
     'আপনার ফাইলের যে সারি থেকে অর্ডার তৈরি করা যায়নি, তার প্রতিটির জন্য একটি লাইন। সারিতে ট্যাপ করে খুলুন ও ঠিক করুন। একসাথে অনেকগুলো বদলাতে, ইমপোর্ট করতে বা বাদ দিতে সারি বেছে নিন।',

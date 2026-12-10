@@ -103,6 +103,8 @@ export interface PendingCompactRow {
   readonly codAmount: string;
   readonly problemCount: number;
   readonly status: 'NEEDS_INPUT' | 'DUPLICATE_SUSPECTED';
+  /** When the row was uploaded (ISO, UTC). */
+  readonly createdAt: string;
 }
 
 export interface PendingBulkRowResult {

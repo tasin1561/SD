@@ -41,6 +41,7 @@ import { AboutThis } from '@/components/easy/about';
 import { richMessage } from '@/i18n/rich';
 import type { Translate } from '@skydrop/ui/app/i18n';
 import type { MessageKey } from '@/i18n/catalog';
+import { localStamp } from '@/lib/local-time';
 
 /**
  * Shared CSV import widget — drives:
@@ -195,7 +196,7 @@ function StockCheckNotice({
         <span>{check.headline}</span>
         <ul className="imp-review__list">
           {check.oversold.map((s) => (
-            <li key={s.skuCode} className="imp-review__item">
+            <li key={s.skuCode} className="imp-review__item imp-review__item--sku">
               <span className="imp-review__row sk-ident">{s.skuCode}</span>
               <span className="imp-review__why sk-figure">
                 {t('orderImport.stockShortfallRow', {
@@ -1200,7 +1201,7 @@ export function CsvImportPanel({
                           </Td>
                           <Td>
                             <span className="sk-figure ord-nowrap ord-muted">
-                              {new Date(u.createdAt).toISOString().slice(0, 16).replace('T', ' ')}
+                              {localStamp(u.createdAt)}
                             </span>
                           </Td>
                           <Td>
@@ -1318,7 +1319,7 @@ export function CsvImportPanel({
                       </Td>
                       <Td>
                         <span className="sk-figure ord-nowrap ord-muted">
-                          {new Date(u.createdAt).toISOString().slice(0, 16).replace('T', ' ')}
+                          {localStamp(u.createdAt)}
                         </span>
                       </Td>
                       <Td>

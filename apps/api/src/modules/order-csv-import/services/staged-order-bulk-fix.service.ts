@@ -114,6 +114,8 @@ export interface StagedCompactRow {
   readonly codAmount: string;
   readonly problemCount: number;
   readonly status: StagedRowStatus;
+  /** When the row arrived: the upload it came in with (ISO, UTC). */
+  readonly createdAt: string;
 }
 
 export interface SelectionResult {
@@ -277,6 +279,7 @@ export class StagedOrderBulkFixService {
         codAmount: str('codAmount'),
         problemCount: r.problems.length,
         status: r.status,
+        createdAt: new Date(r.createdAt).toISOString(),
       };
     });
   }

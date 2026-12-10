@@ -17,9 +17,10 @@ import {
 import { BulkSelectStrip } from '@skydrop/ui/app/bulk-actions';
 import { useUiT } from '@skydrop/ui/app/i18n-client';
 import { useT } from '@/i18n/client';
+import { localStamp } from '@/lib/local-time';
 import { ResultChip, type RowOutcome } from './pending-results';
 
-const COLUMNS = 8;
+const COLUMNS = 9;
 
 /**
  * The compact list: one line per waiting row, straight from
@@ -63,6 +64,7 @@ export function PendingTable({
             <Th>{t('orderPending.colPin')}</Th>
             <Th>{t('orderPending.colSku')}</Th>
             <Th align="right">{t('orderPending.colCod')}</Th>
+            <Th>{t('orderPending.colUploaded')}</Th>
             <Th>{t('orderPending.colToFix')}</Th>
             <Th align="right" data-label="">
               <span className="ord-sr">{t('orderPending.rowsNav')}</span>
@@ -118,6 +120,11 @@ export function PendingTable({
                   </Td>
                   <Td align="right">
                     {r.codAmount === '' ? null : <span className="sk-figure">{r.codAmount}</span>}
+                  </Td>
+                  <Td>
+                    <span className="sk-figure ord-nowrap ord-muted">
+                      {localStamp(r.createdAt)}
+                    </span>
                   </Td>
                   <Td>
                     <span className="pend-state">

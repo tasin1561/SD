@@ -6,6 +6,7 @@ import { Money, useMoneyDisplay } from '@skydrop/ui/components';
 import { Odometer } from '@skydrop/ui/app/kpi-card';
 import { useT } from '@/i18n/client';
 import './orders.css';
+import { localDayTime } from '@/lib/local-time';
 
 /**
  * Display-only pieces for the orders LIST page (density pass). Nothing
@@ -38,18 +39,9 @@ export function OrdMoney({ amount }: { readonly amount: string | number }): Reac
   );
 }
 
-/** "27 Sep, 13:25" in UTC, like the ISO slice it replaces (stable across SSR). */
+/** "27 Sep, 13:25" in the viewer's own time zone (was UTC until 2026-12-10). */
 export function formatPlaced(iso: string, locale: string): string {
-  const d = new Date(iso);
-  const parts = new Intl.DateTimeFormat(locale === 'bn' ? 'bn-BD' : 'en-US', {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  }).formatToParts(d);
-  const day = parts.find((p) => p.type === 'day')?.value ?? '';
-  const month = parts.find((p) => p.type === 'month')?.value ?? '';
-  const hm = d.toISOString().slice(11, 16);
-  return `${day} ${month}, ${hm}`;
+  return localDayTime(iso, locale);
 }
 
 export type KpiTint = 'neutral' | 'warn' | 'info' | 'good' | 'bad';

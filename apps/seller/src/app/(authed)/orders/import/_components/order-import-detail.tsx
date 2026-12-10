@@ -35,6 +35,7 @@ import { useT, useLocale } from '@/i18n/client';
 import type { Translate } from '@skydrop/ui/app/i18n';
 import type { MessageKey } from '@/i18n/catalog';
 import { Unit } from '@/components/easy/units';
+import { localStamp } from '@/lib/local-time';
 
 /**
  * One order CSV import, by id.
@@ -77,10 +78,10 @@ function outcomeProse(t: Translate<MessageKey>, status: BulkUploadStatus): strin
   }
 }
 
-/** UTC, to the minute — matching how the imports table stamps a row. */
+/** Local time, to the minute — matching how the imports table stamps a row. */
 function stamp(iso: string | null): string {
   if (iso === null) return '—';
-  return new Date(iso).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  return localStamp(iso);
 }
 
 function duration(startedAt: string | null, completedAt: string | null): string {

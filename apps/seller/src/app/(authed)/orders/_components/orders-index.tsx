@@ -282,6 +282,10 @@ export function OrdersIndex(): ReactElement {
     [params, router],
   );
 
+  // Whole local days, so the instant is the SAME on every render
+  // (2026-12-10): `Date.now() - days` gave a new query key each render,
+  // the list refetched forever and never left its skeleton. "Today" is
+  // also what a person means by it: since midnight, not the last 24 h.
   // The range resolved to an instant at render time rather than stored
   // as one: a URL carrying "last 7 days" still means the last 7 days
   // tomorrow, where a stored timestamp would quietly mean last week.
@@ -293,7 +297,7 @@ export function OrdersIndex(): ReactElement {
       : new Date(`${params.from}T00:00:00`).toISOString()
     : days === null
       ? undefined
-      : new Date(Date.now() - days * 86_400_000).toISOString();
+      : startOfLocalDay(days - 1);
   // The END DAY IS INCLUSIVE. A person picking "to: 31 August" means
   // the whole of the 31st; sending midnight would silently drop that
   // day's orders and look like data loss rather than an off-by-one.
@@ -828,4 +832,12 @@ export function OrdersIndex(): ReactElement {
       </section>
     </div>
   );
+}
+
+/** Local midnight `daysBack` days before today, as ISO. */
+function startOfLocalDay(daysBack: number): string {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - daysBack);
+  return d.toISOString();
 }

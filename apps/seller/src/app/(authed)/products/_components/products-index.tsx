@@ -36,6 +36,7 @@ import { richMessage } from '@/i18n/rich';
 import { AboutThis } from '@/components/easy/about';
 import { Unit } from '@/components/easy/units';
 import { ProductSkus } from './product-skus';
+import { localStamp } from '@/lib/local-time';
 
 /**
  * Seller catalogue list — the LIST pattern for the console redesign.
@@ -476,9 +477,7 @@ export function ProductsIndex(): ReactElement {
                             />
                           </Td>
                           <Td>
-                            <span className="sk-figure inv-muted">
-                              {new Date(p.updatedAt).toISOString().slice(0, 16).replace('T', ' ')}
-                            </span>
+                            <span className="sk-figure inv-muted">{localStamp(p.updatedAt)}</span>
                           </Td>
                         </Tr>
                       );
