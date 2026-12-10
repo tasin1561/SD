@@ -95,6 +95,7 @@ export class CatalogVariantService {
     ctx: ClientContext,
   ): Promise<VariantView> {
     await this.requireProduct(sellerId, productId);
+    await this.assertNotAnotherBarcode(sellerId, input.skuCode, null);
     const attributes = input.attributes ?? {};
 
     try {
@@ -375,7 +376,13 @@ export class CatalogVariantService {
     ctx: ClientContext,
   ): Promise<VariantView> {
     await this.requireProduct(sellerId, productId);
-    await this.requireVariant(sellerId, productId, variantId);
+    const current = await this.prisma.client.productVariant.findFirst({
+      where: { id: variantId, productId, sellerId, deletedAt: null },
+      select: { skuCode: true, barcode: true },
+    });
+    if (!current) {
+      throw new NotFoundException({ code: 'VARIANT_NOT_FOUND', message: 'Variant not found' });
+    }
 
     const data: Prisma.ProductVariantUpdateInput = {};
     const changes: Record<string, string | number | null | boolean> = {};
@@ -384,9 +391,27 @@ export class CatalogVariantService {
       data.attributes = input.attributes as Prisma.InputJsonValue;
       changes['attributes'] = 'updated';
     }
-    if (input.skuCode !== undefined) {
-      data.skuCode = input.skuCode;
-      changes['skuCode'] = input.skuCode;
+    // SKU edit (owner, 2026-12-10). Placed orders keep the SKU they were
+    // snapshotted with (ORD-6); reservations and stock follow the variant
+    // id, not the code. What the code DOES reach is the stickers already
+    // on the shelf: the scannable code is `barcode ?? skuCode` (LBL-2), so
+    // when the variant has no barcode of its own the OLD SKU becomes its
+    // barcode. Every sticker printed before the rename keeps scanning, and
+    // new stickers carry the same code, so one shelf never holds two.
+    const nextSku = input.skuCode?.trim();
+    if (nextSku !== undefined && nextSku !== current.skuCode) {
+      if (nextSku === '') {
+        throw new BadRequestException({ code: 'SKU_REQUIRED', message: 'SKU cannot be empty' });
+      }
+      await this.assertNotAnotherBarcode(sellerId, nextSku, variantId);
+      data.skuCode = nextSku;
+      changes['skuCode'] = nextSku;
+      changes['previousSkuCode'] = current.skuCode;
+      const barcodeAfter = input.barcode === undefined ? current.barcode : input.barcode;
+      if (barcodeAfter === null || barcodeAfter.trim() === '') {
+        data.barcode = current.skuCode;
+        changes['barcode'] = current.skuCode;
+      }
     }
     if (input.variantLabel !== undefined) {
       data.variantLabel = input.variantLabel;
@@ -402,7 +427,7 @@ export class CatalogVariantService {
         changes[k] = input[k] ?? null;
       }
     }
-    if (input.barcode !== undefined) {
+    if (input.barcode !== undefined && data.barcode === undefined) {
       data.barcode = input.barcode;
       changes['barcode'] = input.barcode;
     }
@@ -437,7 +462,7 @@ export class CatalogVariantService {
         return row;
       });
     } catch (err) {
-      throw this.mapSkuConflict(err, input.skuCode ?? undefined);
+      throw this.mapSkuConflict(err, nextSku);
     }
   }
 
@@ -549,6 +574,34 @@ export class CatalogVariantService {
       );
       return row;
     });
+  }
+
+  /**
+   * A SKU may not equal another of this seller's variants' barcode. A
+   * renamed variant keeps its old SKU as its barcode, and the pack scan
+   * matches `barcode OR skuCode` — reusing that old code for a second
+   * product would make one sticker resolve to two.
+   */
+  private async assertNotAnotherBarcode(
+    sellerId: string,
+    code: string,
+    exceptVariantId: string | null,
+  ): Promise<void> {
+    const clash = await this.prisma.client.productVariant.findFirst({
+      where: {
+        sellerId,
+        deletedAt: null,
+        barcode: code,
+        ...(exceptVariantId === null ? {} : { id: { not: exceptVariantId } }),
+      },
+      select: { skuCode: true },
+    });
+    if (clash) {
+      throw new ConflictException({
+        code: 'SKU_IS_ANOTHER_BARCODE',
+        message: `"${code}" is the barcode of your product "${clash.skuCode}" (its old SKU). Pick a different SKU.`,
+      });
+    }
   }
 
   private async requireProduct(sellerId: string, productId: string): Promise<{ id: string }> {

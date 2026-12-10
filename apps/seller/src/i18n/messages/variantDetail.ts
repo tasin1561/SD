@@ -125,6 +125,14 @@ export const variantDetail = defineMessages({
   'variantDetail.declaredInr': ['Declared (INR)', 'ঘোষিত মূল্য (INR)'],
   'variantDetail.gstRate2': ['GST rate (%)', 'GST হার (%)'],
   'variantDetail.immutable': ['Immutable', 'অপরিবর্তনীয়'],
+  'variantDetail.skuEditHint': [
+    'Must match the SKU in your order sheets exactly. Orders already placed keep their old SKU.',
+    'আপনার অর্ডার শিটের SKU-র সাথে হুবহু মিলতে হবে। আগে দেওয়া অর্ডারে পুরনো SKU-ই থাকবে।',
+  ],
+  'variantDetail.skuRenameKeepsOldStickers': [
+    '"{oldSku}" becomes this product\'s barcode, so stickers already printed keep scanning.',
+    '"{oldSku}" এই পণ্যের বারকোড হয়ে যাবে, তাই আগে ছাপা স্টিকার স্ক্যান হতেই থাকবে।',
+  ],
   'variantDetail.saveChanges': ['Save changes', 'পরিবর্তন সংরক্ষণ করুন'],
   'variantDetail.cancel': ['Cancel', 'বাতিল'],
   'variantDetail.product2': [' Product', ' পণ্য'],

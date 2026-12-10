@@ -706,6 +706,8 @@ export const ERROR_CODES: ReadonlyArray<readonly [string, string, string | null]
   ["SHIPMENT_SUPERSEDED","courier-awb","This parcel was retired and replaced; act on the replacement"],
   ["SIZE_MISMATCH","catalog-image","Reported sizeBytes ({…}) does not match the stored object ({…})"],
   ["SKU_CODE_TAKEN","catalog-variant","You already have a variant with skuCode \"{…}\""],
+  ["SKU_IS_ANOTHER_BARCODE","catalog-variant","\"{…}\" is the barcode of your product \"{…}\" (its old SKU). Pick a different SKU."],
+  ["SKU_REQUIRED","catalog-variant","SKU cannot be empty"],
   ["SNAPSHOT_NOT_FOUND","warehouse-bin-ops","That snapshot no longer exists — it may have passed its retention window"],
   ["SOURCE_BIN_EMPTY","warehouse-bin-ops","That bin holds nothing — there is nothing to move"],
   ["SOURCE_BIN_NOT_FOUND","inventory-transfer","Source bin {…} not found"],

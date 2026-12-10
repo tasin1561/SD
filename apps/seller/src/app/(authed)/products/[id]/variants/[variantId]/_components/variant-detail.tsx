@@ -57,12 +57,15 @@ import type { Translate } from '@skydrop/ui/app/i18n';
 import type { MessageKey } from '@/i18n/catalog';
 
 /**
- * Variant detail. Inline edit (no separate /edit route). SKU code is
- * IMMUTABLE per the round-3 design lock (changing it would break
- * order-item snapshots + reservation history); the form deliberately
- * displays it as read-only.
+ * Variant detail. Inline edit (no separate /edit route).
  *
- * Editable fields: variantLabel, weightGrams, lengthCm, widthCm,
+ * SKU is editable (owner, 2026-12-10; was read-only since round 3). The
+ * server keeps what the old lock protected: placed orders keep the SKU
+ * they were snapshotted with, stock follows the variant, and with no
+ * barcode of its own the variant takes the OLD SKU as its barcode so
+ * stickers already printed keep scanning (LBL-2). The hint says so.
+ *
+ * Editable fields: skuCode, variantLabel, weightGrams, lengthCm, widthCm,
  * Attributes JSON is admin-tooling territory and deferred to a
  * Phase-2 attribute editor.
  *
@@ -520,6 +523,7 @@ function VariantEditForm({
   onSaved: () => void;
 }): ReactElement {
   const t = useT();
+  const [skuCode, setSkuCode] = useState(variant.skuCode);
   const [variantLabel, setVariantLabel] = useState(variant.variantLabel ?? '');
   const [weightGrams, setWeightGrams] = useState(
     variant.weightGrams === null ? '' : String(variant.weightGrams),
@@ -542,7 +546,9 @@ function VariantEditForm({
     e.preventDefault();
     setServerError(null);
     try {
+      const nextSku = skuCode.trim();
       await update.mutateAsync({
+        ...(nextSku !== variant.skuCode ? { skuCode: nextSku } : {}),
         variantLabel: variantLabel.trim() === '' ? null : variantLabel.trim(),
         weightGrams: weightGrams === '' ? null : Number(weightGrams),
         declaredValueInr: declaredValueInr === '' ? null : Number(declaredValueInr),
@@ -644,9 +650,16 @@ function VariantEditForm({
         <TextField
           label={t('variantDetail.sku')}
           id="sku"
-          hint={t('variantDetail.immutable')}
-          value={variant.skuCode}
-          disabled
+          hint={
+            skuCode.trim() !== variant.skuCode && barcode.trim() === ''
+              ? t('variantDetail.skuRenameKeepsOldStickers', { oldSku: variant.skuCode })
+              : t('variantDetail.skuEditHint')
+          }
+          value={skuCode}
+          onChange={(e) => setSkuCode(e.target.value)}
+          required
+          maxLength={120}
+          disabled={update.isPending}
           inputClassName="sk-ident"
         />
         {fields.map((f) => (

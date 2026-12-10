@@ -151,6 +151,8 @@ export interface SellerVariantView {
 }
 
 export interface UpdateSellerVariantRequest {
+  /** Per-seller unique. Placed orders keep their snapshotted SKU. */
+  readonly skuCode?: string;
   readonly variantLabel?: string | null;
   readonly weightGrams?: number | null;
   readonly lengthCm?: number | null;
