@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/order-csv-import/services/staged-order-row.service.ts`, `apps/api/src/modules/order-csv-import/services/staged-order-bulk-fix.service.ts`, `apps/api/test/unit/staged-row-phone-normalise.spec.ts` (NEW), `apps/api/test/unit/staged-order-bulk-fix.spec.ts`, `docs/invariants/orders.md` — 2026-12-10 — a 10-digit Indian phone typed into a waiting CSV row is accepted as +91.
+- `apps/seller/src/lib/local-time.ts` (NEW), `apps/seller/src/app/(authed)/orders/_components/{orders-list-parts.tsx,csv-import-panel.tsx,import-page.css}`, `apps/seller/src/app/(authed)/orders/import/_components/order-import-detail.tsx`, `apps/seller/src/app/(authed)/products/_components/products-index.tsx`, `apps/seller/src/app/(authed)/orders/pending/_components/**`, `apps/seller/src/i18n/messages/orderPending.ts`, `apps/api/src/modules/order-csv-import/services/staged-order-bulk-fix.service.ts`, `packages/api-client/src/endpoints/seller-staged-bulk-fix.ts` — 2026-12-10 — client times in local time, upload time on waiting rows, stock-warning layout.
 
 ## Claimed by Claude Code
 
