@@ -46,7 +46,7 @@
   background: var(--blue-fill);
   box-shadow: 0 6px 16px -8px var(--blue-glow);
   transform: translateX(var(--bub-x, 0px));
-  transition: transform calc(320 * var(--d)) cubic-bezier(0.3, 1.2, 0.4, 1);
+  transition: transform calc(320 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1);
 }
 .mi-pg__page {
   position: relative;

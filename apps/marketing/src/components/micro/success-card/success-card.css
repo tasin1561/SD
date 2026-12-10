@@ -11,7 +11,7 @@
   color: var(--green-on-fill);
   text-align: center;
   box-shadow: 0 18px 40px -20px var(--green-glow);
-  animation: mi-ok-in calc(360 * var(--d)) cubic-bezier(0.3, 1.2, 0.4, 1) both;
+  animation: mi-ok-in calc(360 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 @keyframes mi-ok-in {
   from {

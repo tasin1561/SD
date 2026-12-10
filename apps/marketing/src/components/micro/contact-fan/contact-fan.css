@@ -62,7 +62,7 @@
   opacity: 0;
   transform: translate(var(--fx, 0), 1.5rem) scale(0.85);
   transition:
-    transform calc(320 * var(--d)) cubic-bezier(0.2, 1.1, 0.3, 1),
+    transform calc(320 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1),
     opacity calc(180 * var(--d));
   /* closing: the LAST item leaves first (reverse stagger) */
   transition-delay: calc((var(--n) - 1 - var(--i)) * 40 * var(--d));

@@ -2,10 +2,10 @@
 .mi-combo {
   position: relative;
 }
-.mi-combo[data-disabled] {
-  opacity: 0.55;
-}
 .mi-combo[data-disabled] .mi-tf__input {
+  /* Only the field dims. Its label and the hint under it ("pick a state
+     first") stay at full contrast, since they say why it is waiting. */
+  opacity: 0.55;
   cursor: not-allowed;
 }
 .mi-combo__chev {

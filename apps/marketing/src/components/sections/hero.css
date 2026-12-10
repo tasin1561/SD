@@ -77,11 +77,16 @@
   overflow-wrap: anywhere;
 }
 .hero__arrows {
-  background: var(--corridor-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  font-weight: 700;
+  display: inline-block;
+  width: 0.78em;
+  height: 0.78em;
+  vertical-align: -0.04em;
+  color: var(--saffron-fill);
+}
+.hero__arrows svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .hero__sub {
   margin: 0;
@@ -488,41 +493,40 @@
   font-size: 13px;
 }
 
-/* ── Trust row: 2 × 2 on a phone, one row of four from lg ─────────────── */
+/* ── Trust row (Impeccable pass, 2026-12-10) ─────────────────────────────
+   Facts read as a sentence, not a big-number/small-label stat strip (the
+   "hero metric" template). Each fact is its number in bold at body size,
+   then its words; they wrap as a list. */
 .hero__trust {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.5rem;
   margin: 0;
-}
-@media (min-width: 1024px) {
-  .hero__trust {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  max-width: 40rem;
 }
 .hero__stat {
-  display: grid;
-  gap: 0.1rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
   min-width: 0;
 }
 .hero__stat-n {
+  order: 0;
   margin: 0;
-  font-size: 22px;
+  font-size: 15px;
   font-weight: 800;
-  letter-spacing: -0.02em;
   color: var(--fg-strong);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .hero__stat-suffix {
-  font-size: 15px;
-  font-weight: 700;
-  margin-left: 0.1rem;
+  font-weight: 800;
 }
 .hero__stat-k {
-  font-size: 12px;
-  color: var(--fg-muted);
-  line-height: 1.3;
+  order: 1;
+  font-size: 14px;
+  color: var(--fg-body);
+  line-height: 1.4;
 }
 
 @media (prefers-reduced-motion: reduce) {

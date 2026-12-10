@@ -27,14 +27,14 @@ import './reseller-stores.css';
  * JS. Nothing here is conveyed by colour alone: every party is named.
  */
 const ICONS: Record<string, ReactNode> = {
-  terms: <Percent size={15} strokeWidth={2.5} />,
-  sees: <EyeOff size={15} strokeWidth={2.5} />,
-  does: <ListChecks size={15} strokeWidth={2.5} />,
-  disputes: <Scale size={15} strokeWidth={2.5} />,
-  brand: <BadgeCheck size={15} strokeWidth={2.5} />,
-  orders: <ShoppingCart size={15} strokeWidth={2.5} />,
-  wallet: <Wallet size={15} strokeWidth={2.5} />,
-  guard: <ShieldAlert size={15} strokeWidth={2.5} />,
+  terms: <Percent size={18} strokeWidth={2.25} />,
+  sees: <EyeOff size={18} strokeWidth={2.25} />,
+  does: <ListChecks size={18} strokeWidth={2.25} />,
+  disputes: <Scale size={18} strokeWidth={2.25} />,
+  brand: <BadgeCheck size={18} strokeWidth={2.25} />,
+  orders: <ShoppingCart size={18} strokeWidth={2.25} />,
+  wallet: <Wallet size={18} strokeWidth={2.25} />,
+  guard: <ShieldAlert size={18} strokeWidth={2.25} />,
 };
 
 /** Cards about the store take the violet; the seller's decisions take the blue. */

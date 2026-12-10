@@ -33,7 +33,7 @@
   d: path('M28 44q8 8 16 0');
 }
 .mi-mascot[data-mood='happy'] {
-  animation: mi-mascot-hop calc(500 * var(--d)) cubic-bezier(0.3, 1.4, 0.4, 1);
+  animation: mi-mascot-hop calc(500 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1);
 }
 @keyframes mi-mascot-hop {
   40% {

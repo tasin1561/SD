@@ -97,6 +97,7 @@ section[id],
   text-wrap: balance;
 }
 .sec-head__sub {
+  max-width: 36rem;
   font-size: 16px;
   line-height: 1.6;
   color: var(--fg-body);
@@ -237,6 +238,7 @@ section[id],
   box-shadow: var(--shadow-1);
 }
 .sec-note {
+  max-width: 40rem;
   font-size: 13px;
   color: var(--fg-muted);
 }

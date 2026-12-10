@@ -25,7 +25,7 @@ export default function PrivacyPage(): ReactElement {
     <>
       <Nav />
       <main id="main" className="min-h-screen bg-surface pb-24 pt-10">
-        <article className="mx-auto max-w-3xl px-5 sm:px-6">
+        <article className="mx-auto max-w-[40rem] px-5 sm:px-6">
           <div className="border-b border-line pb-7">
             <span className="mono-caps inline-flex items-center gap-2 rounded-sm border border-line bg-surface-band px-2.5 py-1.5 text-fg-muted">
               <span className="text-fg-strong">policy</span>

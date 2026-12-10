@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { ArrowLeftRight } from 'lucide-react';
 import { HeroClient } from '@/components/islands/hero-client';
 import { Odometer } from '@/components/micro/odometer';
 import { business } from '@/content/site';
@@ -24,7 +25,13 @@ export function Hero(): ReactElement {
           headline={
             <div className="hero__headline">
               <h1 id="hero-h1" className="hero__h1">
-                Bangladesh <span className="hero__arrows">⇄</span> India,
+                Bangladesh{' '}
+                {/* An authored icon in one solid corridor colour — not a
+                    Unicode glyph in gradient text (Impeccable pass). */}
+                <span className="hero__arrows" role="img" aria-label="to and from">
+                  <ArrowLeftRight strokeWidth={2.75} aria-hidden />
+                </span>{' '}
+                India,
                 <br />
                 door to door.
               </h1>

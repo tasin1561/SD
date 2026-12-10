@@ -50,7 +50,7 @@
     0 2px 6px rgba(0, 0, 0, 0.3),
     inset 0 1px 0 rgba(255, 255, 255, 0.5);
   transition:
-    transform calc(320 * var(--d)) cubic-bezier(0.3, 1.5, 0.4, 1),
+    transform calc(320 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1),
     background calc(220 * var(--d));
 }
 .mi-theme-sw[data-dark='true'] .mi-theme-sw__knob {

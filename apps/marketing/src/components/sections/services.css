@@ -85,6 +85,7 @@
   letter-spacing: -0.015em;
 }
 .who__body {
+  max-width: 36rem;
   font-size: 15.5px;
   line-height: 1.6;
   color: var(--fg-body);

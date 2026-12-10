@@ -59,21 +59,27 @@
   opacity: 0.55;
 }
 
-/* The eyebrow is the section heading's chip, reused: it already reads
-   from `--h-surface` / `--h` / `--h-text`, which the panel's own
-   `data-hue` sets, so it takes the panel's colour with no extra rule.
-   Its `justify-self: start` is a grid property and does nothing in this
-   flex panel — `align-items: flex-start` above is what holds it to its
-   own width. */
-.ie__eyebrow {
-  margin-bottom: 0.15rem;
+/* The direction icon sits beside the panel title, in the panel's hue.
+   No chip above the heading: its words only repeated the title. */
+.ie__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+.ie__ico {
+  flex: none;
+  display: inline-flex;
+  color: var(--h-text);
 }
 
-.ie__title,
+.ie__head,
 .ie__who {
   width: 100%;
 }
 .ie__title {
+  flex: 1;
+  min-width: 0;
   font-size: clamp(1.2rem, 2.2vw, 1.5rem);
   font-weight: 800;
   line-height: 1.2;
@@ -82,7 +88,7 @@
   text-wrap: balance;
 }
 /* Who the direction is for — one line, and the only sentence in the
-   panel set in the hue, so the eye pairs it with the chip above it. */
+   panel set in the hue, so the eye pairs it with the icon by the title. */
 .ie__who {
   font-size: 14.5px;
   line-height: 1.55;

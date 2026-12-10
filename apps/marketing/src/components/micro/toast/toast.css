@@ -37,7 +37,7 @@
     0 0 0 1px var(--t-glow),
     0 12px 32px -16px var(--t-glow);
   pointer-events: auto;
-  animation: mi-toast-in calc(320 * var(--d)) cubic-bezier(0.3, 1.2, 0.4, 1) both;
+  animation: mi-toast-in calc(320 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .mi-toast[data-tone='info'] {
   --t-fill: var(--blue-fill);

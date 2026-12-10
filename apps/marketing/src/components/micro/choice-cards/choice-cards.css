@@ -90,7 +90,7 @@
     background-color calc(180 * var(--d)),
     border-color calc(180 * var(--d)),
     color calc(180 * var(--d)),
-    transform calc(220 * var(--d)) cubic-bezier(0.3, 1.4, 0.4, 1);
+    transform calc(220 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1);
   transform: scale(0.85);
 }
 /* Selected: per-hue tokens through the card's --hue. */
@@ -174,5 +174,4 @@
 }
 .mi-choice__card[data-selected='true'] .mi-choice__helper {
   color: var(--c-text);
-  opacity: 0.85;
 }

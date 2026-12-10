@@ -121,7 +121,7 @@
   font-weight: 700;
   white-space: nowrap;
   transition:
-    transform calc(360 * var(--d)) cubic-bezier(0.2, 1.2, 0.3, 1),
+    transform calc(360 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1),
     opacity calc(200 * var(--d));
   transition-delay: calc(1300 * var(--d));
 }

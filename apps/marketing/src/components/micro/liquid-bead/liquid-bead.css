@@ -51,8 +51,8 @@
   background: var(--bead-color);
   box-shadow: 0 10px 22px -8px var(--bead-glow);
   transition:
-    transform calc(340 * var(--d)) cubic-bezier(0.3, 1.1, 0.3, 1),
-    width calc(340 * var(--d)) cubic-bezier(0.3, 1.1, 0.3, 1),
+    transform calc(340 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1),
+    width calc(340 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1),
     background-color calc(340 * var(--d));
 }
 .mi-bead--pill.is-moving .mi-bead__bead {
@@ -104,7 +104,7 @@
   width: 1.75rem;
   height: 1.75rem;
   transition:
-    transform calc(360 * var(--d)) cubic-bezier(0.3, 1.3, 0.3, 1),
+    transform calc(360 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1),
     color calc(240 * var(--d));
 }
 .mi-bead--icon .mi-bead__tab[aria-selected='true'] .mi-bead__ico {
@@ -123,7 +123,7 @@
   box-shadow: 0 8px 18px -6px var(--bead-glow);
   transform: translateX(calc(var(--bead-x) + var(--bead-w) / 2 - 1.375rem));
   transition:
-    transform calc(360 * var(--d)) cubic-bezier(0.3, 1.2, 0.3, 1),
+    transform calc(360 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1),
     background-color calc(300 * var(--d));
 }
 .mi-bead--icon .mi-bead__bead::after {

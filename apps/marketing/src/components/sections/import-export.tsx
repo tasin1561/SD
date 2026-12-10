@@ -80,14 +80,12 @@ export function ImportExport(): ReactElement {
                 className="ie__panel sec-card"
                 data-hue={p.hue}
               >
-                <span className="sec-head__eyebrow ie__eyebrow">
-                  <span className="sec-head__eyebrow-ico" aria-hidden>
-                    <PanelIcon size={14} />
+                <div className="ie__head">
+                  <span className="ie__ico" aria-hidden>
+                    <PanelIcon size={20} strokeWidth={2.25} />
                   </span>
-                  {p.eyebrow}
-                </span>
-
-                <h3 className="ie__title">{p.title}</h3>
+                  <h3 className="ie__title">{p.title}</h3>
+                </div>
                 <p className="ie__who">{p.who}</p>
 
                 <h4 className="ie__rows-h">{p.rowsHeading}</h4>

@@ -30,7 +30,11 @@
   position: relative;
   display: grid;
   align-content: start;
-  gap: 0.5rem;
+  /* Icon BESIDE the heading, not a tile stacked above it (Impeccable
+     pass: the icon-tile-over-h3 card is the generic feature-card shape). */
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem 0.6rem;
   min-width: 0;
   padding: 1.1rem;
   border: 1px solid var(--line);
@@ -74,12 +78,7 @@
 .rs__cardIco {
   display: grid;
   place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  border-radius: 0.65rem;
-  background: var(--h);
-  color: var(--h-on);
-  box-shadow: 0 0.4rem 1rem -0.5rem var(--h-glow);
+  color: var(--h-text);
   transition: transform 320ms var(--e);
 }
 .rs__cardT {
@@ -89,6 +88,7 @@
   color: var(--fg-strong);
 }
 .rs__cardL {
+  grid-column: 1 / -1;
   font-size: 13.5px;
   line-height: 1.55;
   color: var(--fg-body);

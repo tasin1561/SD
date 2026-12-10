@@ -108,7 +108,7 @@
   transform: scale(0.6);
   transition:
     opacity calc(180 * var(--d)),
-    transform calc(220 * var(--d)) cubic-bezier(0.3, 1.4, 0.4, 1);
+    transform calc(220 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1);
 }
 .mi-tf[data-status='error'] .mi-tf__status,
 .mi-tf[data-status='success'] .mi-tf__status {

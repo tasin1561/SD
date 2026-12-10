@@ -27,7 +27,7 @@
   font-size: 15.5px;
   line-height: 1.6;
   color: var(--fg-body);
-  max-width: 44rem;
+  max-width: 36rem;
 }
 .tour__stage {
   min-width: 0;

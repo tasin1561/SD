@@ -190,7 +190,7 @@
   height: 20px;
   border-radius: 9999px;
   background: #fff;
-  transition: transform calc(260 * var(--d)) cubic-bezier(0.3, 1.2, 0.3, 1);
+  transition: transform calc(260 * var(--d)) cubic-bezier(0.16, 1, 0.3, 1);
 }
 .mi-toggle input:checked ~ .mi-toggle__knob {
   transform: translateX(20px);

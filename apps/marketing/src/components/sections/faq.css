@@ -210,8 +210,9 @@
   animation: faqWell 420ms var(--e);
 }
 
-/* The inset well itself: a recessed panel, ruled down its left edge in
-   the category's hue. */
+/* The inset well itself: a recessed panel, tinted with the category's
+   hue. (Impeccable pass: no bar down one side of a rounded box — the hue
+   now lives in the full border and the tint.) */
 .faq__a {
   margin: 0 1rem 1rem calc(1rem + 2.25rem + 0.85rem);
   padding: 0.85rem 1rem;
@@ -220,9 +221,8 @@
   /* Recessed by SURFACE, not by a shadow: `--surface` sits below
      `--surface-2` in both themes, so the well reads as sunk into the card
      without a shadow colour that would have to be guessed per theme. */
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--h);
-  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--h) 28%, var(--line));
+  background: color-mix(in srgb, var(--h) 5%, var(--surface));
   font-size: 14.5px;
   line-height: 1.65;
   color: var(--fg-body);
