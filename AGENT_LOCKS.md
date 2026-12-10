@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-_None. Impeccable pass on skydrop.global merged (9e7a9019, 98c0bf25); claim released 2026-12-10._
+- `apps/api/src/modules/catalog-variant/**`, `apps/api/test/unit/catalog-variant-sku-rename.spec.ts` (NEW), `apps/seller/src/app/(authed)/products/[id]/variants/**`, `apps/seller/src/i18n/messages/variantDetail.ts`, `docs/invariants/catalog-inventory.md`, `docs/invariants/labels-scanning.md`, `apps/api/src/modules/assistant/knowledge/generated/**` — 2026-12-10 — client (and admin acting as the client) can edit a product's SKU; old stickers keep scanning.
 
 ## Claimed by Claude Code
 
