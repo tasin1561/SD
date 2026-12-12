@@ -90,6 +90,14 @@ export const orderPending = defineMessages({
   ],
   'orderPending.listTitle': ['Rows waiting', 'অপেক্ষায় থাকা সারি'],
   'orderPending.colUploaded': ['Uploaded', 'আপলোড'],
+  'orderPending.productsTitle': ['Products in this order', 'এই অর্ডারের পণ্য'],
+  'orderPending.notInCatalogue': ['Not in your catalogue', 'আপনার ক্যাটালগে নেই'],
+  'orderPending.notInCatalogueItem': [
+    '"{sku}" is not in your catalogue. Remove it, then add the right product below.',
+    '"{sku}" আপনার ক্যাটালগে নেই। এটি সরিয়ে নিচ থেকে সঠিক পণ্য যোগ করুন।',
+  ],
+  'orderPending.removeUnknown': ['Remove "{sku}"', '"{sku}" সরান'],
+  'orderPending.readingProducts': ['Finding the products…', 'পণ্য খোঁজা হচ্ছে…'],
   'orderPending.listInfo': [
     'One line per row your file could not turn into an order. Tap a row to open it and fix it. Tick rows to change, import or discard many at once.',
     'আপনার ফাইলের যে সারি থেকে অর্ডার তৈরি করা যায়নি, তার প্রতিটির জন্য একটি লাইন। সারিতে ট্যাপ করে খুলুন ও ঠিক করুন। একসাথে অনেকগুলো বদলাতে, ইমপোর্ট করতে বা বাদ দিতে সারি বেছে নিন।',

@@ -54,6 +54,7 @@ import { useBulkFixSummary, usePendingCompact } from '@/lib/pending-bulk-hooks';
 import { BulkFixPanel } from './bulk-fix-panel';
 import './pending.css';
 import { PendingTable } from './pending-table';
+import { RowProducts } from './row-products';
 import {
   fromBulkFix,
   fromSelection,
@@ -98,6 +99,9 @@ const FIELDS: ReadonlyArray<{ key: string; labelKey: MessageKey; hint?: string }
   { key: 'pinCode', labelKey: 'orderPending.fieldPin' },
   { key: 'codAmount', labelKey: 'orderPending.fieldCodAmount' },
 ];
+
+/** Shown in the product picker, not as text boxes. */
+const PRODUCT_KEYS = new Set(['productSku', 'quantity']);
 
 /**
  * One unimportable row, under its own band.
@@ -241,8 +245,17 @@ function RowCard({
             arrived fine are one press away. "Fine" is judged from the row
             as it was uploaded, never from what is being typed, so a field
             does not vanish under the finger. */}
+        {/* Products are picked as on the order form (2026-12-12): a SKU
+            cell typed by hand could hold one product only. */}
+        <RowProducts
+          cell={String(row.data['productSku'] ?? '')}
+          quantity={String(row.data['quantity'] ?? '')}
+          error={problemFor('productSku') ?? problemFor('quantity')}
+          onChange={(next) => setDraft((d) => ({ ...d, ...next }))}
+        />
+
         <div className="ord-grid-3 pend-fields" data-all={allFields ? 'true' : 'false'}>
-          {FIELDS.map((f) => {
+          {FIELDS.filter((f) => !PRODUCT_KEYS.has(f.key)).map((f) => {
             const problem = problemFor(f.key);
             return (
               <div

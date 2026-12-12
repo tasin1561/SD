@@ -45,6 +45,24 @@ describe('resolveSkuCell', () => {
   it('a product named twice is that product twice', () => {
     expect(resolveSkuCell('Coffee, Coffee', catalogue)).toEqual(new Map([['Coffee', 2]]));
   });
+  it('a part may carry its own count: "Blue Tea x2, Coffee"', () => {
+    expect(resolveSkuCell('Blue Tea x2, Coffee', catalogue)).toEqual(
+      new Map([
+        ['Blue Tea', 2],
+        ['Coffee', 1],
+      ]),
+    );
+    expect(resolveSkuCell('Coffee ×3', catalogue)).toEqual(new Map([['Coffee', 3]]));
+    expect(resolveSkuCell('Blue Tea*2, Coffee X 4', catalogue)).toEqual(
+      new Map([
+        ['Blue Tea', 2],
+        ['Coffee', 4],
+      ]),
+    );
+  });
+  it('a count on an unknown product still refuses the cell', () => {
+    expect(resolveSkuCell('Cofee x2, Blue Tea', catalogue)).toBeNull();
+  });
   it('one unknown part refuses the whole cell — nothing silently dropped', () => {
     expect(resolveSkuCell('Blue Tea, Cofee', catalogue)).toBeNull();
     expect(resolveSkuCell('Nothing', catalogue)).toBeNull();
@@ -73,6 +91,13 @@ describe('expandGroups', () => {
     expect(g!.lines).toEqual([
       { productSku: 'Blue Tea', quantity: 2 },
       { productSku: 'Coffee', quantity: 2 },
+    ]);
+  });
+  it("multiplies a part's own count by the row quantity", async () => {
+    const [g] = await expandGroups([group('Blue Tea x2, Coffee', 3)], lookup);
+    expect(g!.lines).toEqual([
+      { productSku: 'Blue Tea', quantity: 6 },
+      { productSku: 'Coffee', quantity: 3 },
     ]);
   });
   it('leaves a plain SKU, its price included, exactly as it was', async () => {

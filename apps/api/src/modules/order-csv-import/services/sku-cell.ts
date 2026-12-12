@@ -19,6 +19,12 @@ import type { CoercedOrderGroup, CoercedOrderLine } from './order-csv-parser.ser
  * 3. Otherwise nothing: the cell is refused by name as before, so a typo
  *    in one part is never silently dropped from the parcel.
  *
+ * A part may carry its own count, `Blue Tea x2, Coffee` (x, X, × or *):
+ * that product the row's quantity times two. This is what the waiting
+ * queue's product picker writes, so a row fixed there says exactly what
+ * the order form would place (2026-12-12). A part that is itself a SKU
+ * is never read as a count, so a SKU ending in "x2" stays that SKU.
+ *
  * The unit price of a combined cell cannot be split, so expanded lines
  * carry none; it is a readback figure only (ORD-9b), never the COD.
  */
@@ -31,14 +37,29 @@ export function skuCellParts(cell: string): string[] {
     .filter((p) => p !== '');
 }
 
-/** Every SKU worth looking up for these cells: each cell whole and its parts. */
+const COUNTED = /^(.*?)\s*[xX×*]\s*(\d{1,4})$/;
+
+/** `Blue Tea x2` → the SKU and its count; null when there is no count. */
+function counted(part: string): { sku: string; times: number } | null {
+  const m = COUNTED.exec(part);
+  if (m === null || m[1] === undefined || m[2] === undefined) return null;
+  const sku = m[1].trim();
+  const times = Number(m[2]);
+  return sku === '' || times < 1 ? null : { sku, times };
+}
+
+/** Every SKU worth looking up for these cells: each cell whole, its parts, and their counted bases. */
 export function skuLookupKeys(cells: Iterable<string>): string[] {
   const keys = new Set<string>();
   for (const raw of cells) {
     const cell = raw.trim();
     if (cell === '') continue;
     keys.add(cell);
-    for (const p of skuCellParts(cell)) keys.add(p);
+    for (const p of skuCellParts(cell)) {
+      keys.add(p);
+      const c = counted(p);
+      if (c !== null) keys.add(c.sku);
+    }
   }
   return [...keys];
 }
@@ -54,11 +75,13 @@ export function resolveSkuCell(
   const cell = raw.trim();
   if (cell === '') return null;
   if (known.has(cell)) return new Map([[cell, 1]]);
-  const parts = skuCellParts(cell);
-  if (parts.length < 2 || !parts.every((p) => known.has(p))) return null;
   const out = new Map<string, number>();
-  for (const p of parts) out.set(p, (out.get(p) ?? 0) + 1);
-  return out;
+  for (const p of skuCellParts(cell)) {
+    const c = known.has(p) ? { sku: p, times: 1 } : counted(p);
+    if (c === null || !known.has(c.sku)) return null;
+    out.set(c.sku, (out.get(c.sku) ?? 0) + c.times);
+  }
+  return out.size === 0 ? null : out;
 }
 
 /** A line whose cell lists several SKUs, as one line per SKU. */
@@ -74,7 +97,7 @@ export async function expandGroups(
   lookup: (skus: readonly string[]) => Promise<ReadonlySet<string>>,
 ): Promise<CoercedOrderGroup[]> {
   const cells = groups.flatMap((g) => g.lines.map((l) => l.productSku));
-  if (!cells.some((c) => c.includes(','))) return [...groups];
+  if (!cells.some((c) => c.includes(',') || COUNTED.test(c.trim()))) return [...groups];
   const known = await lookup(skuLookupKeys(cells));
   return groups.map((g) => ({ ...g, lines: g.lines.flatMap((l) => expandLine(l, known)) }));
 }
