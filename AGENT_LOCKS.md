@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/order-csv-import/services/**`, `apps/api/test/unit/order-csv-sku-cell.spec.ts` (NEW), `docs/invariants/orders.md`, `apps/api/src/modules/assistant/knowledge/generated/**` — 2026-12-12 — several products in one CSV SKU cell ("Blue Tea, Coffee") become one order with several lines.
+- `apps/api/src/modules/order-csv-import/services/**`, `apps/api/test/unit/order-csv-sku-cell.spec.ts` (NEW), `apps/api/test/unit/staged-order-row-import.spec.ts`, `apps/seller/src/i18n/messages/{csvColumns.ts,orderPending.ts}`, `apps/seller/src/app/(authed)/orders/pending/_components/**`, `docs/invariants/orders.md`, `apps/api/src/modules/assistant/knowledge/generated/**` — 2026-12-12 — several products in one CSV SKU cell ("Blue Tea, Coffee") become one order with several lines.
 
 ## Claimed by Claude Code
 
