@@ -9,6 +9,7 @@ import {
 import { AddressValidationService } from '../../order/services/address-validation.service';
 import { normalizeIndianPhone } from './order-csv-parser.service';
 import { StagedOrderRowService, type RowProblem } from './staged-order-row.service';
+import { knownSkus, resolveSkuCell, skuLookupKeys } from './sku-cell';
 
 /**
  * Fix one problem across many pending CSV rows at once.
@@ -568,9 +569,14 @@ export class StagedOrderBulkFixService {
     sellerId: string,
     skus: readonly string[],
   ): Promise<Map<string, boolean>> {
+    // A cell is fine when it is a SKU, or a list of them ("Blue Tea,
+    // Coffee" — one order with two lines, sku-cell.ts).
+    const cells = [...new Set(skus.map((s) => s.trim()).filter((s) => s !== ''))];
+    const known = await knownSkus(this.catalog, sellerId, skuLookupKeys(cells));
     const out = new Map<string, boolean>();
-    for (const sku of new Set(skus.filter((s) => s !== ''))) {
-      out.set(sku, (await this.catalog.getVariantBySku(sellerId, sku)) !== null);
+    for (const sku of skus) {
+      const cell = sku.trim();
+      if (cell !== '') out.set(sku, resolveSkuCell(cell, known) !== null);
     }
     return out;
   }

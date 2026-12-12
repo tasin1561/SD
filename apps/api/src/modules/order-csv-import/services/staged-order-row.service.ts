@@ -14,6 +14,7 @@ import {
   suggestSkusSafe,
   withSkuHint,
 } from '../../catalog-read/services/catalog-read.service';
+import { resolveSkuCell, skuLookupKeys } from './sku-cell';
 
 /**
  * The queue of CSV rows that could not become orders on their own.
@@ -186,22 +187,29 @@ export class StagedOrderRowService {
    * one it would refuse on next: a SKU this client does not have, with
    * the SKU they probably meant.
    */
+  /** Which of these strings are SKUs of this client. */
+  private async skusOf(sellerId: string, skus: readonly string[]): Promise<ReadonlySet<string>> {
+    if (skus.length === 0) return new Set();
+    return new Set(
+      (
+        await this.prisma.client.productVariant.findMany({
+          where: { sellerId, skuCode: { in: [...skus] }, deletedAt: null },
+          select: { skuCode: true },
+        })
+      ).map((r) => r.skuCode),
+    );
+  }
+
   private async recheck(sellerId: string, views: StagedRowView[]): Promise<StagedRowView[]> {
     if (views.length === 0) return views;
     const skuOf = (v: StagedRowView): string =>
       String((v.data as Record<string, unknown>)['productSku'] ?? '').trim();
     const wanted = [...new Set(views.map(skuOf).filter((s) => s !== ''))];
-    const found = new Set(
-      (
-        await this.prisma.client.productVariant.findMany({
-          where: { sellerId, skuCode: { in: wanted }, deletedAt: null },
-          select: { skuCode: true },
-        })
-      ).map((r) => r.skuCode),
-    );
+    const found = await this.skusOf(sellerId, skuLookupKeys(wanted));
     const hints = new Map<string, string>();
     for (const sku of wanted) {
-      if (found.has(sku)) continue;
+      // A SKU, or a list of them ("Blue Tea, Coffee", sku-cell.ts).
+      if (resolveSkuCell(sku, found) !== null) continue;
       hints.set(
         sku,
         withSkuHint(
@@ -281,16 +289,25 @@ export class StagedOrderRowService {
     }
 
     const str = (k: string): string => String(data[k] ?? '').trim();
-    const variant = await this.prisma.client.productVariant.findFirst({
-      where: { sellerId, skuCode: str('productSku'), deletedAt: null },
-      select: { id: true },
-    });
-    if (!variant) {
+    // One SKU, or several in one cell ("Blue Tea, Coffee"): one line
+    // each, all with the row's quantity (sku-cell.ts).
+    const cell = str('productSku');
+    const named = resolveSkuCell(cell, await this.skusOf(sellerId, skuLookupKeys([cell])));
+    if (named === null) {
       throw new BadRequestException({
         code: 'STAGED_ROW_SKU_NOT_FOUND',
-        message: `No variant with SKU "${str('productSku')}"`,
+        message: `No variant with SKU "${cell}"`,
       });
     }
+    const variants = await this.prisma.client.productVariant.findMany({
+      where: { sellerId, skuCode: { in: [...named.keys()] }, deletedAt: null },
+      select: { id: true, skuCode: true },
+    });
+    const idOf = new Map(variants.map((v) => [v.skuCode, v.id]));
+    const items = [...named].map(([sku, times]) => ({
+      variantId: idOf.get(sku) as string,
+      quantity: Number(data['quantity']) * times,
+    }));
 
     const codRaw = data['codAmount'];
     const cod =
@@ -313,7 +330,7 @@ export class StagedOrderRowService {
         ...(str('addressLine2') ? { recipientAddressLine2: str('addressLine2') } : {}),
         ...(str('landmark') ? { recipientLandmark: str('landmark') } : {}),
         ...(str('customerEmail') ? { recipientEmail: str('customerEmail') } : {}),
-        items: [{ variantId: variant.id, quantity: Number(data['quantity']) }],
+        items,
         // Pressing import on a row the queue has already told them is a
         // suspected duplicate IS the acknowledgement.
         ...(row.status === StagedRowStatus.DUPLICATE_SUSPECTED

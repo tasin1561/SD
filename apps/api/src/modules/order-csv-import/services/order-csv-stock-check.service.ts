@@ -4,6 +4,7 @@ import { StockAvailabilityService } from '../../inventory-shared/stock-availabil
 import { WarehouseResolverService } from '../../inventory-shared/warehouse-resolver.service';
 import { SettingsResolverService } from '../../settings/services/settings-resolver.service';
 import type { CoercedOrderGroup } from './order-csv-parser.service';
+import { expandGroups, knownSkus } from './sku-cell';
 
 /** `inventory.early_reservation_enabled` — "Book Stock At Order Placement". */
 export const EARLY_RESERVATION_KEY = 'inventory.early_reservation_enabled';
@@ -130,7 +131,11 @@ export class OrderCsvStockCheckService {
   ): Promise<OrderCsvStockCheck | null> {
     try {
       const demandBySku = new Map<string, number>();
-      for (const g of groups) {
+      // A "Blue Tea, Coffee" cell is a claim on BOTH piles (sku-cell.ts).
+      const expanded = await expandGroups(groups, (skus) =>
+        knownSkus(this.catalog, sellerId, skus),
+      );
+      for (const g of expanded) {
         for (const line of g.lines) {
           const sku = line.productSku.trim();
           if (sku === '' || !Number.isFinite(line.quantity) || line.quantity <= 0) continue;

@@ -28,6 +28,7 @@ import type { UpdateOrderDto } from '../../order/dto/update-order.dto';
 import { OrderCsvParserService, type CoercedOrderGroup } from './order-csv-parser.service';
 import type { OrderCsvField } from '../order-csv-fields';
 import { orderErrorReportKeyFor, xlsxReportKeyFor } from '../order-csv-key';
+import { expandGroups, knownSkus } from './sku-cell';
 
 interface ErrorRow {
   rowNumber: number;
@@ -179,7 +180,13 @@ export class OrderCsvImportProcessorService {
       two-item order by repeating `*Sale Order Number`, and that is the
       file sellers already have.
     */
-    const { groups, rowErrors } = this.parser.groupRows(parsed.rows, mapping);
+    const grouped = this.parser.groupRows(parsed.rows, mapping);
+    const rowErrors = grouped.rowErrors;
+    // "Blue Tea, Coffee" in one SKU cell is two lines of one order
+    // (owner, 2026-12-12; sku-cell.ts says exactly when).
+    const groups = await expandGroups(grouped.groups, (skus) =>
+      knownSkus(this.catalog, sellerId, skus),
+    );
     // Orders this upload already created or patched. Several groups may
     // share a reference (owner 2026-11-19); one must never be matched to,
     // and so patch, an order a sibling group just placed.
