@@ -108,6 +108,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
       };
     }
 
+    // The rest of body-parser's errors are the CALLER's doing too, and
+    // carry their own 4xx: a client that hung up before its body
+    // arrived (`request.aborted`), a body that is not the JSON it says
+    // (`entity.parse.failed`), an unknown charset. As a 500 they went on
+    // the system-issues board, where "a courier's webhook dropped its
+    // connection" read as our endpoint failing (2026-12-17).
+    const client = bodyParserClientError(exception);
+    if (client !== null) {
+      return {
+        status: client.status,
+        body: { code: client.code, message: client.message, requestId },
+      };
+    }
+
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
       body: {
@@ -161,4 +175,29 @@ function isPayloadTooLarge(e: unknown): boolean {
   if (typeof e !== 'object' || e === null) return false;
   const err = e as { type?: unknown; status?: unknown; statusCode?: unknown };
   return err.type === 'entity.too.large' || err.status === 413 || err.statusCode === 413;
+}
+
+/**
+ * A body-parser / raw-body error that is the caller's fault: it has a
+ * string `type` and a 4xx `status` of its own. Not an HttpException.
+ */
+export function bodyParserClientError(
+  e: unknown,
+): { status: number; code: string; message: string } | null {
+  if (typeof e !== 'object' || e === null) return null;
+  const err = e as { type?: unknown; status?: unknown; statusCode?: unknown };
+  const status = typeof err.status === 'number' ? err.status : err.statusCode;
+  if (typeof err.type !== 'string' || typeof status !== 'number') return null;
+  if (status < 400 || status >= 500) return null;
+  if (err.type === 'request.aborted') {
+    return {
+      status,
+      code: 'REQUEST_ABORTED',
+      message: 'The connection closed before the request body arrived',
+    };
+  }
+  if (err.type === 'entity.parse.failed') {
+    return { status, code: 'MALFORMED_BODY', message: 'The request body could not be parsed' };
+  }
+  return { status, code: defaultCodeFor(status), message: 'Request body was refused' };
 }
