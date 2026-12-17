@@ -36,6 +36,8 @@ function make(opts: {
   status?: { label: string | null; standing: string } | null;
   cancelOk?: boolean;
   booking?: AnyArgs;
+  /** The courier wallet's balance; undefined = no wallet / unreadable. */
+  wallet?: number;
 }) {
   const steps: string[] = [];
   const row = shipment(opts.row);
@@ -97,6 +99,7 @@ function make(opts: {
     { log: jest.fn() } as never,
     {
       pickupSchedulesPerParcel: (c: string) => c === 'shiprocket',
+      readWalletBalance: jest.fn(async () => opts.wallet ?? null),
       readParcelStatus: jest.fn(async () =>
         opts.status === undefined
           ? { label: 'PICKUP EXCEPTION', standing: 'NEEDS_REBOOK' }
@@ -164,6 +167,29 @@ describe('ParcelRebookService', () => {
     await svc.rebook({ shipmentId: OLD, courierCompanyId: null, staffId: 's', ctx });
     expect(cancelWithCourier).not.toHaveBeenCalled();
     expect(steps[0]).toBe('record-their-cancel');
+  });
+
+  it('an empty wallet refuses BEFORE the old waybill is cancelled (2026-12-17)', async () => {
+    const { svc, steps, cancelWithCourier } = make({ wallet: 35.36 });
+    await expect(
+      svc.rebook({ shipmentId: OLD, courierCompanyId: 7, staffId: 's', ctx }),
+    ).rejects.toMatchObject({ response: { code: 'REBOOK_WALLET_TOO_LOW' } });
+    expect(cancelWithCourier).not.toHaveBeenCalled();
+    expect(steps).toEqual([]);
+  });
+
+  it('the preview says the wallet is too low and offers no carriers', async () => {
+    const { svc } = make({ wallet: 35.36 });
+    const p = await svc.preview(OLD);
+    expect(p.canRebook).toBe(false);
+    expect(p.refusal).toMatch(/too little for a new booking/);
+    expect(p.options).toEqual([]);
+  });
+
+  it('a funded wallet rebooks as before', async () => {
+    const { svc, steps } = make({ wallet: 5000 });
+    await svc.rebook({ shipmentId: OLD, courierCompanyId: 7, staffId: 's', ctx });
+    expect(steps[0]).toBe('cancel');
   });
 
   it('refuses when the courier already has the parcel — that would be a return', async () => {

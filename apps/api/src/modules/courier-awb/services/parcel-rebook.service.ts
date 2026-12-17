@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ActorType, OrderStatus, ShipmentStatus, SupersedeReason } from '@skydrop/db';
+import { REDRIVE_MIN_BALANCE_INR } from './awb-wallet-redrive.service';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../../auth-common/services/audit-log.service';
 import type { ClientInfoPayload } from '../../../common/decorators/client-info.decorator';
@@ -115,7 +116,7 @@ export class ParcelRebookService {
       codAmountInr: s.codAmountInr === null ? null : s.codAmountInr.toFixed(2),
     };
     let courierStatus: string | null = null;
-    let refusal = this.staticRefusal(s);
+    let refusal = this.staticRefusal(s) ?? (await this.walletRefusal(s));
     if (refusal === null && s.awbNumber !== null) {
       const read = await this.readStatus(s);
       courierStatus = read?.label ?? null;
@@ -137,6 +138,11 @@ export class ParcelRebookService {
     };
     const fixed = this.staticRefusal(s);
     if (fixed !== null) refuse('REBOOK_REFUSED', fixed);
+    // BEFORE anything is cancelled (2026-12-17): five parcels lost their
+    // waybill to a rebook whose new booking the empty wallet then
+    // refused, leaving them with no waybill at all.
+    const wallet = await this.walletRefusal(s);
+    if (wallet !== null) refuse('REBOOK_WALLET_TOO_LOW', wallet);
 
     // ── A replacement whose booking did not finish: book it, nothing else.
     let replacementId: string;
@@ -350,6 +356,27 @@ export class ParcelRebookService {
       return 'This parcel has no waybill yet — it books through the normal AWB path, not a rebook.';
     }
     return null;
+  }
+
+  /**
+   * A rebook CANCELS the old waybill and then books a new one, and a
+   * prepaid courier with an empty wallet refuses the new one. So the
+   * wallet is read first, and below what a booking costs nothing is
+   * touched (owner, 2026-12-17). An unreadable balance or a courier with
+   * no wallet is no reason to refuse: the booking itself is the judge.
+   */
+  private async walletRefusal(
+    s: Awaited<ReturnType<ParcelRebookService['load']>>,
+  ): Promise<string | null> {
+    if (s.courierAccountId === null) return null;
+    const balance = await this.opsDispatch
+      .readWalletBalance(s.courierCode, s.courierAccountId)
+      .catch(() => null);
+    if (balance === null || balance >= REDRIVE_MIN_BALANCE_INR) return null;
+    return (
+      `The ${s.courierCode} wallet has ₹${balance.toFixed(2)}, too little for a new booking. ` +
+      'Top it up first and record it on the courier wallet screen; nothing was changed, the old waybill is still live.'
+    );
   }
 
   private async readStatus(
