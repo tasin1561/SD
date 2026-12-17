@@ -16,6 +16,8 @@ import { AwbGenerationJobService } from './services/awb-generation-job.service';
 import { AwbGenerationQueue } from './queue/awb-generation.queue';
 import { AwbGenerationWorker } from './queue/awb-generation.worker';
 import { CourierDecisionSweepWorker } from './queue/courier-decision-sweep.worker';
+import { AwbWalletRedriveWorker } from './queue/awb-wallet-redrive.worker';
+import { AwbWalletRedriveService } from './services/awb-wallet-redrive.service';
 import { OrderConfirmedAwbListener } from './services/order-confirmed-awb-listener.service';
 import { CourierDecisionService } from './services/courier-decision.service';
 import { AdminCourierDecisionController } from './controllers/admin-courier-decision.controller';
@@ -82,6 +84,9 @@ import { AdminParcelRebookController } from './controllers/admin-parcel-rebook.c
     AwbGenerationQueue,
     AwbGenerationWorker,
     CourierDecisionSweepWorker,
+    // A top-up books the parcels that waited on the wallet (2026-12-17).
+    AwbWalletRedriveService,
+    AwbWalletRedriveWorker,
     OrderConfirmedAwbListener,
   ],
   exports: [
