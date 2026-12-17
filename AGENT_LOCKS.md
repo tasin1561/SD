@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-_None. AWB wallet re-drive merged (95c59ac1); claim released 2026-12-17._
+- `apps/api/src/modules/courier-awb/services/parcel-rebook.service.ts`, `apps/api/test/unit/parcel-rebook*.spec.ts`, `docs/invariants/couriers.md`, `apps/api/src/modules/assistant/knowledge/generated/**` — 2026-12-17 — Rebook refuses while the courier wallet cannot pay, before it cancels anything.
 
 ## Claimed by Claude Code
 
