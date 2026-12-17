@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/common/filters/all-exceptions.filter.ts`, `apps/api/test/unit/all-exceptions-client-errors.spec.ts` (NEW) — 2026-12-17 — a client that hangs up mid-request is a 400, not a system issue.
+_None. Client-error filter fix merged (2b335437); claim released 2026-12-17._
 
 ## Claimed by Claude Code
 
