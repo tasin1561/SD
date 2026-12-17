@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-_None. Client-error filter fix merged (2b335437); claim released 2026-12-17._
+- `apps/api/src/modules/courier-awb/{services/awb-wallet-redrive.service.ts,queue/awb-wallet-redrive.worker.ts,courier-awb.module.ts}` (2 NEW), `apps/api/test/unit/awb-wallet-redrive.spec.ts` (NEW), `docs/invariants/couriers.md`, `apps/api/src/modules/assistant/knowledge/generated/**` — 2026-12-17 — a topped-up courier wallet books the parcels that waited on it within minutes.
 
 ## Claimed by Claude Code
 
