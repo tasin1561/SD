@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/courier-shiprocket/services/{shiprocket-client.service.ts,shiprocket-address.ts}` (1 NEW), `apps/api/test/unit/shiprocket-address-fit.spec.ts` (NEW), `docs/invariants/couriers.md`, `apps/api/src/modules/assistant/knowledge/generated/**` — 2026-12-18 — Shiprocket's 190-character address limit no longer refuses a parcel.
+- `apps/api/src/modules/courier-shiprocket/services/{shiprocket-client.service.ts,shiprocket-pickup-status.ts}`, `apps/api/test/unit/{shiprocket-client.service.spec.ts,shiprocket-pickup-status.spec.ts}`, `docs/invariants/couriers.md`, `apps/api/src/modules/assistant/knowledge/generated/**` — 2026-12-18 — a waiting Shiprocket parcel's status is read from their tracking answer when the details code is unknown (no more "Status unreadable" re-asks). Address fit merged (0ec25b0b).
 
 ## Claimed by Claude Code
 
