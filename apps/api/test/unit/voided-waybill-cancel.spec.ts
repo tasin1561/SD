@@ -90,7 +90,10 @@ describe('VoidedWaybillCancelService', () => {
       awbNumber: { not: null },
       isManualCourier: false,
       courierCancelledAt: null,
-      deletedAt: { not: null, lte: new Date(NOW.getTime() - AUTO_CANCEL_GRACE_MS) },
+      OR: [
+        { deletedAt: { lte: new Date(NOW.getTime() - AUTO_CANCEL_GRACE_MS) } },
+        { deletedAt: null, updatedAt: { lte: new Date(NOW.getTime() - AUTO_CANCEL_GRACE_MS) } },
+      ],
       ...NEVER_SCANNED,
     });
     expect(args.take).toBe(AUTO_CANCEL_BATCH);

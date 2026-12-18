@@ -83,13 +83,17 @@ export class VoidedWaybillCancelService {
       return { enabled: false, cancelled: 0, failed: 0, skipped: 0 };
     }
 
+    const cutoff = new Date(now.getTime() - AUTO_CANCEL_GRACE_MS);
     const rows = await this.prisma.client.shipment.findMany({
       where: {
         status: ShipmentStatus.CANCELLED,
         awbNumber: { not: null },
         isManualCourier: false,
         courierCancelledAt: null,
-        deletedAt: { not: null, lte: new Date(now.getTime() - AUTO_CANCEL_GRACE_MS) },
+        // Aged from the void. Some voided shipments carry no `deletedAt`
+        // (the live-waybill issue reads `updatedAt` for those too), and
+        // requiring one skipped all ten waiting on 18 Dec.
+        OR: [{ deletedAt: { lte: cutoff } }, { deletedAt: null, updatedAt: { lte: cutoff } }],
         // No sign the courier ever had it (see the class comment).
         ...NEVER_SCANNED,
       },
@@ -101,7 +105,7 @@ export class VoidedWaybillCancelService {
         courierShipmentId: true,
         pickedUpByCourierAt: true,
       },
-      orderBy: { deletedAt: 'asc' },
+      orderBy: { updatedAt: 'asc' },
       take: AUTO_CANCEL_BATCH,
     });
 
