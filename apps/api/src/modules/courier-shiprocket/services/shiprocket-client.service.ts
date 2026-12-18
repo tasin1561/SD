@@ -1057,16 +1057,61 @@ export class ShiprocketClientService {
         courierAccountId,
       });
       const d = res.data ?? {};
-      return (
+      const label =
         shiprocketStatusLabel(d.status) ??
         shiprocketStatusLabel(d.shipment_status) ??
-        shiprocketStatusLabel(d.status_code)
-      );
+        shiprocketStatusLabel(d.status_code);
+      if (label !== null) return label;
+      // UNREADABLE FALLBACK (2026-12-18). The shipment-details answer
+      // carries a numeric code for most parcels already on the road
+      // (undelivered, at the destination hub, ...) that is not in our
+      // short code list, so 16 of 64 waiting parcels showed "Status
+      // unreadable" and were re-asked for a pickup every day, each one
+      // refused. Their tracking answer for the same shipment carries the
+      // printed status as text, which is read instead.
+      return await this.fetchTrackedStatus(courierShipmentId, courierAccountId);
     } catch (err) {
       this.logger.warn(
         { courierShipmentId, err: err instanceof Error ? err.message : String(err) },
         'Shiprocket shipment status read failed; the pickup will be asked for anyway',
       );
+      return null;
+    }
+  }
+
+  /**
+   * The parcel's current status as their tracking answer prints it, or
+   * null. Read-only. Their answer is either `{ tracking_data }` or keyed
+   * by the shipment id (`{ "<id>": { tracking_data } }`); both are read.
+   */
+  private async fetchTrackedStatus(
+    courierShipmentId: string,
+    courierAccountId: string,
+  ): Promise<string | null> {
+    try {
+      const res = await this.http.request<
+        ShiprocketTrackingResponse | Record<string, ShiprocketTrackingResponse>
+      >({
+        method: 'GET',
+        path: `/v1/external/courier/track/shipment/${encodeURIComponent(courierShipmentId)}`,
+        actor: this.actor(),
+        courierAccountId,
+      });
+      const tracked: ShiprocketTrackingResponse | undefined =
+        'tracking_data' in res
+          ? (res as ShiprocketTrackingResponse)
+          : Object.values(res as Record<string, ShiprocketTrackingResponse>).find(
+              (v) => v !== null && typeof v === 'object' && 'tracking_data' in v,
+            );
+      const t = tracked?.tracking_data;
+      if (t === undefined) return null;
+      const latest = t.shipment_track_activities?.[0];
+      return (
+        shiprocketStatusLabel(t.shipment_track?.[0]?.current_status) ??
+        shiprocketStatusLabel(latest?.['sr-status-label']) ??
+        shiprocketStatusLabel(t.shipment_status)
+      );
+    } catch {
       return null;
     }
   }

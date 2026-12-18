@@ -20,6 +20,10 @@ describe('shiprocketPickupStanding', () => {
     ['IN TRANSIT', 'COLLECTED'],
     ['DELIVERED', 'COLLECTED'],
     ['RTO INITIATED', 'COLLECTED'],
+    ['UNDELIVERED', 'COLLECTED'],
+    ['REACHED AT DESTINATION HUB', 'COLLECTED'],
+    ['MISROUTED', 'COLLECTED'],
+    ['RTO NDR', 'COLLECTED'],
     ['SOMETHING NEW', 'UNKNOWN'],
   ])('%s → %s', (label, standing) => {
     expect(shiprocketPickupStanding(label)).toBe(standing);

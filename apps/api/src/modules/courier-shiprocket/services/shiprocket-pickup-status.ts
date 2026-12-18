@@ -91,7 +91,14 @@ export function shiprocketPickupStanding(label: string | null): ShiprocketPickup
     s.includes('DELIVER') ||
     s.includes('RTO') ||
     s.includes('LOST') ||
-    s.includes('DAMAGED')
+    s.includes('DAMAGED') ||
+    // Printed by their tracking answer for parcels long past pickup
+    // (2026-12-18), now that it is read when the details code is unknown.
+    s.includes('DESTINATION HUB') ||
+    s.includes('MISROUTED') ||
+    s.includes('DESTROYED') ||
+    s.includes('UNTRACEABLE') ||
+    /\bNDR\b/.test(s)
   ) {
     return 'COLLECTED';
   }

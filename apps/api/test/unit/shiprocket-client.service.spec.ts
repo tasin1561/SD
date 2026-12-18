@@ -470,3 +470,51 @@ describe('ShiprocketClientService — RS-10 reseller_name', () => {
     expect(store).toEqual(plain);
   });
 });
+
+describe('ShiprocketClientService.fetchShipmentStatus — unreadable fallback', () => {
+  it('uses the shipment-details label when it is readable, without a second call', async () => {
+    const { svc, calls } = makeSut({
+      responses: { '/v1/external/shipments/': { data: { status: 'OUT FOR PICKUP' } } },
+    });
+    await expect(svc.fetchShipmentStatus('777', 'acc')).resolves.toBe('OUT FOR PICKUP');
+    expect(calls.map((c) => c.path)).toEqual(['/v1/external/shipments/777']);
+  });
+
+  it('falls back to the tracking answer when the details carry an unknown code', async () => {
+    const { svc, calls } = makeSut({
+      responses: {
+        '/v1/external/shipments/': { data: { status: 21 } },
+        '/courier/track/shipment/': {
+          tracking_data: { shipment_track: [{ current_status: 'Undelivered' }] },
+        },
+      },
+    });
+    await expect(svc.fetchShipmentStatus('777', 'acc')).resolves.toBe('UNDELIVERED');
+    expect(calls.map((c) => c.path)).toEqual([
+      '/v1/external/shipments/777',
+      '/v1/external/courier/track/shipment/777',
+    ]);
+  });
+
+  it('reads a tracking answer keyed by the shipment id', async () => {
+    const { svc } = makeSut({
+      responses: {
+        '/v1/external/shipments/': { data: {} },
+        '/courier/track/shipment/': {
+          '777': {
+            tracking_data: { shipment_track: [{ current_status: 'Reached at Destination Hub' }] },
+          },
+        },
+      },
+    });
+    await expect(svc.fetchShipmentStatus('777', 'acc')).resolves.toBe('REACHED AT DESTINATION HUB');
+  });
+
+  it('stays null (asks anyway) when the tracking read fails too', async () => {
+    const { svc } = makeSut({
+      responses: { '/v1/external/shipments/': { data: { status: 99 } } },
+      throwOn: '/courier/track/shipment/',
+    });
+    await expect(svc.fetchShipmentStatus('777', 'acc')).resolves.toBeNull();
+  });
+});
