@@ -222,6 +222,7 @@ export const rest = defineMessages({
     'কুরিয়ারকে পাওয়া যায়নি',
   ],
   'manualPlacementManualPlacementIndex.replacedByHand': ['Replaced by hand', 'হাতে প্রতিস্থাপিত'],
+  'manualPlacementManualPlacementIndex.sentByHand': ['Sent here by hand', 'হাতে এখানে পাঠানো'],
   'manualPlacementManualPlacementIndex.reasonNotRecorded': [
     'Reason not recorded',
     'কারণ রেকর্ড নেই',

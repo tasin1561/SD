@@ -77,7 +77,11 @@ function waitTone(hours: number): AgeTone {
  * shipment with nothing retired behind it, where there is no code at
  * all.
  */
-function reasonLabel(t: Translate<MessageKey>, code: SupersedeReasonCode | null): string {
+function reasonLabel(
+  t: Translate<MessageKey>,
+  code: SupersedeReasonCode | null,
+  said: string | null,
+): string {
   switch (code) {
     case 'NON_SERVICEABLE':
       return t('manualPlacementManualPlacementIndex.addressNotServed');
@@ -88,7 +92,11 @@ function reasonLabel(t: Translate<MessageKey>, code: SupersedeReasonCode | null)
     case 'MANUAL_REPLACEMENT':
       return t('manualPlacementManualPlacementIndex.replacedByHand');
     case null:
-      return t('manualPlacementManualPlacementIndex.reasonNotRecorded');
+      // No refusal behind it: someone (or a job) moved it here, and the
+      // order event's words sit underneath (2026-12-18).
+      return said !== null
+        ? t('manualPlacementManualPlacementIndex.sentByHand')
+        : t('manualPlacementManualPlacementIndex.reasonNotRecorded');
     default: {
       const never: never = code;
       return never;
@@ -113,7 +121,7 @@ function Row({ row }: { row: ManualPlacementQueueRow }): ReactElement {
       </Td>
       <Td>{row.codAmountInr === null ? '—' : <Money amount={row.codAmountInr} />}</Td>
       <Td>
-        <span className="oo-strong">{reasonLabel(t, row.reasonCode)}</span>
+        <span className="oo-strong">{reasonLabel(t, row.reasonCode, row.reason)}</span>
         {/* The courier's own sentence, verbatim. A paraphrase of
             "[ER0005] suspicious order/consignee" loses the only part
             that tells an operator what to actually check. */}

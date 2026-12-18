@@ -32,6 +32,7 @@ function makeService(opts: {
   reservations?: Res[];
   auditError?: string | null;
   retiredReason?: string | null;
+  moves?: Array<{ orderId: string; description: string | null; actorType: string | null }>;
 }) {
   const findMany = jest.fn(async (_args: { where: unknown }) => opts.links ?? [link()]);
   const auditFindMany = jest.fn(async () =>
@@ -53,6 +54,7 @@ function makeService(opts: {
     orderShipment: { findMany },
     auditLog: { findMany: auditFindMany },
     shipment: { findMany: shipmentFindMany },
+    orderEvent: { findMany: jest.fn(async () => opts.moves ?? []) },
   };
   const reservations = {
     listActiveForOrderWithLocations: jest.fn(
@@ -101,6 +103,31 @@ describe('ManualPlacementQueueService.list', () => {
 
     expect(row?.reason).toContain('ER0005');
     expect(row?.reasonCode).toBe('awb_rejected');
+  });
+
+  it('explains a parcel sent here by hand from its order event', async () => {
+    const byHand = link({
+      shipment: {
+        shipmentNumber: 'SH-2026-09-000013',
+        createdAt: new Date('2026-09-02T09:00:00Z'),
+        destCity: 'Bangalore',
+        destPostalCode: '560001',
+        supersedesShipmentId: null,
+      },
+    });
+    const withNote = makeService({
+      links: [byHand],
+      moves: [{ orderId: 'o-1', description: 'No courier serves 742410', actorType: 'STAFF' }],
+    });
+    expect((await withNote.svc.list(NOW))[0]?.reason).toBe('No courier serves 742410');
+
+    const noNote = makeService({
+      links: [byHand],
+      moves: [{ orderId: 'o-1', description: null, actorType: 'STAFF' }],
+    });
+    expect((await noNote.svc.list(NOW))[0]?.reason).toBe(
+      'Sent to manual placement by a staff member.',
+    );
   });
 
   it('says whether the parcel still needs picking', async () => {

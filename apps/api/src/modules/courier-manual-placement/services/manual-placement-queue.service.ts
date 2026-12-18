@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { OrderStatus, ShipmentStatus } from '@skydrop/db';
+import { ActorType, OrderStatus, ShipmentStatus } from '@skydrop/db';
 
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { StockReservationService } from '../../inventory-stock/services/stock-reservation.service';
@@ -132,6 +132,27 @@ export class ManualPlacementQueueService {
       const meta = a.metadata as { error?: unknown } | null;
       const err = typeof meta?.error === 'string' ? meta.error : null;
       if (err !== null) errorByOrder.set(a.entityId, err);
+    }
+
+    // A parcel sent here BY HAND (Courier decisions, the order page) has
+    // no courier refusal and no retired shipment, so it read "Reason not
+    // recorded" (SD-2026-26-001841, 2026-12-18). The order event that
+    // moved it here carries what the person or job said; read that.
+    const unexplained = orderIds.filter((id) => !errorByOrder.has(id));
+    if (unexplained.length > 0) {
+      const moves = await this.prisma.client.orderEvent.findMany({
+        where: { orderId: { in: unexplained }, toStatus: OrderStatus.PENDING_MANUAL_PLACEMENT },
+        select: { orderId: true, description: true, actorType: true },
+        orderBy: { createdAt: 'desc' },
+      });
+      for (const m of moves) {
+        if (errorByOrder.has(m.orderId)) continue;
+        const said = m.description?.trim() ?? '';
+        if (said !== '') errorByOrder.set(m.orderId, said);
+        else if (m.actorType === ActorType.STAFF) {
+          errorByOrder.set(m.orderId, 'Sent to manual placement by a staff member.');
+        }
+      }
     }
 
     const retiredIds = links
