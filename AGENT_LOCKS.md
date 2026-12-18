@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-_None. Courier wallet live balances merged (f36aa558); claim released 2026-12-18._
+- `apps/api/src/modules/courier-shiprocket/services/{shiprocket-client.service.ts,shiprocket-address.ts}` (1 NEW), `apps/api/test/unit/shiprocket-address-fit.spec.ts` (NEW), `docs/invariants/couriers.md`, `apps/api/src/modules/assistant/knowledge/generated/**` — 2026-12-18 — Shiprocket's 190-character address limit no longer refuses a parcel.
 
 ## Claimed by Claude Code
 
