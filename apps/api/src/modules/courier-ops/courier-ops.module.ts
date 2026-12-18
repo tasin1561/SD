@@ -16,6 +16,8 @@ import { CourierShipmentInsightService } from './services/courier-shipment-insig
 import { ShipmentCourierContextService } from './services/shipment-courier-context.service';
 import { ParcelPickupCheckQueue } from './queue/parcel-pickup-check.queue';
 import { ParcelPickupCheckWorker } from './queue/parcel-pickup-check.worker';
+import { VoidedWaybillCancelWorker } from './queue/voided-waybill-cancel.worker';
+import { VoidedWaybillCancelService } from './services/voided-waybill-cancel.service';
 
 /**
  * courier-ops — the orchestration layer over the Delhivery adapter.
@@ -54,6 +56,9 @@ import { ParcelPickupCheckWorker } from './queue/parcel-pickup-check.worker';
     // name the ones nobody is coming for (CourierPickupService.checkWaitingParcels).
     ParcelPickupCheckQueue,
     ParcelPickupCheckWorker,
+    // Every 10 min: a cancelled order's waybill is cancelled with the courier (owner, 2026-12-18).
+    VoidedWaybillCancelService,
+    VoidedWaybillCancelWorker,
     StaffJwtGuard,
   ],
   // The ONE export, and it is deliberate. `delivery-action` turns a

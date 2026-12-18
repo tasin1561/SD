@@ -1401,8 +1401,10 @@ export class OrderAttentionService {
           `${ship.courierCode}. The courier charged it when it was booked at confirmation and ` +
           'credits it back only once it is cancelled with them — until then it is money on the ' +
           'courier account, and a live waybill can still be collected.\n\n' +
-          'Open the order, expand the courier panel on the voided shipment and cancel the waybill. ' +
-          'This clears itself once the courier accepts. Nothing here calls the courier on its own.',
+          'Skydrop cancels it with the courier automatically every 10 minutes; still open means ' +
+          'that cancel did not go through (courier refused, live writes off, or the courier says it ' +
+          'already has the parcel). Open the order, expand the courier panel on the voided shipment ' +
+          'and cancel the waybill by hand. This clears itself once the courier accepts.',
         source: 'OrderAttentionService',
         dedupeKey: `${LIVE_WAYBILL_KEY_PREFIX}${ship.id}`,
         metadata: {
