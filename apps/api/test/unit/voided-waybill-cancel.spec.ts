@@ -1,5 +1,6 @@
 import { ActorType, ShipmentStatus } from '@skydrop/db';
 
+import type { SystemIssueService } from '../../src/modules/system-issues/services/system-issue.service';
 import type { PrismaService } from '../../src/infrastructure/prisma/prisma.service';
 import type { CourierOpsDispatchService } from '../../src/modules/courier-ops/services/courier-ops-dispatch.service';
 import type { CourierShipmentActionService } from '../../src/modules/courier-ops/services/courier-shipment-action.service';
@@ -27,11 +28,14 @@ function ship(id: string, over: Record<string, unknown> = {}) {
 
 function makeSut(opts: {
   rows?: ReturnType<typeof ship>[];
+  scanned?: ReturnType<typeof ship>[];
   setting?: boolean | null;
   standing?: Record<string, string>;
   cancel?: (id: string) => Promise<{ success: boolean }>;
 }) {
-  const findMany = jest.fn(async (_args: unknown) => opts.rows ?? []);
+  const findMany = jest.fn(async (args: { where: Record<string, unknown> }) =>
+    'NOT' in args.where ? (opts.scanned ?? []) : (opts.rows ?? []),
+  );
   const prisma = {
     client: {
       shipment: { findMany },
@@ -56,8 +60,13 @@ function makeSut(opts: {
       c === 'delhivery' ? null : { label: null, standing: opts.standing?.[sid] ?? 'BOOKABLE' },
     ),
   } as unknown as CourierOpsDispatchService;
+  const issues = {
+    raise: jest.fn(async () => null),
+    resolveByKey: jest.fn(async () => 0),
+  } as unknown as SystemIssueService;
   return {
-    svc: new VoidedWaybillCancelService(prisma, actions, opsDispatch),
+    issues,
+    svc: new VoidedWaybillCancelService(prisma, actions, opsDispatch, issues),
     findMany,
     cancelWithCourier,
   };
@@ -143,6 +152,32 @@ describe('VoidedWaybillCancelService', () => {
     });
     await expect(svc.sweep(NOW)).resolves.toMatchObject({ cancelled: 1, skipped: 1 });
     expect(cancelWithCourier.mock.calls.map((c) => c[1])).toEqual(['a']);
+  });
+
+  it('names every waybill it could not close, with the reason, on one issue', async () => {
+    const { svc, issues } = makeSut({
+      rows: [ship('a'), ship('b')],
+      standing: { 'sr-a': 'COLLECTED' },
+      cancel: async () => ({ success: false }),
+    });
+    await svc.sweep(NOW);
+    const raised = (issues.raise as jest.Mock).mock.calls[0]?.[0] as { detail: string };
+    expect(raised.detail).toContain('AWB-a (shiprocket) — skipped');
+    expect(raised.detail).toContain('AWB-b (shiprocket) — courier refused');
+  });
+
+  it('also names a live waybill the courier has scanned', async () => {
+    const { svc, issues } = makeSut({ rows: [], scanned: [ship('z')] });
+    await svc.sweep(NOW);
+    const raised = (issues.raise as jest.Mock).mock.calls[0]?.[0] as { detail: string };
+    expect(raised.detail).toContain('AWB-z (shiprocket) — skipped: the courier has scanned it');
+  });
+
+  it('clears the issue when everything closed', async () => {
+    const { svc, issues } = makeSut({ rows: [ship('a')] });
+    await svc.sweep(NOW);
+    expect(issues.resolveByKey).toHaveBeenCalled();
+    expect(issues.raise).not.toHaveBeenCalled();
   });
 
   it('carries on past a refusal and counts it', async () => {
