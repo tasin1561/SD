@@ -20,6 +20,7 @@ function ship(id: string, over: Record<string, unknown> = {}) {
     courierCode: 'shiprocket',
     courierAccountId: 'acc-1',
     courierShipmentId: `sr-${id}`,
+    pickedUpByCourierAt: null as Date | null,
     ...over,
   };
 }
@@ -51,10 +52,9 @@ function makeSut(opts: {
   );
   const actions = { cancelWithCourier } as unknown as CourierShipmentActionService;
   const opsDispatch = {
-    readParcelStatus: jest.fn(async (_c: string, _a: string, sid: string) => ({
-      label: null,
-      standing: opts.standing?.[sid] ?? 'BOOKABLE',
-    })),
+    readParcelStatus: jest.fn(async (c: string, _a: string, sid: string) =>
+      c === 'delhivery' ? null : { label: null, standing: opts.standing?.[sid] ?? 'BOOKABLE' },
+    ),
   } as unknown as CourierOpsDispatchService;
   return {
     svc: new VoidedWaybillCancelService(prisma, actions, opsDispatch),
@@ -118,6 +118,28 @@ describe('VoidedWaybillCancelService', () => {
   it('cancels a parcel whose pickup failed at the courier (never collected)', async () => {
     const { svc } = makeSut({ rows: [ship('a')], standing: { 'sr-a': 'NEEDS_REBOOK' } });
     await expect(svc.sweep(NOW)).resolves.toMatchObject({ cancelled: 1 });
+  });
+
+  it('cancels a parcel handed over at our dock that the courier never collected', async () => {
+    const { svc } = makeSut({
+      rows: [ship('a', { pickedUpByCourierAt: new Date('2026-12-05T11:24:00Z') })],
+      standing: { 'sr-a': 'NEEDS_REBOOK' },
+    });
+    await expect(svc.sweep(NOW)).resolves.toMatchObject({ cancelled: 1 });
+  });
+
+  it('for a courier without a status read, cancels only a parcel that never left our dock', async () => {
+    const { svc, cancelWithCourier } = makeSut({
+      rows: [
+        ship('a', { courierCode: 'delhivery' }),
+        ship('b', {
+          courierCode: 'delhivery',
+          pickedUpByCourierAt: new Date('2026-12-05T11:24:00Z'),
+        }),
+      ],
+    });
+    await expect(svc.sweep(NOW)).resolves.toMatchObject({ cancelled: 1, skipped: 1 });
+    expect(cancelWithCourier.mock.calls.map((c) => c[1])).toEqual(['a']);
   });
 
   it('carries on past a refusal and counts it', async () => {

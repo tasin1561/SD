@@ -17,10 +17,14 @@ export const AUTO_CANCEL_BATCH = 30;
 
 const JOB = 'voided-waybill-cancel';
 
-/** A shipment with any of these stamped has been in the courier's hands. */
+/**
+ * A shipment with any of these stamped has been in the courier's hands by
+ * the COURIER's own account. `pickedUpByCourierAt` is not here: it is OUR
+ * dock handover scan, and Shiprocket parcels handed over at the dock were
+ * often never collected (pickup exception) — see `courierSaysNotCollected`.
+ */
 export const NEVER_SCANNED = {
   firstScanAt: null,
-  pickedUpByCourierAt: null,
   courierPickedUpAt: null,
   outForDeliveryAt: null,
   deliveredAt: null,
@@ -95,6 +99,7 @@ export class VoidedWaybillCancelService {
         courierCode: true,
         courierAccountId: true,
         courierShipmentId: true,
+        pickedUpByCourierAt: true,
       },
       orderBy: { deletedAt: 'asc' },
       take: AUTO_CANCEL_BATCH,
@@ -156,12 +161,15 @@ export class VoidedWaybillCancelService {
   /**
    * For a courier that reports a parcel's status, true only on a READ
    * status that is not collected. For one that does not (Delhivery: its
-   * scans reach us by webhook and are already in the query), true.
+   * scans reach us by webhook and are already in the query), true only if
+   * the parcel never left our dock either — a handed-over parcel with no
+   * way to ask the courier is left for a person.
    */
   private async courierSaysNotCollected(s: {
     courierCode: string;
     courierAccountId: string | null;
     courierShipmentId: string | null;
+    pickedUpByCourierAt: Date | null;
   }): Promise<boolean> {
     // Nothing to ask the courier with: leave it for a person.
     if (s.courierAccountId === null || s.courierShipmentId === null) return false;
@@ -175,7 +183,7 @@ export class VoidedWaybillCancelService {
     } catch {
       return false;
     }
-    if (read === null) return true;
+    if (read === null) return s.pickedUpByCourierAt === null;
     return read.standing !== 'COLLECTED' && read.standing !== 'UNKNOWN';
   }
 }
