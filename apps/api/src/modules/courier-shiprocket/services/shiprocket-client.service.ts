@@ -1,3 +1,4 @@
+import { fitShiprocketAddress } from './shiprocket-address';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { ActorType } from '@skydrop/db';
@@ -367,6 +368,9 @@ export class ShiprocketClientService {
 
     const [firstName, ...rest] = req.recipient.name.trim().split(/\s+/);
     const [destFirst, ...destRest] = destination.name.trim().split(/\s+/);
+    // The 190-character limit holds on both ends of a return too.
+    const from = fitShiprocketAddress(req.recipient.addressLine1, req.recipient.addressLine2);
+    const to = fitShiprocketAddress(destination.addressLine1, destination.addressLine2);
     const body: ShiprocketCreateReturnRequest = {
       order_id: req.orderNumber,
       order_date: new Date().toISOString().slice(0, 19).replace('T', ' '),
@@ -376,8 +380,8 @@ export class ShiprocketClientService {
       // warehouse while the customer keeps the goods.
       pickup_customer_name: firstName ?? req.recipient.name,
       pickup_last_name: rest.length > 0 ? rest.join(' ') : (firstName ?? ''),
-      pickup_address: req.recipient.addressLine1,
-      pickup_address_2: req.recipient.addressLine2,
+      pickup_address: from.line1,
+      pickup_address_2: from.line2,
       pickup_city: req.recipient.city,
       pickup_state: req.recipient.state,
       pickup_country: 'India',
@@ -389,8 +393,8 @@ export class ShiprocketClientService {
       // SHIPPING = us.
       shipping_customer_name: destFirst ?? destination.name,
       shipping_last_name: destRest.length > 0 ? destRest.join(' ') : (destFirst ?? ''),
-      shipping_address: destination.addressLine1,
-      shipping_address_2: destination.addressLine2,
+      shipping_address: to.line1,
+      shipping_address_2: to.line2,
       shipping_city: destination.city,
       shipping_country: 'India',
       shipping_pincode: Number(destination.pincode),
@@ -497,6 +501,8 @@ export class ShiprocketClientService {
     // `shipping_is_billing` says "ship there too" — which is our only
     // case, since an order carries one address.
     const [firstName, ...rest] = req.recipient.name.trim().split(/\s+/);
+    // Their 190-character limit on the two lines together (2026-12-18).
+    const address = fitShiprocketAddress(req.recipient.addressLine1, req.recipient.addressLine2);
     const body: ShiprocketCreateOrderRequest = {
       order_id: req.orderNumber,
       order_date: new Date().toISOString().slice(0, 19).replace('T', ' '),
@@ -505,8 +511,8 @@ export class ShiprocketClientService {
       // Their API wants the surname separately and rejects an empty one
       // on some plans; a single-word name repeats rather than sends ''.
       billing_last_name: rest.length > 0 ? rest.join(' ') : (firstName ?? ''),
-      billing_address: req.recipient.addressLine1,
-      billing_address_2: req.recipient.addressLine2,
+      billing_address: address.line1,
+      billing_address_2: address.line2,
       billing_city: req.recipient.city,
       billing_pincode: req.recipient.pincode,
       billing_state: req.recipient.state,
@@ -949,6 +955,7 @@ export class ShiprocketClientService {
       courierOrderId: input.courierOrderId,
     });
     const d = input.current;
+    const updated = fitShiprocketAddress(input.address ?? d.addressLine1, d.addressLine2 ?? '');
     const res = await this.http.request<{ message?: string; status?: number }>({
       method: 'POST',
       path: '/v1/external/orders/address/update',
@@ -956,8 +963,8 @@ export class ShiprocketClientService {
         order_id: input.courierOrderId,
         shipping_customer_name: input.name ?? d.name,
         shipping_last_name: '',
-        shipping_address: input.address ?? d.addressLine1,
-        shipping_address_2: d.addressLine2 ?? '',
+        shipping_address: updated.line1,
+        shipping_address_2: updated.line2,
         shipping_city: input.city ?? d.city,
         shipping_state: d.stateProvince,
         // They require it and reject the body without it. India-only in
