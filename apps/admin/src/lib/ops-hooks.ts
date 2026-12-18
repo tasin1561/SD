@@ -4327,6 +4327,8 @@ export interface CourierWalletAccountView {
   readonly courierCode: string;
   readonly balanceInr: string | null;
   readonly capturedAt: string | null;
+  /** LIVE = the courier's balance API, read every 20 min; NIGHTLY = the night's panel read. */
+  readonly balanceSource?: 'LIVE' | 'NIGHTLY' | null;
   readonly statedCreditInr: string | null;
   readonly statedDebitInr: string | null;
   readonly unrecordedCount: number;
@@ -4369,6 +4371,9 @@ export function useCourierWalletAccounts(): UseQueryResult<{
       client.request<{ accounts: readonly CourierWalletAccountView[] }>(
         '/api/admin/courier-wallet/accounts',
       ),
+    // Balances are read every 20 minutes on the server (2026-12-18); a
+    // page left open picks each new reading up within a minute.
+    refetchInterval: 60_000,
   });
 }
 

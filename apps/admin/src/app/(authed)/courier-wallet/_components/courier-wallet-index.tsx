@@ -278,6 +278,15 @@ export function CourierWalletIndex(): ReactElement {
                       <span className="mo-muted">
                         {a.capturedAt === null ? '—' : <When iso={a.capturedAt} time />}
                       </span>
+                      {a.balanceSource === 'LIVE' ? (
+                        <span className="cw-src" data-src="live">
+                          {tr('courierWalletCourierWalletIndex.sourceLive')}
+                        </span>
+                      ) : a.balanceSource === 'NIGHTLY' ? (
+                        <span className="cw-src" data-src="nightly">
+                          {tr('courierWalletCourierWalletIndex.sourceNightly')}
+                        </span>
+                      ) : null}
                     </Td>
                     <Td align="right" className="mo-num">
                       {a.unrecordedCount + a.mismatchCount === 0 ? (

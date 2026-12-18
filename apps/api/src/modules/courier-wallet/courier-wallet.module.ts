@@ -1,3 +1,6 @@
+import { CourierOpsModule } from '../courier-ops/courier-ops.module';
+import { CourierWalletLiveWorker } from './queue/courier-wallet-live.worker';
+import { CourierWalletLiveService } from './services/courier-wallet-live.service';
 import { Module } from '@nestjs/common';
 import { AuthCommonModule } from '../auth-common/auth-common.module';
 import { SystemIssuesModule } from '../system-issues/system-issues.module';
@@ -17,8 +20,14 @@ import { CourierWalletRecordService } from './services/courier-wallet-record.ser
  * A LEAF — exports nothing, and nothing imports it.
  */
 @Module({
-  imports: [TreasuryModule, AuthCommonModule, SystemIssuesModule],
+  imports: [TreasuryModule, AuthCommonModule, SystemIssuesModule, CourierOpsModule],
   controllers: [AdminCourierWalletController],
-  providers: [CourierWalletReadService, CourierWalletRecordService],
+  providers: [
+    CourierWalletReadService,
+    CourierWalletRecordService,
+    // Balances every 20 minutes where the courier answers (2026-12-18).
+    CourierWalletLiveService,
+    CourierWalletLiveWorker,
+  ],
 })
 export class CourierWalletModule {}

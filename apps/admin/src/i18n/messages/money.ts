@@ -616,6 +616,14 @@ export const money = defineMessages({
   'courierWalletCourierWalletIndex.account': ['Account', 'অ্যাকাউন্ট'],
   'courierWalletCourierWalletIndex.balance': ['Balance', 'ব্যালান্স'],
   'courierWalletCourierWalletIndex.lastRead': ['Last read', 'সর্বশেষ পড়া'],
+  'courierWalletCourierWalletIndex.sourceLive': [
+    'Live · updates every 20 min',
+    'লাইভ · প্রতি 20 মিনিটে আপডেট',
+  ],
+  'courierWalletCourierWalletIndex.sourceNightly': [
+    'Read nightly from their panel (no balance API)',
+    'প্রতি রাতে তাদের প্যানেল থেকে পড়া (ব্যালেন্স API নেই)',
+  ],
   'courierWalletCourierWalletIndex.unreconciled': ['Unreconciled', 'মেলানো হয়নি'],
   'courierWalletCourierWalletIndex.noCourierAccountsYet': [
     'No courier accounts yet.',

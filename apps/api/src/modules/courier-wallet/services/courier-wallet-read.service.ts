@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BankEntryType, CourierRechargeMatch, Prisma } from '@skydrop/db';
+import { CourierWalletLiveService } from './courier-wallet-live.service';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 
 export interface CourierWalletAccountView {
@@ -8,6 +9,12 @@ export interface CourierWalletAccountView {
   readonly courierCode: string;
   readonly balanceInr: string | null;
   readonly capturedAt: string | null;
+  /**
+   * Where the balance came from: LIVE, the courier's balance API read
+   * every 20 minutes; NIGHTLY, the night's panel read (a courier with no
+   * balance API, or a live read that has lapsed); null, never read.
+   */
+  readonly balanceSource: 'LIVE' | 'NIGHTLY' | null;
   readonly statedCreditInr: string | null;
   readonly statedDebitInr: string | null;
   readonly unrecordedCount: number;
@@ -50,7 +57,10 @@ export interface UnmatchedPaymentView {
  */
 @Injectable()
 export class CourierWalletReadService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly live: CourierWalletLiveService,
+  ) {}
 
   /** Every courier account, with its most recent balance reading. */
   async accounts(): Promise<readonly CourierWalletAccountView[]> {
@@ -74,8 +84,17 @@ export class CourierWalletReadService {
       _count: { _all: true },
     });
 
+    const live = await this.live.readings(rows.map((a) => a.id));
+
     return rows.map((a) => {
       const latest = a.walletBalances[0];
+      const now = live.get(a.id);
+      // The newer of the two: a nightly read taken after the last live
+      // one (a courier answering only on its panel) still wins on time.
+      const liveNow =
+        now !== undefined && (latest === undefined || new Date(now.capturedAt) >= latest.capturedAt)
+          ? now
+          : undefined;
       const count = (state: CourierRechargeMatch): number =>
         counts.find((c) => c.courierAccountId === a.id && c.matchState === state)?._count._all ?? 0;
       return {
@@ -84,8 +103,9 @@ export class CourierWalletReadService {
         courierCode: a.courier.code,
         // Null rather than zero when we have never read it. "We do not
         // know" and "it is empty" call for opposite reactions.
-        balanceInr: latest?.balanceInr.toFixed(2) ?? null,
-        capturedAt: latest?.capturedAt.toISOString() ?? null,
+        balanceInr: liveNow?.balanceInr ?? latest?.balanceInr.toFixed(2) ?? null,
+        capturedAt: liveNow?.capturedAt ?? latest?.capturedAt.toISOString() ?? null,
+        balanceSource: liveNow !== undefined ? 'LIVE' : latest === undefined ? null : 'NIGHTLY',
         statedCreditInr: latest?.totalCreditInr?.toFixed(2) ?? null,
         statedDebitInr: latest?.totalDebitInr?.toFixed(2) ?? null,
         unrecordedCount: count(CourierRechargeMatch.UNRECORDED),
