@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/courier-ops/{courier-ops.module.ts,services/voided-waybill-cancel.service.ts,queue/voided-waybill-cancel.worker.ts}` (2 NEW), `apps/api/test/unit/voided-waybill-cancel.spec.ts` (NEW), `apps/api/src/modules/order-attention/services/order-attention.service.ts` (issue wording only), `docs/invariants/couriers.md`, `apps/api/src/modules/assistant/knowledge/generated/**` — 2026-12-18 — a cancelled order's waybill is cancelled with the courier automatically (owner).
+_None. Automatic waybill cancel for cancelled orders merged (ed79aea3..eee691d0); claim released 2026-12-18._
 
 ## Claimed by Claude Code
 
