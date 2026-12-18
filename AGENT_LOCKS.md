@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-_None. Rebook wallet pre-flight merged (533986c9); claim released 2026-12-17._
+- `apps/api/src/modules/courier-wallet/**`, `apps/api/test/unit/courier-wallet-live.spec.ts` (NEW), `apps/admin/src/app/(authed)/courier-wallet/**`, `apps/admin/src/lib/ops-hooks.ts` (useCourierWalletAccounts + its view type only), `apps/admin/src/i18n/messages/money.ts`, `docs/invariants/courier-costs.md`, `apps/api/src/modules/assistant/knowledge/generated/**` — 2026-12-18 — courier wallet balances read every 20 minutes where the courier has an API.
 
 ## Claimed by Claude Code
 
