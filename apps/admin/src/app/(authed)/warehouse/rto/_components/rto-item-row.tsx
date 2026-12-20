@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactElement } from 'react';
-import { Check } from 'lucide-react';
+import { AlertTriangle, Check } from 'lucide-react';
 import { ProductThumb } from '@skydrop/ui/components';
 import { Button } from '@skydrop/ui/app/button';
 import { Select } from '@skydrop/ui/app/select';
@@ -217,6 +217,24 @@ export function RtoItemRow({
   const [split, setSplit] = useState<SplitRowState[] | null>(() => initialSplit(item));
 
   const inspected = item.rtoCondition !== null && item.rtoDisposition !== null;
+  const savedGood =
+    inspected &&
+    (item.rtoInspections?.length ?? 0) < 2 &&
+    item.rtoCondition === 'GOOD' &&
+    item.rtoDisposition === 'RESTOCK';
+  /*
+    ── ONE TAP FOR THE COMMON CASE (owner, 2026-12-20: "too many selections") ──
+    Nearly every return is a COD refusal that comes back unopened, and
+    it goes straight back on the shelf. Two dropdowns and a save for that
+    was four actions per line for the answer it almost always is. So a
+    line opens on ONE button — "Good — back to stock" — and the full
+    editor (condition, what happens, notes, split by quantity) opens only
+    behind "Problem with it". A line already decided otherwise, or split,
+    opens in the editor so its decision is on screen.
+  */
+  const [editing, setEditing] = useState(
+    () => initialSplit(item) !== null || (inspected && !savedGood),
+  );
   const mismatch = dispositionMismatchIn(tr, condition, disposition);
   const selected = dispositionOptions(tr).find((o) => o.value === disposition);
 
@@ -288,171 +306,233 @@ export function RtoItemRow({
         )}
       </div>
 
-      {split === null ? (
-        <>
-          <div className="wh-fields" data-cols="2">
-            <Select
-              label={tr('warehouseRtoRtoItemRow.condition')}
-              value={condition}
-              onChange={(e) => setCondition(e.target.value)}
+      {!editing ? (
+        <div className="wh-row wh-row--pair">
+          {savedGood ? (
+            <span className="wh-tag" data-tone="good">
+              <Check size={12} aria-hidden /> {tr('warehouseRtoRtoItemRow.goodBackToStock')}
+            </span>
+          ) : (
+            <Button
+              variant="primary"
+              size="lg"
               disabled={saving}
-              aria-label={tr('warehouseRtoRtoItemRow.condition')}
+              onClick={() => void onSave({ condition: 'GOOD', disposition: 'RESTOCK' })}
             >
-              <option value="">—</option>
-              {CONDITION_OPTIONS(tr).map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-            <Select
-              label={tr('warehouseRtoRtoItemRow.whatHappensToIt')}
-              {...(mismatch === null ? {} : { notice: mismatch })}
-              value={disposition}
-              onChange={(e) => setDisposition(e.target.value)}
-              disabled={saving}
-              aria-label={tr('warehouseRtoRtoItemRow.whatHappensToIt')}
-            >
-              <option value="">—</option>
-              {dispositionOptions(tr).map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-          {selected === undefined ? null : <p className="wh-note">{selected.effect}</p>}
-          <details className="wh-details">
-            <summary>{tr('warehouseRtoRtoItemRow.whatEachChoiceDoes')}</summary>
-            {/* The Condition hint used to sit under the dropdown on every
-                line; it is here now, one press away. */}
-            <p>{tr('warehouseRtoRtoItemRow.whatYouFoundInThe')}</p>
-            <p>{DISPOSITION_HINT(tr)}</p>
-          </details>
-          <TextField
-            label={tr('warehouseRtoRtoItemRow.notes')}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            maxLength={1000}
-            placeholder={tr('warehouseRtoRtoItemRow.optionalInspectionNotes')}
+              <Check size={18} aria-hidden /> {tr('warehouseRtoRtoItemRow.goodBackToStock')}
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            size="lg"
             disabled={saving}
-          />
-        </>
+            onClick={() => {
+              // A problem is almost always damage, kept aside: start there
+              // so the commonest problem is still only a Save away.
+              if (!inspected) {
+                setCondition('DAMAGED');
+                setDisposition('HOLD_DAMAGED');
+              }
+              setEditing(true);
+            }}
+          >
+            {savedGood ? (
+              tr('warehouseRtoRtoItemRow.change')
+            ) : (
+              <>
+                <AlertTriangle size={16} aria-hidden /> {tr('warehouseRtoRtoItemRow.problemWithIt')}
+              </>
+            )}
+          </Button>
+        </div>
       ) : (
-        <div
-          className="wh-stack wh-stack--tight"
-          aria-label={tr('warehouseRtoRtoItemRow.splitByQuantity')}
-        >
-          <p className="wh-note" role="status" aria-live="polite">
-            {remainingLabelIn(tr, item.quantity, split)}
-          </p>
-          {split.map((row, i) => {
-            const rowMismatch = dispositionMismatchIn(tr, row.condition, row.disposition);
-            const rowEffect = dispositionOptions(tr).find((o) => o.value === row.disposition);
-            return (
-              <div key={i} className="wh-split-row">
-                <div className="wh-fields" data-cols="split">
-                  <TextField
-                    label={tr('warehouseRtoRtoItemRow.unitsRow', { value: i + 1 })}
-                    inputMode="numeric"
-                    inputClassName="sk-figure"
-                    value={row.quantity}
-                    onChange={(e) => updateRow(i, { quantity: e.target.value })}
-                    disabled={saving}
-                    aria-label={tr('warehouseRtoRtoItemRow.unitsInRow', { value: i + 1 })}
-                  />
-                  <Select
-                    label={tr('warehouseRtoRtoItemRow.condition')}
-                    value={row.condition}
-                    onChange={(e) => updateRow(i, { condition: e.target.value })}
-                    disabled={saving}
-                    aria-label={tr('warehouseRtoRtoItemRow.conditionRow', { value: i + 1 })}
-                  >
-                    <option value="">—</option>
-                    {CONDITION_OPTIONS(tr).map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </Select>
-                  <Select
-                    label={tr('warehouseRtoRtoItemRow.whatHappensToThem')}
-                    {...(rowMismatch === null ? {} : { notice: rowMismatch })}
-                    value={row.disposition}
-                    onChange={(e) => updateRow(i, { disposition: e.target.value })}
-                    disabled={saving}
-                    aria-label={tr('warehouseRtoRtoItemRow.whatHappensToThemRow', { value: i + 1 })}
-                  >
-                    <option value="">—</option>
-                    {dispositionOptions(tr).map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                {rowEffect === undefined ? null : <p className="wh-note">{rowEffect.effect}</p>}
-                <div className="wh-fields wh-split-notes">
-                  <TextField
-                    label={tr('warehouseRtoRtoItemRow.notes')}
-                    value={row.notes}
-                    onChange={(e) => updateRow(i, { notes: e.target.value })}
-                    maxLength={1000}
-                    placeholder={tr('warehouseRtoRtoItemRow.optional')}
-                    disabled={saving}
-                    aria-label={tr('warehouseRtoRtoItemRow.notesRow', { value: i + 1 })}
-                  />
-                  {split.length > 1 && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={saving}
-                      onClick={() => setSplit(split.filter((_, j) => j !== i))}
-                    >
-                      {tr('warehouseRtoRtoItemRow.removeRow')}
-                    </Button>
-                  )}
-                </div>
+        <>
+          {split === null ? (
+            <>
+              <div className="wh-fields" data-cols="2">
+                <Select
+                  label={tr('warehouseRtoRtoItemRow.condition')}
+                  value={condition}
+                  onChange={(e) => setCondition(e.target.value)}
+                  disabled={saving}
+                  aria-label={tr('warehouseRtoRtoItemRow.condition')}
+                >
+                  <option value="">—</option>
+                  {CONDITION_OPTIONS(tr).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  label={tr('warehouseRtoRtoItemRow.whatHappensToIt')}
+                  {...(mismatch === null ? {} : { notice: mismatch })}
+                  value={disposition}
+                  onChange={(e) => setDisposition(e.target.value)}
+                  disabled={saving}
+                  aria-label={tr('warehouseRtoRtoItemRow.whatHappensToIt')}
+                >
+                  <option value="">—</option>
+                  {dispositionOptions(tr).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </Select>
               </div>
-            );
-          })}
-          <div className="wh-row">
-            {split.length < item.quantity && (
+              {selected === undefined ? null : <p className="wh-note">{selected.effect}</p>}
+              <details className="wh-details">
+                <summary>{tr('warehouseRtoRtoItemRow.whatEachChoiceDoes')}</summary>
+                {/* The Condition hint used to sit under the dropdown on every
+                line; it is here now, one press away. */}
+                <p>{tr('warehouseRtoRtoItemRow.whatYouFoundInThe')}</p>
+                <p>{DISPOSITION_HINT(tr)}</p>
+              </details>
+              <TextField
+                label={tr('warehouseRtoRtoItemRow.notes')}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                maxLength={1000}
+                placeholder={tr('warehouseRtoRtoItemRow.optionalInspectionNotes')}
+                disabled={saving}
+              />
+            </>
+          ) : (
+            <div
+              className="wh-stack wh-stack--tight"
+              aria-label={tr('warehouseRtoRtoItemRow.splitByQuantity')}
+            >
+              <p className="wh-note" role="status" aria-live="polite">
+                {remainingLabelIn(tr, item.quantity, split)}
+              </p>
+              {split.map((row, i) => {
+                const rowMismatch = dispositionMismatchIn(tr, row.condition, row.disposition);
+                const rowEffect = dispositionOptions(tr).find((o) => o.value === row.disposition);
+                return (
+                  <div key={i} className="wh-split-row">
+                    <div className="wh-fields" data-cols="split">
+                      <TextField
+                        label={tr('warehouseRtoRtoItemRow.unitsRow', { value: i + 1 })}
+                        inputMode="numeric"
+                        inputClassName="sk-figure"
+                        value={row.quantity}
+                        onChange={(e) => updateRow(i, { quantity: e.target.value })}
+                        disabled={saving}
+                        aria-label={tr('warehouseRtoRtoItemRow.unitsInRow', { value: i + 1 })}
+                      />
+                      <Select
+                        label={tr('warehouseRtoRtoItemRow.condition')}
+                        value={row.condition}
+                        onChange={(e) => updateRow(i, { condition: e.target.value })}
+                        disabled={saving}
+                        aria-label={tr('warehouseRtoRtoItemRow.conditionRow', { value: i + 1 })}
+                      >
+                        <option value="">—</option>
+                        {CONDITION_OPTIONS(tr).map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </Select>
+                      <Select
+                        label={tr('warehouseRtoRtoItemRow.whatHappensToThem')}
+                        {...(rowMismatch === null ? {} : { notice: rowMismatch })}
+                        value={row.disposition}
+                        onChange={(e) => updateRow(i, { disposition: e.target.value })}
+                        disabled={saving}
+                        aria-label={tr('warehouseRtoRtoItemRow.whatHappensToThemRow', {
+                          value: i + 1,
+                        })}
+                      >
+                        <option value="">—</option>
+                        {dispositionOptions(tr).map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    {rowEffect === undefined ? null : <p className="wh-note">{rowEffect.effect}</p>}
+                    <div className="wh-fields wh-split-notes">
+                      <TextField
+                        label={tr('warehouseRtoRtoItemRow.notes')}
+                        value={row.notes}
+                        onChange={(e) => updateRow(i, { notes: e.target.value })}
+                        maxLength={1000}
+                        placeholder={tr('warehouseRtoRtoItemRow.optional')}
+                        disabled={saving}
+                        aria-label={tr('warehouseRtoRtoItemRow.notesRow', { value: i + 1 })}
+                      />
+                      {split.length > 1 && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={saving}
+                          onClick={() => setSplit(split.filter((_, j) => j !== i))}
+                        >
+                          {tr('warehouseRtoRtoItemRow.removeRow')}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="wh-row">
+                {split.length < item.quantity && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() =>
+                      setSplit([
+                        ...split,
+                        { quantity: '1', condition: '', disposition: '', notes: '' },
+                      ])
+                    }
+                  >
+                    {tr('warehouseRtoRtoItemRow.addRow')}
+                  </Button>
+                )}
+                <Button variant="ghost" size="sm" disabled={saving} onClick={() => setSplit(null)}>
+                  {tr('warehouseRtoRtoItemRow.oneDecisionForAll', { quantity: item.quantity })}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <div className="wh-row wh-row--end">
+            {split === null && (!inspected || savedGood) && (
               <Button
-                variant="secondary"
+                variant="ghost"
                 size="sm"
                 disabled={saving}
-                onClick={() =>
-                  setSplit([...split, { quantity: '1', condition: '', disposition: '', notes: '' }])
-                }
+                onClick={() => {
+                  setCondition(item.rtoCondition ?? '');
+                  setDisposition(item.rtoDisposition ?? '');
+                  setEditing(false);
+                }}
               >
-                {tr('warehouseRtoRtoItemRow.addRow')}
+                {tr('warehouseRtoRtoItemRow.backToQuick')}
               </Button>
             )}
-            <Button variant="ghost" size="sm" disabled={saving} onClick={() => setSplit(null)}>
-              {tr('warehouseRtoRtoItemRow.oneDecisionForAll', { quantity: item.quantity })}
+            {split === null && item.quantity > 1 && (
+              <Button variant="ghost" size="sm" disabled={saving} onClick={startSplit}>
+                {tr('warehouseRtoRtoItemRow.splitByQuantity')}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={saving || (split === null ? !condition || !disposition : !splitReady)}
+              onClick={save}
+            >
+              {saving
+                ? tr('warehouseRtoRtoItemRow.saving')
+                : tr('warehouseRtoRtoItemRow.saveInspection')}
             </Button>
           </div>
-        </div>
+        </>
       )}
-
-      <div className="wh-row wh-row--end">
-        {split === null && item.quantity > 1 && (
-          <Button variant="ghost" size="sm" disabled={saving} onClick={startSplit}>
-            {tr('warehouseRtoRtoItemRow.splitByQuantity')}
-          </Button>
-        )}
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={saving || (split === null ? !condition || !disposition : !splitReady)}
-          onClick={save}
-        >
-          {saving
-            ? tr('warehouseRtoRtoItemRow.saving')
-            : tr('warehouseRtoRtoItemRow.saveInspection')}
-        </Button>
-      </div>
     </div>
   );
 }

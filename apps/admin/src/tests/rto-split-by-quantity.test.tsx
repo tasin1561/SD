@@ -13,6 +13,8 @@ import {
  * screen shows the arithmetic live and the SERVER decides whether it adds
  * up (FE-2).
  */
+// The editor sits behind "Problem with it" since 2026-12-20 — the line
+// opens on one "Good — back to stock" button.
 const item = {
   shipmentItemId: 'si-1',
   skuCode: 'AVIATO-GREE-BLAC',
@@ -32,6 +34,7 @@ function select(label: string, value: string): void {
 describe('RTO split by quantity', () => {
   it('is offered on a line of more than one unit, and one decision stays the default', () => {
     render(<RtoItemRow item={item} saving={false} onSave={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Problem with it' }));
     expect(screen.getByLabelText('Condition')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Split by quantity' })).toBeTruthy();
   });
@@ -39,6 +42,7 @@ describe('RTO split by quantity', () => {
   it('1 good put back + 1 damaged kept aside is sent as two rows', () => {
     const onSave = vi.fn<(p: RtoInspectPayload) => Promise<void>>(async () => undefined);
     render(<RtoItemRow item={item} saving={false} onSave={onSave} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Problem with it' }));
     fireEvent.click(screen.getByRole('button', { name: 'Split by quantity' }));
 
     select('Condition, row 1', 'GOOD');
@@ -60,6 +64,7 @@ describe('RTO split by quantity', () => {
   it('shows what is left to decide as the quantities change, without refusing to send', () => {
     const onSave = vi.fn<(p: RtoInspectPayload) => Promise<void>>(async () => undefined);
     render(<RtoItemRow item={{ ...item, quantity: 3 }} saving={false} onSave={onSave} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Problem with it' }));
     fireEvent.click(screen.getByRole('button', { name: 'Split by quantity' }));
     // Starts as 1 + the rest.
     expect(screen.getByRole('status').textContent).toBe('All 3 units have a decision.');
@@ -103,6 +108,7 @@ describe('RTO split by quantity', () => {
 
   it('flags a likely slip on a row, without refusing it', () => {
     render(<RtoItemRow item={item} saving={false} onSave={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Problem with it' }));
     fireEvent.click(screen.getByRole('button', { name: 'Split by quantity' }));
     select('Condition, row 2', 'GOOD');
     select('What happens to them, row 2', 'HOLD_DAMAGED');

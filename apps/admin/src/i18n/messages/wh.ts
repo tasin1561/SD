@@ -2308,6 +2308,27 @@ export const wh = defineMessages({
   'warehouseRtoRtoItemRow.saving': ['Saving…', 'সংরক্ষণ হচ্ছে…'],
   'warehouseRtoRtoItemRow.saveInspection': ['Save inspection', 'পরীক্ষা সংরক্ষণ করুন'],
   'warehouseRtoRtoStation.receive': ['Receive', 'গ্রহণ'],
+  'warehouseRtoRtoItemRow.goodBackToStock': ['Good — back to stock', 'ভালো — স্টকে ফেরত'],
+  'warehouseRtoRtoItemRow.problemWithIt': ['Problem with it', 'সমস্যা আছে'],
+  'warehouseRtoRtoItemRow.change': ['Change', 'বদলান'],
+  'warehouseRtoRtoItemRow.backToQuick': ['Back', 'ফিরে যান'],
+  'warehouseRtoRtoStation.allGoodFinish': ['All good — finish', 'সব ভালো — শেষ করুন'],
+  'warehouseRtoRtoStation.finishRestGood': [
+    'Finish — the rest are good',
+    'শেষ করুন — বাকিগুলো ভালো',
+  ],
+  'warehouseRtoRtoStation.finishReturn': ['Finish return', 'রিটার্ন শেষ করুন'],
+  'warehouseRtoRtoStation.finishing': ['Finishing…', 'শেষ হচ্ছে…'],
+  'warehouseRtoRtoStation.quickFinishToggle': [
+    'Scan = all good & finish',
+    'স্ক্যান = সব ভালো ও শেষ',
+  ],
+  'warehouseRtoRtoStation.quickFinishNote': [
+    'On: every scanned parcel from the "At our door" list is received, marked good and put back in stock. Turn it off to check a parcel by hand.',
+    'চালু: "আমাদের দরজায়" তালিকার প্রতিটি স্ক্যান করা পার্সেল গ্রহণ, ভালো চিহ্নিত ও স্টকে ফেরত হবে। হাতে পরীক্ষা করতে এটি বন্ধ করুন।',
+  ],
+  'warehouseRtoAwaitingReturns.receiveRow': ['Receive', 'গ্রহণ'],
+  'warehouseRtoAwaitingReturns.action': ['Action', 'কাজ'],
   'warehouseRtoRtoStation.failedToLoadShipment': [
     'Failed to load shipment.',
     'শিপমেন্ট লোড করা যায়নি।',

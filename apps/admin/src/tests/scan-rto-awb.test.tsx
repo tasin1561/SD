@@ -1,12 +1,10 @@
 /**
  * The RTO station's AWB field — `(authed)/warehouse/rto/_components/rto-station.tsx`.
  *
- * PINS CURRENT BEHAVIOUR AHEAD OF THE APPS RESTYLE. Unlike the pack and
- * handover benches, Enter here does NOTHING: receiving a return drives the
- * order to RTO_RECEIVED and starts its inspection, so it stays a deliberate
- * click on "Receive" (a misread digit that silently received the wrong
- * parcel is the worse trade — see the comment at :322-327). A restyle must
- * not wire Enter to submit, nor change the body the click sends.
+ * Enter receives (owner, 2026-12-20: "make the return more easy") — a scan
+ * gun types the AWB and presses Enter, like the pack and handover benches.
+ * The server knows every returning AWB, so a typo is refused rather than
+ * mis-received. The body Enter and the button send is the same.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
@@ -61,8 +59,7 @@ function awbField(): HTMLInputElement {
 }
 
 describe('RTO station — AWB field', () => {
-  // rto-station.tsx:216-223 — no onKeyDown: Enter in the AWB field sends nothing.
-  it('pressing Enter does NOT receive the parcel', async () => {
+  it('pressing Enter receives the parcel, with the same body as the button', async () => {
     const user = userEvent.setup();
     const { fetchImpl } = renderWithProviders(<RtoStation />, {
       fetchImpl: scanFetch([
@@ -71,10 +68,11 @@ describe('RTO station — AWB field', () => {
       ]),
     });
     await user.type(awbField(), 'AWB-RTO-1{Enter}');
-    // Give any stray handler a chance to fire before asserting silence.
-    await new Promise((r) => setTimeout(r, 50));
-    expect(writesSeen(fetchImpl)).toEqual([]);
-    expect(awbField().value).toBe('AWB-RTO-1');
+    await waitFor(() =>
+      expect(writesSeen(fetchImpl)).toEqual([
+        { url: '/api/warehouse/rto/receive', method: 'POST', body: { awbNumber: 'AWB-RTO-1' } },
+      ]),
+    );
   });
 
   // :228-235, :139-147 — the Receive button POSTs the trimmed AWB, exactly.

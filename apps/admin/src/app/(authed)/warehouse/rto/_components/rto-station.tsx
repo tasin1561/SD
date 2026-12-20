@@ -11,7 +11,14 @@ import { StatusChip } from '@skydrop/ui/app/status-chip';
 import { orderStatusKind, statusLabel } from '@skydrop/ui/status';
 import { TextField } from '@skydrop/ui/app/text-field';
 import { PackageOpen } from 'lucide-react';
-import type { InspectRtoItemRequest, RtoShipmentItem } from '@skydrop/api-client';
+import type {
+  InspectRtoItemRequest,
+  RtoShipmentDetail,
+  RtoShipmentItem,
+} from '@skydrop/api-client';
+import { useApiClient } from '@skydrop/auth/client';
+import { Zap } from 'lucide-react';
+import { asGood, finishLabelKey, readQuickFinish, writeQuickFinish } from './quick-return';
 import { PutawayPanel } from './putaway-panel';
 import { RtoItemRow, type RtoInspectPayload } from './rto-item-row';
 import type { RtoItemCondition, RtoDisposition } from '@skydrop/db';
@@ -182,12 +189,23 @@ export function RtoStation(): ReactElement {
   const [awb, setAwb] = useState('');
   const [shipmentId, setShipmentId] = useState<string | null>(null);
   // The AWB box takes the cursor when the Receive tab opens with no parcel
-  // loaded, so a scan gun types into it without a click first. Receiving
-  // itself still needs the button: Enter deliberately does nothing here.
+  // loaded, so a scan gun types into it without a click first. Enter (what
+  // a scan gun sends) receives, since 2026-12-20.
   const awbRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [camera, setCamera] = useState(false);
   const [finalizeOpen, setFinalizeOpen] = useState(false);
+  const client = useApiClient();
+  /*
+    "Scan = all good & finish" (owner, 2026-12-20: make the return easy).
+    Off by default and remembered on this device: the bench that takes in
+    a pile of unopened refusals turns it on, and every scan of a parcel
+    at our door then receives it, marks it good and puts it back in stock
+    in one go. A parcel that needs a look is opened as before.
+  */
+  const [quick, setQuick] = useState(false);
+  useEffect(() => setQuick(readQuickFinish()), []);
+  const [finishing, setFinishing] = useState(false);
   // The same two sounds as every other bench (one pair, learned once).
   const sound = useScanSound();
 
@@ -224,6 +242,13 @@ export function RtoStation(): ReactElement {
   const rows = useMemo(() => awaiting.data?.items ?? [], [awaiting.data]);
   const atDoor = useMemo(() => rows.filter((r) => r.stage === 'RETURNED'), [rows]);
   const inTransit = useMemo(() => rows.filter((r) => r.stage === 'ON_THE_WAY'), [rows]);
+  /** Returns we are expecting. A scan that matches one is received on the
+   *  spot; anything else only fills the box (a misread digit then cannot
+   *  receive somebody else's parcel). */
+  const expected = useMemo(
+    () => new Set(rows.flatMap((r) => (r.awbNumber === null ? [] : [r.awbNumber.toUpperCase()]))),
+    [rows],
+  );
 
   /** A row click loads the parcel AND moves to the station — otherwise
    *  it fills a field on a tab you cannot see and looks like nothing
@@ -280,10 +305,10 @@ export function RtoStation(): ReactElement {
     };
   }
 
-  async function onReceive(): Promise<void> {
+  async function onReceive(scanned?: string): Promise<void> {
     setError(null);
     sound.prime();
-    const a = awb.trim();
+    const a = (scanned ?? awb).trim();
     if (!a) {
       refuse(tr('warehouseRtoRtoStation.awbIsRequired'));
       return;
@@ -292,6 +317,15 @@ export function RtoStation(): ReactElement {
       const r = await receive.mutateAsync({ awbNumber: a });
       sound.accepted();
       setShipmentId(r.shipmentId);
+      if (quick && !r.alreadyReceived) {
+        // Straight on: good, back in stock, finished — then ready for the
+        // next scan. A return somebody else already started is never
+        // finished this way; it opens for a look.
+        if (await finishAsGood(r.shipmentId, null)) {
+          window.setTimeout(() => awbRef.current?.focus(), 50);
+        }
+        return;
+      }
       toast.success(
         r.alreadyReceived
           ? tr('warehouseRtoRtoStation.alreadyReceivedEarlierOpeningShipment', {
@@ -312,11 +346,45 @@ export function RtoStation(): ReactElement {
     }
   }
 
-  async function onFinalize(): Promise<boolean> {
-    if (!shipmentId) return false;
+  /**
+   * Every line nobody has decided is saved "good, back in stock", then the
+   * return is finished — the same inspect and finalise calls a person
+   * makes by hand, in order, so the server's rules are unchanged. Lines
+   * already decided keep their decision.
+   */
+  async function finishAsGood(
+    id: string,
+    known: ReadonlyArray<RtoShipmentItem> | null,
+  ): Promise<boolean> {
+    setError(null);
+    setFinishing(true);
+    try {
+      const items =
+        known ??
+        (await client.request<RtoShipmentDetail>(`/api/warehouse/rto/shipments/${id}`)).items;
+      for (const it of items) {
+        if (it.rtoCondition !== null && it.rtoDisposition !== null) continue;
+        await inspect.mutateAsync({
+          shipmentItemId: it.shipmentItemId,
+          condition: 'GOOD' as RtoItemCondition,
+          disposition: 'RESTOCK' as RtoDisposition,
+        });
+      }
+      return await onFinalize(id);
+    } catch (err) {
+      refuse(fmtError(err));
+      void detail.refetch();
+      return false;
+    } finally {
+      setFinishing(false);
+    }
+  }
+
+  async function onFinalize(id: string | null = shipmentId): Promise<boolean> {
+    if (!id) return false;
     setError(null);
     try {
-      const r = await finalize.mutateAsync({ shipmentId });
+      const r = await finalize.mutateAsync({ shipmentId: id });
       sound.accepted();
       // Units, not lines: a split line is one line and two outcomes.
       toast.success(
@@ -350,7 +418,16 @@ export function RtoStation(): ReactElement {
 
       {tab === 'door' && (
         <RtoTabPanel subtitle={tr('warehouseRtoRtoStation.theCourierHasHandedThese')}>
-          <AtOurDoorList rows={atDoor} onPick={pickAwb} />
+          <AtOurDoorList
+            rows={atDoor}
+            onPick={pickAwb}
+            onReceive={(a) => {
+              setAwb(a);
+              go('receive');
+              void onReceive(a);
+            }}
+            busy={receive.isPending || finishing}
+          />
         </RtoTabPanel>
       )}
 
@@ -376,8 +453,17 @@ export function RtoStation(): ReactElement {
               inputClassName="sk-ident"
               value={awb}
               onChange={(e) => setAwb(e.target.value)}
+              onKeyDown={(e) => {
+                // A scan gun types the AWB and presses Enter. Enter
+                // receives (2026-12-20) — the server knows every returning
+                // AWB, so a typo is refused, not mis-received.
+                if (e.key === 'Enter' && awb.trim() !== '' && !receive.isPending && !finishing) {
+                  e.preventDefault();
+                  void onReceive();
+                }
+              }}
               placeholder="DL12345678"
-              disabled={receive.isPending}
+              disabled={receive.isPending || finishing}
             />
             {/* The label on a returned parcel is the same barcode the
                 courier printed, so the bench should not have to read
@@ -385,18 +471,34 @@ export function RtoStation(): ReactElement {
             <div className="wh-row">
               <CameraScanButton onClick={() => setCamera(true)} />
               <ScanSoundToggle />
+              <label className="rto-quick-toggle">
+                <input
+                  type="checkbox"
+                  checked={quick}
+                  onChange={(e) => {
+                    setQuick(e.target.checked);
+                    writeQuickFinish(e.target.checked);
+                    awbRef.current?.focus();
+                  }}
+                />
+                <Zap size={14} aria-hidden />
+                <span>{tr('warehouseRtoRtoStation.quickFinishToggle')}</span>
+              </label>
               <Button
                 variant="primary"
                 size="lg"
-                disabled={receive.isPending || !awb.trim()}
+                disabled={receive.isPending || finishing || !awb.trim()}
                 onClick={() => void onReceive()}
               >
-                {receive.isPending
-                  ? tr('warehouseRtoRtoStation.receiving')
-                  : tr('warehouseRtoRtoStation.receive')}
+                {finishing
+                  ? tr('warehouseRtoRtoStation.finishing')
+                  : receive.isPending
+                    ? tr('warehouseRtoRtoStation.receiving')
+                    : tr('warehouseRtoRtoStation.receive')}
               </Button>
             </div>
           </div>
+          {quick && <p className="wh-note">{tr('warehouseRtoRtoStation.quickFinishNote')}</p>}
         </section>
 
         {error && (
@@ -467,26 +569,36 @@ export function RtoStation(): ReactElement {
             <div className="wh-row wh-row--end">
               <Button
                 variant="primary"
-                size="md"
-                disabled={finalize.isPending}
+                size="lg"
+                disabled={finalize.isPending || finishing || inspect.isPending}
                 onClick={() => {
                   setError(null);
-                  setFinalizeOpen(true);
+                  const plan = finalizeSummary(asGood(detail.data?.items ?? []));
+                  // Only an outcome that takes stock OUT of sale is worth a
+                  // second question; "all back in stock" just happens.
+                  if (plan.hold > 0 || plan.writeOff > 0 || plan.later > 0) {
+                    setFinalizeOpen(true);
+                    return;
+                  }
+                  if (shipmentId !== null)
+                    void finishAsGood(shipmentId, detail.data?.items ?? null);
                 }}
               >
-                {finalize.isPending
+                {finalize.isPending || finishing
                   ? tr('warehouseRtoRtoStation.finalizing')
-                  : tr('warehouseRtoRtoStation.finalizeDisposition')}
+                  : tr(finishLabelKey(detail.data.items))}
               </Button>
             </div>
             <FinalizeConfirm
               open={finalizeOpen}
               onOpenChange={setFinalizeOpen}
               shipmentNumber={detail.data.shipmentNumber}
-              items={detail.data.items}
+              items={asGood(detail.data.items)}
               error={error}
               onConfirm={async () => {
-                const ok = await onFinalize();
+                const ok =
+                  shipmentId !== null &&
+                  (await finishAsGood(shipmentId, detail.data?.items ?? null));
                 if (!ok) throw new Error('refused');
                 setFinalizeOpen(false);
               }}
@@ -508,12 +620,13 @@ export function RtoStation(): ReactElement {
         onClose={() => setCamera(false)}
         onScan={(scanned) => {
           setCamera(false);
-          // Straight into the field rather than receiving on the spot:
-          // receiving is what drives the order to RTO_RECEIVED and
-          // starts the inspection, so it stays a deliberate click. A
-          // misread digit that silently received the wrong parcel is a
-          // worse trade than one extra press.
+          // Into the field always. A camera misread could name another
+          // returning parcel, so only a read that matches one we are
+          // expecting receives straight away.
           setAwb(scanned);
+          // A parcel we are expecting is received on the spot (2026-12-20);
+          // an unknown read only fills the box for a person to check.
+          if (expected.has(scanned.trim().toUpperCase())) void onReceive(scanned);
         }}
         title={tr('warehouseRtoRtoStation.scanTheReturnLabel')}
       />

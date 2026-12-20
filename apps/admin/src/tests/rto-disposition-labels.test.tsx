@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import {
   DISPOSITION_OPTIONS,
   RtoItemRow,
@@ -30,6 +30,7 @@ describe('RTO disposition labels', () => {
       'INSPECT_LATER',
     ]);
     render(<RtoItemRow item={item} saving={false} onSave={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Problem with it' }));
     expect(screen.getByRole('option', { name: 'Put back in stock' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'Keep aside (damaged)' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'Write off (not sellable)' })).toBeTruthy();

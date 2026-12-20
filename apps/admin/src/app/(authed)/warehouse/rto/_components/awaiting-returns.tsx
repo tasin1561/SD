@@ -3,7 +3,8 @@
 import { AwbCopy } from '@skydrop/ui/app/awb-copy';
 import type { ReactElement } from 'react';
 import Link from 'next/link';
-import { PackageCheck, Truck } from 'lucide-react';
+import { PackageCheck, PackageOpen, Truck } from 'lucide-react';
+import { Button } from '@skydrop/ui/app/button';
 import { StatusChip } from '@skydrop/ui/app/status-chip';
 import { Table, TBody, TableEmpty, Td, Th, THead, Tr } from '@skydrop/ui/app/data-table';
 import '../../_components/benches.css';
@@ -70,9 +71,13 @@ function courierStage(t: Translate<MessageKey>, status: string): string {
 function Row({
   row,
   onPick,
+  onReceive,
+  busy,
 }: {
   readonly row: AwaitingRtoRow;
   readonly onPick?: (awb: string) => void;
+  readonly onReceive?: (awb: string) => void;
+  readonly busy?: boolean;
 }): ReactElement {
   const t = useT();
 
@@ -120,6 +125,20 @@ function Row({
           size="sm"
         />
       </Td>
+      {onReceive !== undefined && (
+        <Td align="right">
+          {/* One press: received, and the parcel opens with its one-tap
+              "Good — back to stock" (2026-12-20). */}
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={busy === true || row.awbNumber === null}
+            onClick={() => row.awbNumber !== null && onReceive(row.awbNumber)}
+          >
+            <PackageOpen size={14} aria-hidden /> {t('warehouseRtoAwaitingReturns.receiveRow')}
+          </Button>
+        </Td>
+      )}
     </Tr>
   );
 }
@@ -127,8 +146,13 @@ function Row({
 export function AtOurDoorList({
   rows,
   onPick,
+  onReceive,
+  busy,
 }: {
   readonly rows: readonly AwaitingRtoRow[];
+  /** Receives the parcel and opens it on the Receive tab. */
+  readonly onReceive?: (awb: string) => void;
+  readonly busy?: boolean;
   /** Fills the receive box AND moves to the Receive tab — the person
    *  reading this list is the one who will scan the parcel, and a click
    *  that quietly filled a field on another tab would look like nothing
@@ -140,6 +164,8 @@ export function AtOurDoorList({
     <ReturnsTable
       rows={rows}
       onPick={onPick}
+      {...(onReceive === undefined ? {} : { onReceive })}
+      busy={busy === true}
       emptyIcon={<PackageCheck size={22} className="wh-empty-cell__icon" />}
       emptyTitle={t('warehouseRtoAwaitingReturns.nothingWaitingToBeReceived')}
       emptyHint={t('warehouseRtoAwaitingReturns.everyParcelACourierHas')}
@@ -169,12 +195,16 @@ export function StillWithCourierList({
 function ReturnsTable({
   rows,
   onPick,
+  onReceive,
+  busy,
   emptyIcon,
   emptyTitle,
   emptyHint,
 }: {
   readonly rows: readonly AwaitingRtoRow[];
   readonly onPick?: (awb: string) => void;
+  readonly onReceive?: (awb: string) => void;
+  readonly busy?: boolean;
   readonly emptyIcon: ReactElement;
   readonly emptyTitle: string;
   readonly emptyHint: string;
@@ -189,11 +219,14 @@ function ReturnsTable({
           <Th align="right">{t('warehouseRtoAwaitingReturns.items')}</Th>
           <Th>{t('warehouseRtoAwaitingReturns.courierSays')}</Th>
           <Th>{t('warehouseRtoAwaitingReturns.waiting')}</Th>
+          {onReceive !== undefined && (
+            <Th align="right">{t('warehouseRtoAwaitingReturns.action')}</Th>
+          )}
         </Tr>
       </THead>
       <TBody>
         {rows.length === 0 ? (
-          <TableEmpty colSpan={5}>
+          <TableEmpty colSpan={onReceive === undefined ? 5 : 6}>
             <div className="wh-empty-cell">
               {emptyIcon}
               <div className="wh-empty-cell__title">{emptyTitle}</div>
@@ -202,7 +235,13 @@ function ReturnsTable({
           </TableEmpty>
         ) : (
           rows.map((r) => (
-            <Row key={r.shipmentId} row={r} {...(onPick === undefined ? {} : { onPick })} />
+            <Row
+              key={r.shipmentId}
+              row={r}
+              {...(onPick === undefined ? {} : { onPick })}
+              {...(onReceive === undefined ? {} : { onReceive })}
+              busy={busy === true}
+            />
           ))
         )}
       </TBody>

@@ -1606,3 +1606,31 @@ p.wh-alert {
 .wh-awb-copy-only .sk-awb__value {
   display: none;
 }
+
+/* RTO "Scan = all good & finish" switch (2026-12-20). A real checkbox in
+   a 44px-tall pill so it is a thumb-sized target on a phone, and the
+   state is the tick, not only a colour. */
+.rto-quick-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--border-control);
+  border-radius: 999px;
+  cursor: pointer;
+  user-select: none;
+}
+.rto-quick-toggle input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent-fill);
+}
+.rto-quick-toggle:has(input:checked) {
+  border-color: var(--accent-fill);
+}
+.rto-quick-toggle:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
