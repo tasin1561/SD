@@ -1431,6 +1431,7 @@ export const PORTAL_TEXT_ADMIN: ReadonlyArray<TextRow> = [
   ["warehouseRtoRtoItemRow.staysInTheReturnsHold","Stays in the returns hold, unsellable. The parcel cannot be finalised until every line has a decision."],
   ["warehouseRtoRtoItemRow.everythingReceivedWaitsInThe","Everything received waits in the returns hold until you decide. Put back in stock: sellable immediately (the floor bin, or its old shelf when bins are tracked). Keep aside (damaged): the Damaged bin, kept for the client and never sold. Write off: removed from the returns hold and from stock, and the client is charged its share of inbound freight. Decide later: stays in the returns hold; the parcel cannot be finalised until you choose."],
   ["warehouseRtoRtoItemRow.whatYouFoundInThe","What you found in the box. Damaged or Missing opens a damage ticket to the client, which is where any refund is decided."],
+  ["warehouseRtoRtoStation.quickFinishNote","On: every scanned parcel from the \"At our door\" list is received, marked good and put back in stock. Turn it off to check a parcel by hand."],
   ["warehouseRtoRtoStation.aReturnCannotBeFinalised","{value}{value2}A return cannot be finalised until every line has a decision — the server will say so."],
   ["warehouseRtoRtoStation.alreadyReceivedEarlierOpeningShipment","Already received earlier — opening shipment {value}."],
   ["warehouseRtoRtoStation.thisWarehouseHasNoReturns"," This warehouse has no returns hold bin, so the units are not on the stock ledger until you finalise — create one under Warehouse → Bins."],
