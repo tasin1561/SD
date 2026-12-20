@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/admin/src/app/(authed)/warehouse/rto/_components/{rto-station.tsx,rto-item-row.tsx,awaiting-returns.tsx,quick-return.ts}` (1 NEW), `apps/admin/src/app/(authed)/warehouse/_components/benches.css` (new classes only), `apps/admin/src/i18n/messages/wh.ts` (new keys only), `apps/admin/test/**/quick-return*` (NEW) — 2026-12-20 — returns in one tap: "All good → back to stock".
+_None. One-tap RTO returns merged (0bd76bc5, faaa3c1b); claim released 2026-12-20._
 
 ## Claimed by Claude Code
 
