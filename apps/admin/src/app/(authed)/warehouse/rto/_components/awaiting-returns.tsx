@@ -73,8 +73,11 @@ function Row({
   onPick,
   onReceive,
   busy,
+  next,
 }: {
   readonly row: AwaitingRtoRow;
+  /** The first row: its Receive is the next thing to press. */
+  readonly next?: boolean;
   readonly onPick?: (awb: string) => void;
   readonly onReceive?: (awb: string) => void;
   readonly busy?: boolean;
@@ -133,9 +136,11 @@ function Row({
             variant="primary"
             size="sm"
             disabled={busy === true || row.awbNumber === null}
+            icon={<PackageOpen size={14} />}
+            {...(next === true ? { className: 'rto-next' } : {})}
             onClick={() => row.awbNumber !== null && onReceive(row.awbNumber)}
           >
-            <PackageOpen size={14} aria-hidden /> {t('warehouseRtoAwaitingReturns.receiveRow')}
+            {t('warehouseRtoAwaitingReturns.receiveRow')}
           </Button>
         </Td>
       )}
@@ -234,9 +239,10 @@ function ReturnsTable({
             </div>
           </TableEmpty>
         ) : (
-          rows.map((r) => (
+          rows.map((r, i) => (
             <Row
               key={r.shipmentId}
+              next={i === 0}
               row={r}
               {...(onPick === undefined ? {} : { onPick })}
               {...(onReceive === undefined ? {} : { onReceive })}

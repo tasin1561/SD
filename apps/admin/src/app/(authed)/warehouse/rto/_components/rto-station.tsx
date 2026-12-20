@@ -471,23 +471,14 @@ export function RtoStation(): ReactElement {
             <div className="wh-row">
               <CameraScanButton onClick={() => setCamera(true)} />
               <ScanSoundToggle />
-              <label className="rto-quick-toggle">
-                <input
-                  type="checkbox"
-                  checked={quick}
-                  onChange={(e) => {
-                    setQuick(e.target.checked);
-                    writeQuickFinish(e.target.checked);
-                    awbRef.current?.focus();
-                  }}
-                />
-                <Zap size={14} aria-hidden />
-                <span>{tr('warehouseRtoRtoStation.quickFinishToggle')}</span>
-              </label>
               <Button
                 variant="primary"
                 size="lg"
                 disabled={receive.isPending || finishing || !awb.trim()}
+                // NEXT (owner, 2026-12-20: "highlight the next buttons"):
+                // the one button to press now glows. Here once an AWB is in
+                // and no return is open.
+                className={awb.trim() !== '' && shipmentId === null ? 'rto-next' : undefined}
                 onClick={() => void onReceive()}
               >
                 {finishing
@@ -497,6 +488,22 @@ export function RtoStation(): ReactElement {
                     : tr('warehouseRtoRtoStation.receive')}
               </Button>
             </div>
+          </div>
+          {/* Its own line: in the AWB row it squeezed the box. */}
+          <div className="wh-row">
+            <label className="rto-quick-toggle">
+              <input
+                type="checkbox"
+                checked={quick}
+                onChange={(e) => {
+                  setQuick(e.target.checked);
+                  writeQuickFinish(e.target.checked);
+                  awbRef.current?.focus();
+                }}
+              />
+              <Zap size={14} aria-hidden />
+              <span>{tr('warehouseRtoRtoStation.quickFinishToggle')}</span>
+            </label>
           </div>
           {quick && <p className="wh-note">{tr('warehouseRtoRtoStation.quickFinishNote')}</p>}
         </section>
@@ -570,6 +577,9 @@ export function RtoStation(): ReactElement {
               <Button
                 variant="primary"
                 size="lg"
+                // NEXT: with a return open, finishing it is always the next
+                // step — it saves any undecided line as good on the way.
+                className="rto-next"
                 disabled={finalize.isPending || finishing || inspect.isPending}
                 onClick={() => {
                   setError(null);

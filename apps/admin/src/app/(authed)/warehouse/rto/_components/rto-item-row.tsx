@@ -317,15 +317,17 @@ export function RtoItemRow({
               variant="primary"
               size="lg"
               disabled={saving}
+              icon={<Check size={18} />}
               onClick={() => void onSave({ condition: 'GOOD', disposition: 'RESTOCK' })}
             >
-              <Check size={18} aria-hidden /> {tr('warehouseRtoRtoItemRow.goodBackToStock')}
+              {tr('warehouseRtoRtoItemRow.goodBackToStock')}
             </Button>
           )}
           <Button
             variant="secondary"
             size="lg"
             disabled={saving}
+            {...(savedGood ? {} : { icon: <AlertTriangle size={16} /> })}
             onClick={() => {
               // A problem is almost always damage, kept aside: start there
               // so the commonest problem is still only a Save away.
@@ -336,13 +338,9 @@ export function RtoItemRow({
               setEditing(true);
             }}
           >
-            {savedGood ? (
-              tr('warehouseRtoRtoItemRow.change')
-            ) : (
-              <>
-                <AlertTriangle size={16} aria-hidden /> {tr('warehouseRtoRtoItemRow.problemWithIt')}
-              </>
-            )}
+            {savedGood
+              ? tr('warehouseRtoRtoItemRow.change')
+              : tr('warehouseRtoRtoItemRow.problemWithIt')}
           </Button>
         </div>
       ) : (

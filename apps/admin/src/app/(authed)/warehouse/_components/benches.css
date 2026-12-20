@@ -1634,3 +1634,44 @@ p.wh-alert {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+
+/* The next button to press on the RTO station (owner, 2026-12-20:
+   "highlight the next buttons"). One per screen state: a ring in the
+   accent colour that breathes, so the eye lands on it first. Shadow and
+   opacity only — no layout shift. With reduced motion the ring stays,
+   still. */
+.rto-next {
+  position: relative;
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 6px var(--accent-fill);
+}
+.rto-next::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  box-shadow: 0 0 18px 4px var(--accent-fill);
+  opacity: 0;
+  pointer-events: none;
+}
+.rto-next:disabled {
+  box-shadow: none;
+}
+.rto-next:disabled::after {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rto-next::after {
+    animation: rto-next-breathe 1.6s ease-in-out infinite;
+  }
+}
+@keyframes rto-next-breathe {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
