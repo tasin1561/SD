@@ -60,7 +60,11 @@ export function useDownloadUploadFile(): (
 ) => Promise<void> {
   const client = useApiClient();
   return async (id, which) => {
-    const f = await client.request<AdminUploadFile>(`/api/admin/order-uploads/${id}/${which}`);
+    // Two literal paths, so the route checker can see both exist.
+    const f =
+      which === 'file'
+        ? await client.request<AdminUploadFile>(`/api/admin/order-uploads/${id}/file`)
+        : await client.request<AdminUploadFile>(`/api/admin/order-uploads/${id}/error-report`);
     const binary = atob(f.base64);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
