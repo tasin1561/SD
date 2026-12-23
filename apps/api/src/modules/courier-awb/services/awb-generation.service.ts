@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { courierItemDescription } from './courier-item-description';
 import {
   ActorType,
   CredentialEnvironment,
@@ -345,12 +346,11 @@ export class AwbGenerationService {
       totalWeightGrams: shipment.totalWeightGrams,
       declaredValueInr: shipment.declaredValueInr.toString(),
       codAmountInr: shipment.codAmountInr?.toString() ?? null,
-      // Comma, not semicolon: ';' is on Delhivery's rejected-character
-      // list, so a two-item order would have failed with their generic
-      // internal error and nothing pointing at the separator. The
-      // sanitiser in the adapter is the backstop; this is not writing
-      // the problem in the first place.
-      itemDescription: shipment.items.map((i) => `${i.productName} x${i.quantity}`).join(', '),
+      // The client's own SKU and the quantity, `Food Supplement(NHS)(1)` —
+      // the format their GST team reads in the courier's export (owner,
+      // 2026-12-23; see courierItemDescription). Comma-joined, never ';',
+      // which Delhivery refuses.
+      itemDescription: courierItemDescription(shipment.items),
     };
 
     const runner = courierActor.runner('awb-generation', shipmentId);
