@@ -128,6 +128,9 @@ const ORDERS_VIEW_GETS: Readonly<Record<string, Readonly<Record<string, string>>
   'seller-courier-whatsapp.controller.ts': { ':id/courier-messages': 'orders.view' },
   // Where those same parcels are.
   'seller-tracking.controller.ts': { '': 'orders.view', ':shipmentId': 'orders.view' },
+  // This seller's own booked parcel lines with SKU, for GST (2026-12-23) —
+  // the same orders, quantities and amounts the order list already shows.
+  'seller-sales-report.controller.ts': { 'sales-by-sku': 'orders.view' },
   // Their own orders stuck out for delivery — a filtered view of the list.
   'seller-nsa.controller.ts': { '': 'orders.view', 'failed-attempts': 'orders.view' },
   // The names of their own company's shopfronts, which the order list

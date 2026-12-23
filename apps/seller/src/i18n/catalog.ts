@@ -78,6 +78,7 @@ import { tickets } from './messages/tickets';
 import { tracking } from './messages/tracking';
 import { variantDetail } from './messages/variantDetail';
 import { wallet } from './messages/wallet';
+import { salesBySku } from './messages/salesBySku';
 
 /**
  * Every namespace, in one place. A namespace is a file of `[en, bn]` pairs;
@@ -164,6 +165,7 @@ export const NAMESPACES = [
   tracking,
   variantDetail,
   wallet,
+  salesBySku,
 ] as const;
 
 const ALL = {
@@ -246,6 +248,7 @@ const ALL = {
   ...tracking,
   ...variantDetail,
   ...wallet,
+  ...salesBySku,
 };
 
 export type MessageKey = keyof typeof ALL;

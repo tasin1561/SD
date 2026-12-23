@@ -22,6 +22,7 @@ import {
   AlertTriangle,
   BarChart3,
   Boxes,
+  FileSpreadsheet,
   Building2,
   LayoutDashboard,
   LifeBuoy,
@@ -134,6 +135,12 @@ export function AuthedShell({
           href: '/holds',
           label: t('authedShell.unreachableCustomers'),
           icon: <PhoneOff size={15} />,
+        },
+        // 2026-12-23 owner: one clean list of sales by SKU for GST.
+        {
+          href: '/orders/sales-by-sku',
+          label: t('salesBySku.title'),
+          icon: <FileSpreadsheet size={15} />,
         },
         { href: '/customers', label: t('authedShell.customers'), icon: <Users size={15} /> },
         { href: '/tickets', label: t('authedShell.tickets'), icon: <LifeBuoy size={15} /> },

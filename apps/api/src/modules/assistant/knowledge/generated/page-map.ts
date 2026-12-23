@@ -122,6 +122,7 @@ export const PAGES_SELLER: ReadonlyArray<PageRow> = [
   ["/orders/new","Orders · New","orders.create"],
   ["/orders/new-v2","Orders · New v2","orders.create"],
   ["/orders/pending","Orders · Pending","orders.pending.manage"],
+  ["/orders/sales-by-sku","Sales by SKU","orders.view"],
   ["/products","Products","catalog.view"],
   ["/products/[id]","Products (detail)","catalog.view"],
   ["/products/[id]/variants/[variantId]","Variants (detail)","catalog.view"],

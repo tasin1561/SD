@@ -2011,3 +2011,47 @@ export function useSellerFees(enabled = true): UseQueryResult<{ items: SellerFee
     staleTime: 5 * 60 * 1000,
   });
 }
+
+/* ── Sales by SKU (2026-12-23) ───────────────────────────────────────
+   Every booked parcel line in a date range, with the client's own SKU,
+   for the GST team. One request per range; the courier filter runs on
+   the page from `couriers`. */
+export interface SalesBySkuRow {
+  readonly bookedAt: string;
+  readonly orderNumber: string;
+  readonly sellerOrderRef: string | null;
+  readonly awbNumber: string;
+  readonly courier: string;
+  readonly skuCode: string;
+  readonly productName: string;
+  readonly variantLabel: string | null;
+  readonly quantity: number;
+  readonly unitPriceInr: string | null;
+  readonly lineAmountInr: string | null;
+  readonly orderCodInr: string | null;
+  readonly paymentMode: string;
+  readonly shipmentStatus: string;
+  readonly deliveredAt: string | null;
+}
+
+export interface SalesBySkuResult {
+  readonly from: string;
+  readonly to: string;
+  readonly rows: readonly SalesBySkuRow[];
+  readonly couriers: readonly string[];
+  readonly truncated: boolean;
+}
+
+export function useSalesBySku(window: {
+  readonly from: string;
+  readonly to: string;
+}): UseQueryResult<SalesBySkuResult> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ['seller-reports', 'sales-by-sku', window.from, window.to],
+    queryFn: () =>
+      client.request<SalesBySkuResult>(
+        `/api/seller/reports/sales-by-sku?from=${encodeURIComponent(window.from)}&to=${encodeURIComponent(window.to)}`,
+      ),
+  });
+}
