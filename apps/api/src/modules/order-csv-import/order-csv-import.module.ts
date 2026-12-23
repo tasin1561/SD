@@ -8,6 +8,9 @@ import { InventorySharedModule } from '../inventory-shared/inventory-shared.modu
 import { OrderCoreModule } from '../order/order-core.module';
 import { SettingsModule } from '../settings/settings.module';
 import { StoreOrderCsvImportController } from './controllers/store-order-csv-import.controller';
+import { AdminOrderUploadController } from './controllers/admin-order-upload.controller';
+import { AdminOrderUploadService } from './services/admin-order-upload.service';
+import { StaffJwtGuard } from '../../common/guards/staff-jwt.guard';
 import { StoreOrderCsvImportService } from './services/store-order-csv-import.service';
 import { SellerOrderCsvImportController } from './seller-order-csv-import.controller';
 import { OrderCsvParserService } from './services/order-csv-parser.service';
@@ -48,10 +51,13 @@ import { OrderCsvImportWorker } from './queue/order-csv-import.worker';
     SellerOrderCsvImportController,
     SellerStagedOrderController,
     StoreOrderCsvImportController,
+    // Staff: every client's uploads with the original file (2026-12-23).
+    AdminOrderUploadController,
   ],
   providers: [
     OrderCsvParserService,
     OrderCsvImportService,
+    AdminOrderUploadService,
     StoreOrderCsvImportService,
     OrderCsvImportProcessorService,
     OrderCsvStockCheckService,
@@ -61,6 +67,7 @@ import { OrderCsvImportWorker } from './queue/order-csv-import.worker';
     OrderCsvImportWorker,
     SellerJwtGuard,
     StoreJwtGuard,
+    StaffJwtGuard,
   ],
   exports: [OrderCsvImportService],
 })

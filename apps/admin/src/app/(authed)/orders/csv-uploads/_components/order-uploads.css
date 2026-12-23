@@ -1,0 +1,37 @@
+/* Order uploads (2026-12-23). Phone first; the table scrolls in its box. */
+.ou-page {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.ou-filters {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 28rem;
+}
+.ou-table {
+  overflow-x: auto;
+  min-width: 0;
+}
+.ou-file {
+  font-weight: 600;
+  word-break: break-word;
+}
+.ou-sub {
+  display: block;
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+.ou-actions {
+  display: inline-flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.ou-pager {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+  justify-content: center;
+}

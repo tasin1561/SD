@@ -893,6 +893,7 @@ export const PORTAL_TEXT_ADMIN: ReadonlyArray<TextRow> = [
   ["withdrawalsWithdrawalsIndex.nothingIsWaitingOnA","Nothing is waiting on a withdrawal decision."],
   ["withdrawalsWithdrawalsIndex.atTheRateWhenRequested","At the rate when requested: 1 {currency} = {value} {homeCurrency}"],
   ["withdrawalsWithdrawalsIndex.approvingReChecksTheirWallet","Approving re-checks their wallet against this amount. Nothing is paid yet — pay the bank account on the client's profile, record the remittance, and it closes this request."],
+  ["orderUploads.about","Every order CSV a client uploaded, newest first: who uploaded it, how many rows became orders, how many failed and how many still wait in the client's waiting list. \"File\" downloads the original exactly as uploaded; \"Errors\" downloads the failed-rows report the client was given."],
   ["ordersList.subtitle","Cross-client list. Filter by status, source, client, the day it was placed (India time) or search; rows link to the order detail."],
   ["ordersList.search.placeholder","Order number, ref, recipient name/phone…"],
   ["ordersList.empty.body","Try clearing the filters; new orders surface here as clients submit."],

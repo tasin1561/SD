@@ -822,6 +822,7 @@ export const ERROR_CODES: ReadonlyArray<readonly [string, string, string | null]
   ["UNKNOWN_STORE_NAME","order-csv-import","No shopfront of yours is called \"{…}\". You have: {…}."],
   ["UNKNOWN_WEBHOOK_EVENT","reseller-order","We never send {…}. Choose events from the list."],
   ["UNSUPPORTED_MIME","catalog-image,reseller-catalogue,reseller-store,reseller-store-wallet,seller-profile,wallet-topup","mimeType must be image/jpeg, image/png, or image/webp"],
+  ["UPLOAD_FILE_UNREADABLE","order-csv-import","The uploaded file could not be read from storage."],
   ["UPLOAD_NOT_FOUND","catalog-csv-import,order-csv-import","CSV import not found"],
   ["VALUE_TYPE_MISMATCH","settings,system-settings","Setting '{…}' expects {…}, got {…}"],
   ["VARIANT_ARCHIVED","inventory-receipt,order","Variant {…} is archived and cannot receive stock"],

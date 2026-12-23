@@ -12,6 +12,7 @@ import { extra } from './messages/extra';
 import { inv } from './messages/inv';
 import { misc } from './messages/misc';
 import { money } from './messages/money';
+import { orderUploads } from './messages/orderUploads';
 import { orders } from './messages/orders';
 import { ordersOps } from './messages/ordersOps';
 import { rest } from './messages/rest';
@@ -41,6 +42,7 @@ export const NAMESPACES = [
   inv,
   misc,
   money,
+  orderUploads,
   ordersOps,
   rest,
   rest2,
@@ -64,6 +66,7 @@ const ALL = {
   ...inv,
   ...misc,
   ...money,
+  ...orderUploads,
   ...ordersOps,
   ...rest,
   ...rest2,

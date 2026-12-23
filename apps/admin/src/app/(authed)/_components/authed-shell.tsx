@@ -24,6 +24,7 @@ import {
   Boxes,
   Building2,
   ClipboardList,
+  FileSpreadsheet,
   Coins,
   Gauge,
   Headphones,
@@ -120,6 +121,12 @@ export function AuthedShell({
           icon: <ShieldAlert size={15} />,
         },
         { href: '/orders', label: t('nav.orders'), icon: <Package size={15} /> },
+        // 2026-12-23 owner: every client's order CSV uploads, original file included.
+        {
+          href: '/orders/csv-uploads',
+          label: t('orderUploads.title'),
+          icon: <FileSpreadsheet size={15} />,
+        },
         {
           href: '/delivery-actions',
           label: t('nav.failedDeliveries'),

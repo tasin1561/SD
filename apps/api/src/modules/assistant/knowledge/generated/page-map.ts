@@ -53,6 +53,7 @@ export const PAGES_ADMIN: ReadonlyArray<PageRow> = [
   ["/nsa","Needs attention","orders.view"],
   ["/orders","Orders","orders.view"],
   ["/orders/[id]","Orders (detail)","orders.view"],
+  ["/orders/csv-uploads","Order uploads","orders.view"],
   ["/pnl","Profit & loss","money.treasury.view"],
   ["/pnl/carry-forward","Carry-forward P&L","money.treasury.view"],
   ["/pricing","Pricing preview","pricing.preview"],
