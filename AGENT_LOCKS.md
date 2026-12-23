@@ -11,7 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/courier-awb/services/awb-generation.service.ts` (courier description only), `apps/api/src/modules/seller-sales-report/**` (NEW), `apps/api/src/app.module.ts` (one import), `apps/api/test/unit/{courier-item-description,seller-sales-report}.spec.ts` (NEW), `apps/seller/src/app/(authed)/orders/sales-by-sku/**` (NEW), `apps/seller/src/app/(authed)/_components/authed-shell.tsx` (one nav item), `apps/seller/src/lib/{page-access.ts,api-hooks.ts}` (additions), `apps/seller/src/i18n/{catalog.ts,messages/salesBySku.ts}` (1 NEW), `docs/invariants/couriers.md`, `apps/api/src/modules/assistant/knowledge/generated/**` — 2026-12-23 — courier description = client SKU(qty); Sales by SKU report with courier filter.
+_None. SKU courier description (8581b7d3) and Sales by SKU report (a1395aaf) merged; claim released 2026-12-23._
 
 ## Claimed by Claude Code
 
