@@ -12,20 +12,20 @@ import {
   WhatsappBreakerStore,
 } from '../../courier-whatsapp/services/whatsapp-breaker.store';
 import type { BreakerReason } from '../../courier-whatsapp/breaker';
-import { ShipmentStatus, TrackingEventType } from '@skydrop/db';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { nextCadence } from '../../courier-whatsapp/cadence';
+import {
+  WHATSAPP_FINAL_STATUSES,
+  whatsappSweepShipmentWhere,
+} from '../../courier-whatsapp/sweep-eligibility';
 import { CourierWhatsappRequestService } from '../../courier-whatsapp/services/courier-whatsapp-request.service';
 import {
   WHATSAPP_BATCH_KEY,
   WHATSAPP_COURIER,
-  WHATSAPP_FAILED_EVENTS,
   WHATSAPP_HOURLY_CAP_KEY,
-  WHATSAPP_OFD_EVENTS,
   WHATSAPP_PARALLEL_KEY,
   WHATSAPP_PARALLEL_MAX,
   WHATSAPP_SETTING_KEY,
-  WHATSAPP_TAIL_MS,
   type WhatsappReadKind,
 } from '../../courier-whatsapp/whatsapp.constants';
 import {
@@ -54,18 +54,6 @@ export type WhatsappFetchOutcome =
   | 'BLOCKED'
   | 'BREAKER_OPEN'
   | 'LOW_MEMORY';
-
-const TRIGGER_EVENTS: readonly TrackingEventType[] = [
-  ...WHATSAPP_OFD_EVENTS,
-  ...WHATSAPP_FAILED_EVENTS,
-].map((t) => TrackingEventType[t]);
-const FINAL: readonly ShipmentStatus[] = [
-  ShipmentStatus.DELIVERED,
-  ShipmentStatus.RTO_DELIVERED,
-  ShipmentStatus.CANCELLED,
-  ShipmentStatus.LOST,
-  ShipmentStatus.DAMAGED,
-];
 
 /**
  * Reads Delhivery One's "View Whatsapp" window and keeps a verbatim,
@@ -240,7 +228,7 @@ export class DelhiveryWhatsappService {
         ship.id,
         ship.awbNumber,
         read.ndr ?? null,
-        FINAL.includes(ship.status),
+        WHATSAPP_FINAL_STATUSES.includes(ship.status),
       );
       outcome = this.outcomeOf(read);
       emptyWindow =
@@ -384,28 +372,7 @@ export class DelhiveryWhatsappService {
     const batch = Math.max(0, await this.int(WHATSAPP_BATCH_KEY, 60));
     const now = Date.now();
     const rows = await this.prisma.client.shipment.findMany({
-      where: {
-        courierCode: WHATSAPP_COURIER,
-        awbNumber: { not: null },
-        trackingEvents: {
-          some: {
-            eventType: { in: [...TRIGGER_EVENTS] },
-            eventAt: { gte: new Date(now - 45 * 24 * 60 * 60 * 1000) },
-          },
-        },
-        OR: [
-          { status: { notIn: [...FINAL] } },
-          {
-            status: { in: [...FINAL] },
-            trackingEvents: {
-              some: {
-                status: { in: [...FINAL] },
-                eventAt: { gte: new Date(now - WHATSAPP_TAIL_MS) },
-              },
-            },
-          },
-        ],
-      },
+      where: whatsappSweepShipmentWhere(now),
       select: {
         id: true,
         courierWhatsappCheck: {

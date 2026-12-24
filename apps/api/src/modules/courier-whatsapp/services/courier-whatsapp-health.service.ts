@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { whatsappSweepShipmentWhere } from '../sweep-eligibility';
 import { WHATSAPP_HOURLY_CAP_KEY } from '../whatsapp.constants';
 
 export interface CourierWhatsappHealth {
@@ -44,7 +45,13 @@ export class CourierWhatsappHealthService {
       }),
       this.prisma.client.courierWhatsappRead.count({ where: { at: { gte: hour } } }),
       this.prisma.client.courierWhatsappCheck.findFirst({
-        where: { nextReadAt: { lte: now } },
+        // Only parcels the sweep still reads (sweep-eligibility.ts): a
+        // parcel delivered weeks ago keeps its last due time forever.
+        where: {
+          nextReadAt: { lte: now },
+          lastOutcome: { not: 'HIDDEN' },
+          shipment: whatsappSweepShipmentWhere(now.getTime()),
+        },
         orderBy: { nextReadAt: 'asc' },
         select: { nextReadAt: true },
       }),
