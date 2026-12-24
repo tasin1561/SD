@@ -2329,6 +2329,32 @@ export const wh = defineMessages({
   ],
   'warehouseRtoAwaitingReturns.receiveRow': ['Receive', 'গ্রহণ'],
   'warehouseRtoAwaitingReturns.action': ['Action', 'কাজ'],
+  'warehouseRtoAwaitingReturns.selectAll': ['Select all at our door', 'দরজার সবগুলো বাছাই করুন'],
+  'warehouseRtoAwaitingReturns.selectRow': ['Select {awb}', '{awb} বাছাই করুন'],
+  'warehouseRtoAwaitingReturns.selectedCount': ['{n} selected', '{n}টি বাছাই করা'],
+  'warehouseRtoAwaitingReturns.bulkReceive': ['Receive selected', 'বাছাইগুলো গ্রহণ করুন'],
+  'warehouseRtoAwaitingReturns.bulkReceiveGood': [
+    'Receive & put back as good',
+    'গ্রহণ করে ভালো হিসেবে স্টকে ফেরত দিন',
+  ],
+  'warehouseRtoAwaitingReturns.bulkGoodTitle': [
+    'Put {n} returns back in stock as good?',
+    '{n}টি রিটার্ন ভালো হিসেবে স্টকে ফেরত দেবেন?',
+  ],
+  'warehouseRtoAwaitingReturns.bulkGoodConsequence': [
+    'Each parcel is received, every item nobody has checked yet is marked Good — back to stock, and the return is finished. Only do this when the boxes are here and nobody needs to open them.',
+    'প্রতিটি পার্সেল গ্রহণ হবে, যেসব পণ্য কেউ এখনো দেখেনি সেগুলো ভালো — স্টকে ফেরত হিসেবে চিহ্নিত হবে, আর রিটার্ন শেষ হবে। বাক্সগুলো এখানে থাকলে এবং খুলে দেখার দরকার না থাকলেই এটা করুন।',
+  ],
+  'warehouseRtoAwaitingReturns.bulkGoodConfirm': ['Put back as good', 'ভালো হিসেবে ফেরত দিন'],
+  'warehouseRtoAwaitingReturns.bulkDone': [
+    '{received} received, {finished} back in stock, {failed} stopped',
+    '{received}টি গ্রহণ, {finished}টি স্টকে ফেরত, {failed}টি থেমেছে',
+  ],
+  'warehouseRtoAwaitingReturns.bulkStopped': ['Stopped', 'থেমেছে'],
+  'warehouseRtoAwaitingReturns.bulkLimit': [
+    'Up to 50 at a time — the first 50 are sent.',
+    'একবারে সর্বোচ্চ 50টি — প্রথম 50টি পাঠানো হবে।',
+  ],
   'warehouseRtoRtoStation.failedToLoadShipment': [
     'Failed to load shipment.',
     'শিপমেন্ট লোড করা যায়নি।',

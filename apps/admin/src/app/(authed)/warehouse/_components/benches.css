@@ -1675,3 +1675,32 @@ p.wh-alert {
     opacity: 0.55;
   }
 }
+
+/* RTO bulk bar (super admin, 2026-12-24). Static; no motion needed. */
+.rto-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.rto-bulk__count {
+  color: var(--fg-strong);
+  font-weight: var(--fw-semibold);
+}
+.rto-bulk__stopped {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: var(--sp-4);
+  font-size: var(--fs-sm);
+}
+.rto-bulk-check {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+}

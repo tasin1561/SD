@@ -5,6 +5,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
@@ -110,4 +111,22 @@ export class RtoPutawayDto {
   @ValidateNested({ each: true })
   @Type(() => RtoPutawayLineDto)
   lines!: RtoPutawayLineDto[];
+}
+
+export class RtoBulkDto {
+  @ApiProperty({ type: [String], description: 'AWB numbers of returns at our door (max 50)' })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @MinLength(3, { each: true })
+  @MaxLength(64, { each: true })
+  readonly awbNumbers!: string[];
+
+  @ApiPropertyOptional({
+    description: 'Also mark every undecided line Good — back to stock, and finish the return',
+  })
+  @IsOptional()
+  @IsBoolean()
+  readonly finish?: boolean;
 }

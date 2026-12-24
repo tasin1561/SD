@@ -1102,6 +1102,39 @@ export function useReceiveRto(): UseMutationResult<ReceiveRtoResult, Error, Rece
     },
   });
 }
+/** Super admin: receive (and optionally finish as good) many returns. */
+export interface RtoBulkRow {
+  readonly awbNumber: string;
+  readonly ok: boolean;
+  readonly reached: 'NONE' | 'RECEIVED' | 'FINISHED';
+  readonly orderStatus: string | null;
+  readonly code: string | null;
+  readonly message: string | null;
+}
+export interface RtoBulkResult {
+  readonly rows: RtoBulkRow[];
+  readonly received: number;
+  readonly finished: number;
+  readonly failed: number;
+}
+export function useBulkRto(): UseMutationResult<
+  RtoBulkResult,
+  Error,
+  { awbNumbers: string[]; finish: boolean }
+> {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body) =>
+      client.request<RtoBulkResult>(`/api/warehouse/rto/bulk`, { method: 'POST', body }),
+    onSettled: () => {
+      // Parcels left "at our door"; some joined "on the bench", some
+      // finished outright. Both lists are stale either way.
+      void qc.invalidateQueries({ queryKey: ['warehouse-rto', 'awaiting-receipt'] });
+      void qc.invalidateQueries({ queryKey: ['warehouse-rto', 'open'] });
+    },
+  });
+}
 export function useInspectRtoItem(): UseMutationResult<
   InspectRtoItemResult,
   Error,

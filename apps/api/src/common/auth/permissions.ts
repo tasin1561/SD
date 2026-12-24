@@ -250,6 +250,14 @@ export const PERMISSIONS = [
     dangerous: true,
   },
   {
+    key: 'warehouse.rto.bulk',
+    label: 'Receive returns in bulk',
+    description:
+      'Receive many returns at once from the "At our door" list, and optionally mark them all good and put them back in stock. Super admin only by default.',
+    group: 'Warehouse',
+    dangerous: true,
+  },
+  {
     key: 'warehouse.rto.putaway',
     label: 'Put returned stock away',
     description: 'Move a received return out of the hold bin and onto a shelf, making it sellable.',

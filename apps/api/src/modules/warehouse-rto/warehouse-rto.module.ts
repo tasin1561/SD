@@ -4,6 +4,7 @@ import { SellerRestrictionModule } from '../seller-restriction/seller-restrictio
 import { OrderModule } from '../order/order.module';
 import { InventorySharedModule } from '../inventory-shared/inventory-shared.module';
 import { RtoReceiptService } from './services/rto-receipt.service';
+import { RtoBulkService } from './services/rto-bulk.service';
 import { RtoRestockTargetService } from './services/rto-restock-target.service';
 import { RtoInspectionService } from './services/rto-inspection.service';
 import { RtoDispositionService } from './services/rto-disposition.service';
@@ -74,6 +75,7 @@ import { SystemIssuesModule } from '../system-issues/system-issues.module';
   controllers: [WarehouseRtoController],
   providers: [
     RtoReceiptService,
+    RtoBulkService,
     RtoRestockTargetService,
     RtoInspectionService,
     RtoDispositionService,

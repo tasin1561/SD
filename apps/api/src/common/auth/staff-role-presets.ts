@@ -60,7 +60,7 @@ const ADMIN_EXCLUDES_ACCESS_AND_BANKING: readonly PermissionKey[] = [
 ];
 
 /**
- * The five CLAUDE.md marks SUPER_ADMIN-by-construction rather than
+ * The keys CLAUDE.md marks SUPER_ADMIN-by-construction rather than
  * merely dangerous — each one bypasses an invariant the rest of the
  * system is built on, and each is documented as belonging to one
  * person.
@@ -76,6 +76,7 @@ const ADMIN_EXCLUDES_INVARIANT_BYPASSES: readonly PermissionKey[] = [
   'money.pnl.god_mode', // PNL-CF-1
   'money.wallet.transfer', // TRE-8b
   'reseller.credit_after_confirmation.enable', // RS-4
+  'warehouse.rto.bulk', // owner, 2026-12-24: bulk RTO receive is super admin only
 ];
 
 /**

@@ -31,7 +31,13 @@ import {
   type RtoPutawayPending,
   type RtoPutawayResult,
 } from '../services/rto-putaway.service';
-import { InspectRtoItemDto, ReceiveRtoDto, RtoPutawayDto } from '../dto/warehouse-rto.dto';
+import {
+  InspectRtoItemDto,
+  ReceiveRtoDto,
+  RtoBulkDto,
+  RtoPutawayDto,
+} from '../dto/warehouse-rto.dto';
+import { RtoBulkService, type RtoBulkResult } from '../services/rto-bulk.service';
 import { RequirePermissions } from '../../../common/auth/require-permissions.decorator';
 
 /**
@@ -54,6 +60,7 @@ export class WarehouseRtoController {
     private readonly disposition: RtoDispositionService,
     private readonly read: RtoReadService,
     private readonly putaway: RtoPutawayService,
+    private readonly bulk: RtoBulkService,
   ) {}
 
   @Get('shipments')
@@ -102,6 +109,21 @@ export class WarehouseRtoController {
     @ClientInfo() ctx: ClientInfoPayload,
   ): Promise<ReceiveRtoResult> {
     return this.receipt.receive(body.awbNumber, staff.id, ctx, body.warehouseId);
+  }
+
+  @Post('bulk')
+  @RequirePermissions('warehouse.rto.bulk')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Super admin: receive up to 50 returns by AWB in one go; with `finish`, mark every undecided line Good — back to stock and finish each return. Each parcel goes through the same receive / inspect / finalize as the bench, one at a time; a refused parcel is reported and the rest carry on',
+  })
+  bulkReceive(
+    @Body() body: RtoBulkDto,
+    @CurrentStaff() staff: AuthenticatedStaff,
+    @ClientInfo() ctx: ClientInfoPayload,
+  ): Promise<RtoBulkResult> {
+    return this.bulk.run(body.awbNumbers, body.finish === true, staff.id, ctx);
   }
 
   @Post('items/:shipmentItemId/inspect')

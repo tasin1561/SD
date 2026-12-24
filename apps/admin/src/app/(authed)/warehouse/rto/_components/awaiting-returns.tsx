@@ -1,14 +1,17 @@
 'use client';
 
 import { AwbCopy } from '@skydrop/ui/app/awb-copy';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import Link from 'next/link';
-import { PackageCheck, PackageOpen, Truck } from 'lucide-react';
+import { CheckCheck, PackageCheck, PackageOpen, Truck } from 'lucide-react';
 import { Button } from '@skydrop/ui/app/button';
+import { ConfirmDialog } from '@skydrop/ui/app/dialog';
+import { useToast } from '@skydrop/ui/components';
 import { StatusChip } from '@skydrop/ui/app/status-chip';
 import { Table, TBody, TableEmpty, Td, Th, THead, Tr } from '@skydrop/ui/app/data-table';
 import '../../_components/benches.css';
-import type { AwaitingRtoRow } from '@/lib/api-hooks';
+import { useBulkRto, type AwaitingRtoRow, type RtoBulkRow } from '@/lib/api-hooks';
+import { usePermission } from '@/lib/use-permission';
 import { useT } from '@/i18n/client';
 import type { Translate } from '@skydrop/ui/app/i18n';
 import type { MessageKey } from '@/i18n/catalog';
@@ -74,8 +77,13 @@ function Row({
   onReceive,
   busy,
   next,
+  selected,
+  onToggle,
 }: {
   readonly row: AwaitingRtoRow;
+  /** Super admin bulk: present only when the viewer may bulk-receive. */
+  readonly selected?: boolean;
+  readonly onToggle?: (awb: string) => void;
   /** The first row: its Receive is the next thing to press. */
   readonly next?: boolean;
   readonly onPick?: (awb: string) => void;
@@ -86,6 +94,20 @@ function Row({
 
   return (
     <Tr>
+      {onToggle !== undefined && (
+        <Td>
+          <input
+            type="checkbox"
+            className="rto-bulk-check"
+            checked={selected === true}
+            disabled={row.awbNumber === null}
+            aria-label={t('warehouseRtoAwaitingReturns.selectRow', {
+              awb: row.awbNumber ?? row.shipmentNumber,
+            })}
+            onChange={() => row.awbNumber !== null && onToggle(row.awbNumber)}
+          />
+        </Td>
+      )}
       <Td>
         <button
           type="button"
@@ -165,16 +187,140 @@ export function AtOurDoorList({
   readonly onPick: (awb: string) => void;
 }): ReactElement {
   const t = useT();
+  // Bulk receive is the super admin's (owner, 2026-12-24): the key is
+  // held by no preset, so everyone else sees the list exactly as before.
+  const mayBulk = usePermission('warehouse.rto.bulk');
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const awbs = rows.flatMap((r) => (r.awbNumber === null ? [] : [r.awbNumber]));
+  const chosen = awbs.filter((a) => selected.has(a));
+  const selection = mayBulk
+    ? {
+        selected,
+        toggle: (awb: string) =>
+          setSelected((prev) => {
+            const next = new Set(prev);
+            if (next.has(awb)) next.delete(awb);
+            else next.add(awb);
+            return next;
+          }),
+        toggleAll: () =>
+          setSelected((prev) =>
+            awbs.length > 0 && awbs.every((a) => prev.has(a)) ? new Set() : new Set(awbs),
+          ),
+      }
+    : undefined;
   return (
-    <ReturnsTable
-      rows={rows}
-      onPick={onPick}
-      {...(onReceive === undefined ? {} : { onReceive })}
-      busy={busy === true}
-      emptyIcon={<PackageCheck size={22} className="wh-empty-cell__icon" />}
-      emptyTitle={t('warehouseRtoAwaitingReturns.nothingWaitingToBeReceived')}
-      emptyHint={t('warehouseRtoAwaitingReturns.everyParcelACourierHas')}
-    />
+    <>
+      {mayBulk && <BulkBar chosen={chosen} onDone={(stopped) => setSelected(new Set(stopped))} />}
+      <ReturnsTable
+        rows={rows}
+        onPick={onPick}
+        {...(onReceive === undefined ? {} : { onReceive })}
+        busy={busy === true}
+        {...(selection === undefined ? {} : { selection })}
+        emptyIcon={<PackageCheck size={22} className="wh-empty-cell__icon" />}
+        emptyTitle={t('warehouseRtoAwaitingReturns.nothingWaitingToBeReceived')}
+        emptyHint={t('warehouseRtoAwaitingReturns.everyParcelACourierHas')}
+      />
+    </>
+  );
+}
+
+/** At most this many per request (the server's own cap). */
+const BULK_MAX = 50;
+
+/**
+ * The super admin's bar over "At our door": receive the ticked parcels,
+ * or receive them and put every unchecked item back in stock as good.
+ * Parcels the server stops are listed with its own words and stay ticked,
+ * so the next press retries exactly those.
+ */
+function BulkBar({
+  chosen,
+  onDone,
+}: {
+  readonly chosen: readonly string[];
+  readonly onDone: (stopped: readonly string[]) => void;
+}): ReactElement {
+  const t = useT();
+  const toast = useToast();
+  const bulk = useBulkRto();
+  const [confirming, setConfirming] = useState(false);
+  const [stopped, setStopped] = useState<readonly RtoBulkRow[]>([]);
+  const batch = chosen.slice(0, BULK_MAX);
+
+  const run = async (finish: boolean): Promise<void> => {
+    const r = await bulk.mutateAsync({ awbNumbers: [...batch], finish });
+    const failed = r.rows.filter((x) => !x.ok);
+    setStopped(failed);
+    onDone(failed.map((x) => x.awbNumber));
+    toast.success(
+      t('warehouseRtoAwaitingReturns.bulkDone', {
+        received: r.received,
+        finished: r.finished,
+        failed: r.failed,
+      }),
+    );
+  };
+
+  return (
+    <div
+      className="rto-bulk"
+      role="region"
+      aria-label={t('warehouseRtoAwaitingReturns.bulkReceive')}
+    >
+      <span className="rto-bulk__count sk-figure">
+        {t('warehouseRtoAwaitingReturns.selectedCount', { n: chosen.length })}
+      </span>
+      <Button
+        variant="secondary"
+        size="sm"
+        icon={<PackageOpen size={14} />}
+        disabled={batch.length === 0 || bulk.isPending}
+        onClick={() => void run(false).catch((e: Error) => toast.error(e.message))}
+      >
+        {t('warehouseRtoAwaitingReturns.bulkReceive')}
+      </Button>
+      <Button
+        variant="primary"
+        size="sm"
+        icon={<CheckCheck size={14} />}
+        disabled={batch.length === 0 || bulk.isPending}
+        onClick={() => setConfirming(true)}
+      >
+        {t('warehouseRtoAwaitingReturns.bulkReceiveGood')}
+      </Button>
+      {chosen.length > BULK_MAX && (
+        <span className="wh-note">{t('warehouseRtoAwaitingReturns.bulkLimit')}</span>
+      )}
+      {stopped.length > 0 && (
+        <ul className="rto-bulk__stopped">
+          {stopped.map((x) => (
+            <li key={x.awbNumber}>
+              <span className="sk-ident">{x.awbNumber}</span>{' '}
+              <span className="wh-note">
+                {t('warehouseRtoAwaitingReturns.bulkStopped')}:{' '}
+                {x.code !== null ? `[${x.code}] ` : ''}
+                {x.message}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t('warehouseRtoAwaitingReturns.bulkGoodTitle', { n: batch.length })}
+        entity={t('warehouseRtoAwaitingReturns.selectedCount', { n: batch.length })}
+        consequence={t('warehouseRtoAwaitingReturns.bulkGoodConsequence')}
+        confirmLabel={t('warehouseRtoAwaitingReturns.bulkGoodConfirm')}
+        error={bulk.error?.message ?? null}
+        onConfirm={async () => {
+          await run(true);
+          setConfirming(false);
+        }}
+      />
+    </div>
   );
 }
 
@@ -205,11 +351,17 @@ function ReturnsTable({
   emptyIcon,
   emptyTitle,
   emptyHint,
+  selection,
 }: {
   readonly rows: readonly AwaitingRtoRow[];
   readonly onPick?: (awb: string) => void;
   readonly onReceive?: (awb: string) => void;
   readonly busy?: boolean;
+  readonly selection?: {
+    readonly selected: ReadonlySet<string>;
+    readonly toggle: (awb: string) => void;
+    readonly toggleAll: () => void;
+  };
   readonly emptyIcon: ReactElement;
   readonly emptyTitle: string;
   readonly emptyHint: string;
@@ -219,6 +371,20 @@ function ReturnsTable({
     <Table caption={t('warehouseRtoAwaitingReturns.returns')}>
       <THead>
         <Tr>
+          {selection !== undefined && (
+            <Th>
+              <input
+                type="checkbox"
+                className="rto-bulk-check"
+                aria-label={t('warehouseRtoAwaitingReturns.selectAll')}
+                checked={
+                  rows.length > 0 &&
+                  rows.every((r) => r.awbNumber === null || selection.selected.has(r.awbNumber))
+                }
+                onChange={selection.toggleAll}
+              />
+            </Th>
+          )}
           <Th>{t('warehouseRtoAwaitingReturns.parcel')}</Th>
           <Th>{t('warehouseRtoAwaitingReturns.order')}</Th>
           <Th align="right">{t('warehouseRtoAwaitingReturns.items')}</Th>
@@ -231,7 +397,9 @@ function ReturnsTable({
       </THead>
       <TBody>
         {rows.length === 0 ? (
-          <TableEmpty colSpan={onReceive === undefined ? 5 : 6}>
+          <TableEmpty
+            colSpan={(onReceive === undefined ? 5 : 6) + (selection === undefined ? 0 : 1)}
+          >
             <div className="wh-empty-cell">
               {emptyIcon}
               <div className="wh-empty-cell__title">{emptyTitle}</div>
@@ -247,6 +415,12 @@ function ReturnsTable({
               {...(onPick === undefined ? {} : { onPick })}
               {...(onReceive === undefined ? {} : { onReceive })}
               busy={busy === true}
+              {...(selection === undefined
+                ? {}
+                : {
+                    selected: r.awbNumber !== null && selection.selected.has(r.awbNumber),
+                    onToggle: selection.toggle,
+                  })}
             />
           ))
         )}
