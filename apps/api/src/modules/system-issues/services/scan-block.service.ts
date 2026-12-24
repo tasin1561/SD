@@ -79,7 +79,7 @@ export class ScanBlockService {
       code: 'SCAN_BLOCKED',
       message:
         `Scanning is stopped for you: ${block.title}. An admin has to clear this on the ` +
-        `system issues board before you can carry on.`,
+        `Needs a person board (/needs-a-person) before you can carry on.`,
       issueId: block.issueId,
       detail: block.detail,
     });
@@ -142,7 +142,7 @@ export class ScanBlockService {
       code: 'PARCEL_ON_HOLD',
       message:
         `Put this box aside. ${name} is on hold because it was scanned twice. An admin has ` +
-        `to check it and resolve the issue on the system issues board (/system-issues) ` +
+        `to check it and resolve the issue on the Needs a person board (/needs-a-person) ` +
         `before it can be ${flow === 'PACK' ? 'packed' : 'handed to the courier'}. ` +
         `Carry on with the rest.`,
       issueId: row.id,
