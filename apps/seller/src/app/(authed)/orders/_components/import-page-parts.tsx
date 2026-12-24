@@ -205,3 +205,91 @@ export function GuideDisclosure({
 export function useGuidePanelId(): string {
   return `imp-guide-${useId()}`;
 }
+
+/** One worked example: what is typed, and what goes in the parcel. */
+export interface MultiProductExample {
+  readonly rows: ReadonlyArray<{ readonly sku: string; readonly qty: string }>;
+  readonly packs: string;
+}
+
+/**
+ * "Several products in one order" — always visible on the orders import
+ * page (owner, 2026-12-24). Clients put the TOTAL number of items in
+ * Quantity on a combined cell ("Blue Tea, Coffee x2", Quantity 3), but the
+ * importer reads Quantity as "this many of each product in the cell"
+ * (sku-cell.ts), so that row packs 3 + 6. The rule is shown with the three
+ * right ways and the one wrong way side by side, never buried in the
+ * column table.
+ */
+export function MultiProductGuide({
+  labels,
+  ways,
+  wrong,
+}: {
+  readonly labels: {
+    readonly title: string;
+    readonly lead: string;
+    readonly colSku: string;
+    readonly colQty: string;
+    readonly colPacks: string;
+    readonly wrongTitle: string;
+    readonly wrongWhy: string;
+    readonly footnote: string;
+  };
+  readonly ways: ReadonlyArray<{ readonly title: string; readonly example: MultiProductExample }>;
+  readonly wrong: MultiProductExample;
+}): ReactElement {
+  const headingId = useId();
+  const table = (ex: MultiProductExample, tone: 'ok' | 'bad'): ReactElement => (
+    <div className={`imp-multi__ex imp-multi__ex--${tone}`}>
+      <div className="imp-multi__rows" role="table" aria-label={labels.colSku}>
+        <div className="imp-multi__row imp-multi__row--head" role="row">
+          <span role="columnheader">{labels.colSku}</span>
+          <span role="columnheader">{labels.colQty}</span>
+        </div>
+        {ex.rows.map((r, i) => (
+          <div className="imp-multi__row" role="row" key={i}>
+            <code role="cell" className="imp-multi__sku">
+              {r.sku}
+            </code>
+            <span role="cell" className="imp-multi__qty sk-figure">
+              {r.qty}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="imp-multi__packs">
+        <span className="imp-multi__packs-label">{labels.colPacks}</span>
+        <strong>{ex.packs}</strong>
+      </p>
+    </div>
+  );
+  return (
+    <section className="imp-card imp-multi" aria-labelledby={headingId}>
+      <h2 id={headingId} className="imp-multi__title">
+        {labels.title}
+      </h2>
+      <p className="imp-multi__lead">{labels.lead}</p>
+      <ol className="imp-multi__ways">
+        {ways.map((w, i) => (
+          <li key={i} className="imp-multi__way">
+            <span className="imp-multi__num sk-figure" aria-hidden="true">
+              <Check size={14} />
+            </span>
+            <span className="imp-multi__way-title">{w.title}</span>
+            {table(w.example, 'ok')}
+          </li>
+        ))}
+      </ol>
+      <div className="imp-multi__wrong" role="note">
+        <p className="imp-multi__wrong-title">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>{labels.wrongTitle}</span>
+        </p>
+        {table(wrong, 'bad')}
+        <p className="imp-multi__wrong-why">{labels.wrongWhy}</p>
+      </div>
+      <p className="imp-multi__foot">{labels.footnote}</p>
+    </section>
+  );
+}

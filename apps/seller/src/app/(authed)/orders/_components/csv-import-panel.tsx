@@ -32,6 +32,7 @@ import { ImportReviewDialog } from './import-review-dialog';
 import { decideAutoImport, type AutoImportStop } from './import-auto';
 import {
   CompactColumnGuide,
+  MultiProductGuide,
   GuideDisclosure,
   ImportSteps,
   useGuidePanelId,
@@ -796,6 +797,49 @@ export function CsvImportPanel({
               />
             ) : null}
           </div>
+
+          <MultiProductGuide
+            labels={{
+              title: t('orderImport.multiTitle'),
+              lead: t('orderImport.multiLead'),
+              colSku: t('orderImport.multiColSku'),
+              colQty: t('orderImport.multiColQty'),
+              colPacks: t('orderImport.multiColPacks'),
+              wrongTitle: t('orderImport.multiWrongTitle'),
+              wrongWhy: t('orderImport.multiWrongWhy'),
+              footnote: t('orderImport.multiFoot'),
+            }}
+            ways={[
+              {
+                title: t('orderImport.multiWay1'),
+                example: {
+                  rows: [{ sku: 'Blue Tea, Coffee', qty: '1' }],
+                  packs: t('orderImport.multiWay1Packs'),
+                },
+              },
+              {
+                title: t('orderImport.multiWay2'),
+                example: {
+                  rows: [{ sku: 'Blue Tea, Coffee x2', qty: '1' }],
+                  packs: t('orderImport.multiWay2Packs'),
+                },
+              },
+              {
+                title: t('orderImport.multiWay3'),
+                example: {
+                  rows: [
+                    { sku: 'Blue Tea', qty: '1' },
+                    { sku: 'Coffee', qty: '2' },
+                  ],
+                  packs: t('orderImport.multiWay3Packs'),
+                },
+              },
+            ]}
+            wrong={{
+              rows: [{ sku: 'Blue Tea, Coffee x2', qty: '3' }],
+              packs: t('orderImport.multiWrongPacks'),
+            }}
+          />
 
           {columnGuide.data !== undefined ? (
             <GuideDisclosure open={guideOpen} id={guidePanelId}>

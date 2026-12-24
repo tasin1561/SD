@@ -325,6 +325,42 @@ export const orderImport = defineMessages({
     'Switch and import {count} orders',
     '{count}টি অর্ডার সুইচ করে ইম্পোর্ট করুন',
   ],
+  'orderImport.multiTitle': ['Several products in one order', 'এক অর্ডারে একাধিক পণ্য'],
+  'orderImport.multiLead': [
+    'Quantity is counted for EVERY product in the SKU cell. Use any one of these three ways:',
+    'Quantity ধরা হয় SKU ঘরের প্রতিটি পণ্যের জন্য আলাদাভাবে। এই তিনটির যেকোনো একটি পদ্ধতি ব্যবহার করুন:',
+  ],
+  'orderImport.multiColSku': ['Product SKU', 'Product SKU'],
+  'orderImport.multiColQty': ['Quantity', 'Quantity'],
+  'orderImport.multiColPacks': ['Goes in the parcel:', 'পার্সেলে যাবে:'],
+  'orderImport.multiWay1': ['Commas in one cell, Quantity 1', 'এক ঘরে কমা দিয়ে, Quantity 1'],
+  'orderImport.multiWay1Packs': ['1 Blue Tea + 1 Coffee', '1টি Blue Tea + 1টি Coffee'],
+  'orderImport.multiWay2': [
+    'Write the count inside the cell (x2), Quantity 1',
+    'সংখ্যাটি ঘরের ভেতরে লিখুন (x2), Quantity 1',
+  ],
+  'orderImport.multiWay2Packs': ['1 Blue Tea + 2 Coffee', '1টি Blue Tea + 2টি Coffee'],
+  'orderImport.multiWay3': [
+    'One row per product, same Order ID',
+    'প্রতিটি পণ্যের জন্য আলাদা সারি, একই Order ID',
+  ],
+  'orderImport.multiWay3Packs': ['1 Blue Tea + 2 Coffee', '1টি Blue Tea + 2টি Coffee'],
+  'orderImport.multiWrongTitle': [
+    'Wrong: the total number of items in Quantity',
+    'ভুল: Quantity-তে মোট পণ্যের সংখ্যা লেখা',
+  ],
+  'orderImport.multiWrongPacks': [
+    '3 Blue Tea + 6 Coffee (9 items, not 3)',
+    '3টি Blue Tea + 6টি Coffee (3টি নয়, 9টি পণ্য)',
+  ],
+  'orderImport.multiWrongWhy': [
+    'For 1 Blue Tea + 2 Coffee, keep Quantity at 1 and put the x2 inside the cell. Quantity 3 multiplies every product in the cell by 3.',
+    '1টি Blue Tea + 2টি Coffee-র জন্য Quantity 1 রাখুন এবং x2 ঘরের ভেতরে লিখুন। Quantity 3 দিলে ঘরের প্রতিটি পণ্য 3 গুণ হয়ে যায়।',
+  ],
+  'orderImport.multiFoot': [
+    'Write every SKU exactly as in your product list. COD Amount is the total for the whole order: on separate rows, put it on the first row only.',
+    'প্রতিটি SKU আপনার পণ্য তালিকায় যেমন আছে ঠিক তেমন লিখুন। COD Amount পুরো অর্ডারের মোট টাকা: আলাদা সারিতে লিখলে শুধু প্রথম সারিতে দিন।',
+  ],
   'orderImport.reviewClose': ['Close', 'বন্ধ করুন'],
   'orderImport.reviewOpen': ['Open the check result', 'যাচাইয়ের ফলাফল খুলুন'],
 });

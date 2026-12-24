@@ -614,3 +614,124 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Several products in one order (2026-12-24). Static card: no motion. */
+.imp-multi__title {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+.imp-multi__lead,
+.imp-multi__foot,
+.imp-multi__wrong-why {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+}
+.imp-multi__ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.imp-multi__way {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-2);
+  align-content: start;
+  min-width: 0;
+}
+.imp-multi__num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--r-pill);
+  background: var(--st-delivered-bg);
+  color: var(--st-delivered-fg);
+}
+.imp-multi__way-title {
+  align-self: center;
+  color: var(--fg-strong);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.imp-multi__way .imp-multi__ex {
+  grid-column: 1 / -1;
+}
+.imp-multi__ex {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.imp-multi__ex--ok {
+  border-color: var(--st-delivered-line);
+}
+.imp-multi__ex--bad {
+  border-color: var(--st-failed-line);
+}
+.imp-multi__rows {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.imp-multi__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-3);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--fs-sm);
+}
+.imp-multi__row--head {
+  color: var(--fg-faint);
+  font-size: var(--fs-xs);
+}
+.imp-multi__sku {
+  overflow-wrap: anywhere;
+  color: var(--fg-body);
+}
+.imp-multi__qty {
+  color: var(--fg-strong);
+  font-weight: var(--fw-semibold);
+}
+.imp-multi__packs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  margin: 0;
+  padding-top: var(--sp-2);
+  border-top: 1px dashed var(--line);
+  font-size: var(--fs-sm);
+  color: var(--fg-body);
+}
+.imp-multi__packs-label {
+  color: var(--fg-muted);
+}
+.imp-multi__wrong {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--st-failed-line);
+  border-radius: var(--r-md);
+  background: var(--st-failed-bg);
+}
+.imp-multi__wrong-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--st-failed-fg);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.imp-multi__wrong-why {
+  color: var(--st-failed-fg);
+}

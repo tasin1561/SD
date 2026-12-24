@@ -52,10 +52,13 @@ export const csvColumns = defineMessages({
     '6 সংখ্যার পিন কোড। কুরিয়ার এটি দেখেই পার্সেল পাঠায়।',
   ],
   'csvcols.d.productSku': [
-    'The SKU of the item, exactly as in your catalogue.',
-    'পণ্যের SKU, আপনার ক্যাটালগে যেমন আছে ঠিক তেমন।',
+    'The SKU of the item, exactly as in your catalogue. Several products in one order: list them with commas ("Blue Tea, Coffee"), add a count to any of them ("Blue Tea, Coffee x2") with Quantity 1, or give each product its own row with the same order reference.',
+    'পণ্যের SKU, আপনার ক্যাটালগে যেমন আছে ঠিক তেমন। এক অর্ডারে একাধিক পণ্য: কমা দিয়ে লিখুন ("Blue Tea, Coffee"), যেকোনোটির পাশে সংখ্যা দিন ("Blue Tea, Coffee x2") এবং Quantity 1 রাখুন, অথবা একই অর্ডার রেফারেন্সে প্রতিটি পণ্যের জন্য আলাদা সারি দিন।',
   ],
-  'csvcols.d.quantity': ['How many units of this item.', 'এই পণ্যের কত ইউনিট।'],
+  'csvcols.d.quantity': [
+    'How many units of this item. With several products in one cell, this counts for EACH of them: "Blue Tea, Coffee x2" with Quantity 3 packs 3 Blue Tea + 6 Coffee. Keep it at 1 and write counts inside the cell.',
+    'এই পণ্যের কত ইউনিট। এক ঘরে একাধিক পণ্য থাকলে এটি প্রতিটির জন্য ধরা হয়: "Blue Tea, Coffee x2" আর Quantity 3 দিলে 3টি Blue Tea + 6টি Coffee যাবে। 1 রাখুন এবং সংখ্যা ঘরের ভেতরে লিখুন।',
+  ],
   'csvcols.d.retailUnitPrice': ['The selling price of one unit.', 'এক ইউনিটের বিক্রয়মূল্য।'],
   'csvcols.d.advanceAmount': [
     'Cash already paid by the customer, if any.',
