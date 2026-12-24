@@ -1,4 +1,7 @@
-import { courierItemDescription } from '../../src/modules/courier-awb/services/courier-item-description';
+import {
+  courierItemDescription,
+  courierItemName,
+} from '../../src/modules/courier-awb/services/courier-item-description';
 
 describe('courierItemDescription — the courier export reads the client SKU and quantity', () => {
   it('is the SKU exactly as kept, with the quantity in brackets', () => {
@@ -31,5 +34,21 @@ describe('courierItemDescription — a line with no SKU', () => {
     expect(courierItemDescription([{ skuCode: '', productName: 'Slim Juice', quantity: 1 }])).toBe(
       'Slim Juice(1)',
     );
+  });
+});
+
+describe('courierItemName — the name Shiprocket stores is the client SKU', () => {
+  it('is the SKU, not the catalogue name', () => {
+    expect(courierItemName({ skuCode: 'Coffee', productName: 'Elite Collagen' })).toBe('Coffee');
+  });
+
+  it('trims the SKU', () => {
+    expect(courierItemName({ skuCode: '  Food Supplement(NHS) ', productName: 'X' })).toBe(
+      'Food Supplement(NHS)',
+    );
+  });
+
+  it('falls back to the product name when there is no SKU', () => {
+    expect(courierItemName({ skuCode: null, productName: 'Slim Juice' })).toBe('Slim Juice');
   });
 });

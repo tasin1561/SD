@@ -31,3 +31,21 @@ export function courierItemDescription(
     })
     .join(', ');
 }
+
+/**
+ * The product NAME a courier stores for one line (owner, 2026-12-24).
+ *
+ * Shiprocket keeps a name and a SKU per item, and its panel and exports
+ * show the name first. Sending the catalogue name ("Elite Collagen") put
+ * a second spelling beside the client's SKU ("Coffee") in the same export
+ * — the GST mismatch fixed for Delhivery on 2026-12-23. So the name is the
+ * client's SKU too; the catalogue name is only the fallback for a line
+ * that somehow has no SKU.
+ */
+export function courierItemName(item: {
+  readonly skuCode?: string | null;
+  readonly productName?: string | null;
+}): string {
+  const sku = (item.skuCode ?? '').trim();
+  return sku !== '' ? sku : (item.productName ?? '').trim();
+}

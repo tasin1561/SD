@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { courierItemDescription } from './courier-item-description';
+import { courierItemDescription, courierItemName } from './courier-item-description';
 import {
   ActorType,
   CredentialEnvironment,
@@ -407,7 +407,8 @@ export class AwbGenerationService {
       codAmountInr: shipment.codAmountInr?.toString() ?? null,
       itemDescription: req.itemDescription,
       items: shipment.items.map((i) => ({
-        name: i.productName,
+        // The client's SKU, not the catalogue name (courierItemName).
+        name: courierItemName(i),
         sku: i.skuCode,
         quantity: i.quantity,
         unitPriceInr: Number(i.unitPriceInr ?? 0),
