@@ -206,6 +206,15 @@ export function RtoStation(): ReactElement {
   const [quick, setQuick] = useState(false);
   useEffect(() => setQuick(readQuickFinish()), []);
   const [finishing, setFinishing] = useState(false);
+  /*
+    No "Finish return" press (owner, 2026-12-24: "no need for finish return
+    button"). The return finishes itself once every line has a decision.
+    `autoTriedFor` makes that happen once per parcel, so a return the
+    server refuses does not retry in a loop; a refused one shows the
+    button again as the way to retry after fixing the line.
+  */
+  const [autoTriedFor, setAutoTriedFor] = useState<string | null>(null);
+  const [finishFailedFor, setFinishFailedFor] = useState<string | null>(null);
   // The same two sounds as every other bench (one pair, learned once).
   const sound = useScanSound();
 
@@ -272,6 +281,15 @@ export function RtoStation(): ReactElement {
   const detail = useRtoShipmentDetail(shipmentId);
   const inspect = useInspectRtoItem();
   const finalize = useFinalizeRto();
+  // Every line decided → finish by itself, once per parcel. Covers both a
+  // line just decided here and a return opened already fully decided.
+  const loadedItems = detail.data?.items;
+  useEffect(() => {
+    if (shipmentId === null || loadedItems === undefined) return;
+    if (autoTriedFor === shipmentId || finishing) return;
+    autoFinish(shipmentId, loadedItems);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- autoFinish reads state at call time
+  }, [shipmentId, loadedItems, autoTriedFor, finishing]);
 
   function fmtError(err: unknown): string {
     return serverVerdict(err, tr('warehouseRtoRtoStation.operationFailed'));
@@ -370,14 +388,36 @@ export function RtoStation(): ReactElement {
           disposition: 'RESTOCK' as RtoDisposition,
         });
       }
-      return await onFinalize(id);
+      const ok = await onFinalize(id);
+      if (!ok) setFinishFailedFor(id);
+      return ok;
     } catch (err) {
       refuse(fmtError(err));
+      setFinishFailedFor(id);
       void detail.refetch();
       return false;
     } finally {
       setFinishing(false);
     }
+  }
+
+  /**
+   * Every line decided → finish without a press. All back in stock just
+   * happens; anything that takes stock OUT of sale (kept aside, written
+   * off) still asks once, in the confirm dialog, which opens by itself.
+   * A line marked "decide later" blocks finishing, so nothing happens.
+   */
+  function autoFinish(id: string, items: ReadonlyArray<RtoShipmentItem>): void {
+    if (items.length === 0) return;
+    if (items.some((it) => it.rtoCondition === null || it.rtoDisposition === null)) return;
+    const plan = finalizeSummary(items);
+    if (plan.later > 0 || plan.uninspectedLines > 0) return;
+    setAutoTriedFor(id);
+    if (plan.hold > 0 || plan.writeOff > 0) {
+      setFinalizeOpen(true);
+      return;
+    }
+    void finishAsGood(id, items);
   }
 
   async function onFinalize(id: string | null = shipmentId): Promise<boolean> {
@@ -564,6 +604,8 @@ export function RtoStation(): ReactElement {
                       });
                       sound.accepted();
                       toast.success(tr('warehouseRtoRtoStation.lineInspected'));
+                      // The refreshed lines drive the automatic finish
+                      // (the effect below), so it runs once, not twice.
                       await detail.refetch();
                     } catch (err) {
                       refuse(fmtError(err));
@@ -573,35 +615,47 @@ export function RtoStation(): ReactElement {
                 />
               ))}
             </div>
-            <div className="wh-row wh-row--end">
-              <Button
-                variant="primary"
-                size="lg"
-                // NEXT: with a return open, finishing it is always the next
-                // step — it saves any undecided line as good on the way.
-                className="rto-next"
-                disabled={finalize.isPending || finishing || inspect.isPending}
-                onClick={() => {
-                  setError(null);
-                  const plan = finalizeSummary(asGood(detail.data?.items ?? []));
-                  // Only an outcome that takes stock OUT of sale is worth a
-                  // second question; "all back in stock" just happens.
-                  if (plan.hold > 0 || plan.writeOff > 0 || plan.later > 0) {
-                    setFinalizeOpen(true);
-                    return;
-                  }
-                  if (shipmentId !== null)
-                    void finishAsGood(shipmentId, detail.data?.items ?? null);
-                }}
-              >
-                {finalize.isPending || finishing
-                  ? tr('warehouseRtoRtoStation.finalizing')
-                  : tr(finishLabelKey(detail.data.items))}
-              </Button>
-            </div>
+            {finishFailedFor === shipmentId && (
+              <div className="wh-row wh-row--end">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  // Shown only after an automatic finish was refused: the
+                  // retry, once the line it complained about is changed.
+                  className="rto-next"
+                  disabled={finalize.isPending || finishing || inspect.isPending}
+                  onClick={() => {
+                    setError(null);
+                    const plan = finalizeSummary(asGood(detail.data?.items ?? []));
+                    // Only an outcome that takes stock OUT of sale is worth a
+                    // second question; "all back in stock" just happens.
+                    if (plan.hold > 0 || plan.writeOff > 0 || plan.later > 0) {
+                      setFinalizeOpen(true);
+                      return;
+                    }
+                    if (shipmentId !== null)
+                      void finishAsGood(shipmentId, detail.data?.items ?? null);
+                  }}
+                >
+                  {finalize.isPending || finishing
+                    ? tr('warehouseRtoRtoStation.finalizing')
+                    : tr(finishLabelKey(detail.data.items))}
+                </Button>
+              </div>
+            )}
+            {(finalize.isPending || finishing) && finishFailedFor !== shipmentId && (
+              <div className="wh-row wh-row--end wh-note" role="status" aria-live="polite">
+                {tr('warehouseRtoRtoStation.finalizing')}
+              </div>
+            )}
             <FinalizeConfirm
               open={finalizeOpen}
-              onOpenChange={setFinalizeOpen}
+              onOpenChange={(open) => {
+                setFinalizeOpen(open);
+                // Closed without finishing: bring the button back so the
+                // return can still be finished after a change of mind.
+                if (!open && shipmentId !== null) setFinishFailedFor(shipmentId);
+              }}
               shipmentNumber={detail.data.shipmentNumber}
               items={asGood(detail.data.items)}
               error={error}
