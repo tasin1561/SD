@@ -771,7 +771,7 @@ describe('Stock conservation across RTO lifecycle (commit-17 invariant)', () => 
     expect(await sellableOnHand()).toBe(10);
   });
 
-  it('WMS-8e NEVER LEFT: a parcel that never left stock through Skydrop books nothing, and a restock is refused as before', async () => {
+  it('WMS-8e NEVER LEFT: a parcel that never left stock through Skydrop books nothing, and a good return closes as restocked with no stock change', async () => {
     await receiveStock(10);
     const holdBinId = await createBin('R', 'RTO_HOLD');
     const created = await request(h.baseUrl)
@@ -837,11 +837,12 @@ describe('Stock conservation across RTO lifecycle (commit-17 invariant)', () => 
     const r = await request(h.baseUrl)
       .post(`/warehouse/rto/shipments/${shipment.id}/finalize`)
       .set(staffAuth)
-      .expect(409);
-    expect(r.body.code).toBe('RTO_RESTOCK_NEVER_LEFT_STOCK');
+      .expect(200);
+    // Good, never taken off a shelf: closed as a restock, stock unchanged.
+    expect(r.body.restockedCount).toBe(1);
     expect((await snapshot()).qtyOnHand).toBe(10);
     const order = await h.prisma.order.findUniqueOrThrow({ where: { id: orderId } });
-    expect(order.status).toBe(OrderStatus.RTO_RECEIVED);
+    expect(order.status).toBe(OrderStatus.RTO_RESTOCKED);
   });
 
   it('WMS-8d/8e: Keep aside (damaged) with no DAMAGED bin is refused by name, and nothing leaves the hold', async () => {

@@ -649,7 +649,7 @@ export const ERROR_CODES: ReadonlyArray<readonly [string, string, string | null]
   ["RTO_PUTAWAY_NO_LINES","warehouse-rto","Nothing to put away"],
   ["RTO_PUTAWAY_STOCK_VANISHED","warehouse-rto","The held stock for item {…} is no longer there"],
   ["RTO_RESTOCK_EXCEEDS_STOCK_LEFT","warehouse-rto","More units are marked to come back into stock than left our stock for this order ({…}). Putting back the difference would add stock that was never taken out — check the inspection, and write off what did not leave through us."],
-  ["RTO_RESTOCK_NEVER_LEFT_STOCK","warehouse-rto","{…} line(s) marked Restock or Keep aside never left our stock ({…}): no pick location was recorded and no pack movement took them off a shelf. Putting them back would add stock that was never taken out — re-inspect them as Write off instead."],
+  ["RTO_RESTOCK_NEVER_LEFT_STOCK","warehouse-rto","{…} line(s) marked Keep aside never left our stock ({…}): no pack movement took them off a shelf, so there is no stock to move to the damaged bin. Mark them Good (nothing changes in stock) or Write off."],
   ["RTO_RESTOCK_PARENT_BATCH_MISSING","warehouse-rto","Original batch {…} no longer exists; cannot derive a return batch"],
   ["RTO_SPLIT_EMPTY","warehouse-rto",null],
   ["RTO_SPLIT_QUANTITY_MISMATCH","warehouse-rto",null],

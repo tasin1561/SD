@@ -796,18 +796,28 @@ describe('RtoDispositionService.finalize — guards', () => {
     });
   });
 
-  it('RTO_RESTOCK_NEVER_LEFT_STOCK when a RESTOCK line has no hint AND no pack movement', async () => {
+  it('a GOOD line that never left our stock closes as restocked with no stock movement', async () => {
     // Seeded / imported data (SH-TEST-523902): the unit never left our
-    // stock through Skydrop, so restocking it would add stock that was
-    // never taken out. The message says so, and says what to do.
-    const { svc, runWithRetry, transitionStatus } = makeService({
+    // stock through Skydrop, so it is still counted where it was. Putting
+    // it back changes no number, and the return is a restock, not damage.
+    const { svc, transitionStatus } = makeService({
       items: [item('si-1', RtoDisposition.RESTOCK, { pickedBin: null, pickedBatch: null })],
+    });
+    const r = await svc.finalize(SHIP, STAFF);
+    expect(r.restockedCount).toBe(1);
+    expect(transitionStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ to: OrderStatus.RTO_RESTOCKED }),
+    );
+  });
+
+  it('RTO_RESTOCK_NEVER_LEFT_STOCK when a line that never left is kept aside as damaged', async () => {
+    const { svc, runWithRetry, transitionStatus } = makeService({
+      items: [item('si-1', RtoDisposition.HOLD_DAMAGED, { pickedBin: null, pickedBatch: null })],
     });
     const err = await svc.finalize(SHIP, STAFF).catch((e: unknown) => e);
     expect(err).toMatchObject({ response: { code: 'RTO_RESTOCK_NEVER_LEFT_STOCK' } });
     const message = (err as { response: { message: string } }).response.message;
     expect(message).toMatch(/never left our stock/);
-    expect(message).toMatch(/Write off/);
     expect(message).toContain('SKU-si-1');
     expect(runWithRetry).not.toHaveBeenCalled();
     expect(transitionStatus).not.toHaveBeenCalled();

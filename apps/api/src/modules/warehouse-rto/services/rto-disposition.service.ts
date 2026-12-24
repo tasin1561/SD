@@ -361,21 +361,39 @@ export class RtoDispositionService {
     // (WMS-8c): the order's pack movements, net of PACK_REVERSED, read by
     // ORDER (CUR-3), resolved for the line's WHOLE returning quantity.
     const sourcesByItem = new Map<string, ResolvedRestockLine>();
+    /** GOOD lines that never left our stock: closed with no movement. */
+    const neverLeftGood = new Set<string>();
     if (legacyReturning.length > 0) {
       const resolution = await this.resolveSources(
         orderId,
         shipment.originWarehouseId,
         legacyReturning,
       );
-      if (resolution.neverLeft.length > 0) {
-        const skus = resolution.neverLeft.map(skuOf).join(', ');
+      // A line that never left our stock and comes back GOOD is still on
+      // the books where it always was: putting it back must change no
+      // number, and the return closes as restocked (owner, 2026-12-24).
+      // It used to be refused with "re-inspect as Write off" — the same
+      // stock result (an unbooked write-off writes nothing either), but it
+      // made staff record good goods as lost and showed the return as
+      // damaged. Only "Keep aside" on such a line is still refused: that
+      // means MOVING units to the damaged bin, and we do not know which
+      // shelf the never-deducted units are counted on.
+      const keptAside = new Set(
+        legacyReturning.filter((l) => l.qty[RtoDisposition.HOLD_DAMAGED] > 0).map((l) => l.line.id),
+      );
+      for (const id of resolution.neverLeft) {
+        if (!keptAside.has(id)) neverLeftGood.add(id);
+      }
+      const refused = resolution.neverLeft.filter((id) => keptAside.has(id));
+      if (refused.length > 0) {
+        const skus = refused.map(skuOf).join(', ');
         throw new ConflictException({
           code: 'RTO_RESTOCK_NEVER_LEFT_STOCK',
           message:
-            `${resolution.neverLeft.length} line(s) marked Restock or Keep aside never left our stock (${skus}): ` +
-            'no pick location was recorded and no pack movement took them off a shelf. ' +
-            'Putting them back would add stock that was never taken out — re-inspect them as Write off instead.',
-          cause: resolution.neverLeft,
+            `${refused.length} line(s) marked Keep aside never left our stock (${skus}): ` +
+            'no pack movement took them off a shelf, so there is no stock to move to the damaged bin. ' +
+            'Mark them Good (nothing changes in stock) or Write off.',
+          cause: refused,
         });
       }
       shortfalls.push(...resolution.shortfalls);
@@ -463,6 +481,7 @@ export class RtoDispositionService {
           unclaimedHeld.length = 0;
           const ids = new Map<string, string[]>();
           for (const planned of legacyReturning) {
+            if (neverLeftGood.has(planned.line.id)) continue; // still on the books
             await this.restockUnbookedLine(tx, planned, sourcesByItem.get(planned.line.id), {
               orderId,
               shipmentId,
@@ -589,6 +608,8 @@ export class RtoDispositionService {
         // finalized the pre-WMS-8e way, and any held stock left behind.
         bookedAtReceiveLines: bookedLines.map((l) => l.line.id),
         unbookedReturningLines: legacyReturning.map((l) => l.line.id),
+        // Good, but never taken off a shelf: closed with no stock change.
+        neverLeftStockGood: [...neverLeftGood],
         unclaimedHeld,
         // R6b: a return restocked at a warehouse other than origin is
         // worth seeing in the audit trail — the goods moved buildings.

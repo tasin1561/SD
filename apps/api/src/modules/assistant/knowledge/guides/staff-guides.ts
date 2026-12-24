@@ -440,7 +440,7 @@ export const STAFF_GUIDES: readonly Guide[] = [
       {
         heading: 'Refusals you may meet',
         steps: [
-          'RTO_RESTOCK_NEVER_LEFT_STOCK: that line never left stock through us. Choose Write off.',
+          'RTO_RESTOCK_NEVER_LEFT_STOCK: a line kept aside as damaged never left stock through us. Mark it Good (nothing changes in stock) or Write off. A good line that never left closes on its own, with no stock change.',
           'RTO_RESTOCK_EXCEEDS_STOCK_LEFT: you are returning more units than left.',
           'If the warehouse has no returns hold bin, the receive is recorded but nothing is booked until finalise. Create one under Warehouse, Bins.',
         ],
