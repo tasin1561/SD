@@ -2351,6 +2351,10 @@ export const wh = defineMessages({
     '{received}টি গ্রহণ, {finished}টি স্টকে ফেরত, {failed}টি থেমেছে',
   ],
   'warehouseRtoAwaitingReturns.bulkStopped': ['Stopped', 'থেমেছে'],
+  'warehouseRtoAwaitingReturns.bulkProgress': [
+    'Working… {done} of {total}',
+    'চলছে… {total}টির মধ্যে {done}টি',
+  ],
   'warehouseRtoAwaitingReturns.bulkLimit': [
     'Up to 50 at a time — the first 50 are sent.',
     'একবারে সর্বোচ্চ 50টি — প্রথম 50টি পাঠানো হবে।',

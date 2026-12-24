@@ -228,6 +228,8 @@ export function AtOurDoorList({
 
 /** At most this many per request (the server's own cap). */
 const BULK_MAX = 50;
+/** Parcels per request — small enough to finish well inside the proxy's limit. */
+const BULK_CHUNK = 5;
 
 /**
  * The super admin's bar over "At our door": receive the ticked parcels,
@@ -249,18 +251,39 @@ function BulkBar({
   const [stopped, setStopped] = useState<readonly RtoBulkRow[]>([]);
   const batch = chosen.slice(0, BULK_MAX);
 
+  // Sent in small chunks (2026-12-24): fifty full returns in ONE request
+  // ran past the 100-second limit of the proxy in front of the site, so
+  // the press failed outright. Five at a time stays well inside it, and
+  // the bar can say how far it has got.
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const run = async (finish: boolean): Promise<void> => {
-    const r = await bulk.mutateAsync({ awbNumbers: [...batch], finish });
-    const failed = r.rows.filter((x) => !x.ok);
-    setStopped(failed);
-    onDone(failed.map((x) => x.awbNumber));
-    toast.success(
-      t('warehouseRtoAwaitingReturns.bulkDone', {
-        received: r.received,
-        finished: r.finished,
-        failed: r.failed,
-      }),
-    );
+    const all = [...batch];
+    const rows: RtoBulkRow[] = [];
+    setProgress({ done: 0, total: all.length });
+    try {
+      for (let i = 0; i < all.length; i += BULK_CHUNK) {
+        const r = await bulk.mutateAsync({ awbNumbers: all.slice(i, i + BULK_CHUNK), finish });
+        rows.push(...r.rows);
+        setProgress({ done: Math.min(all.length, i + BULK_CHUNK), total: all.length });
+      }
+    } finally {
+      setProgress(null);
+      const failed = rows.filter((x) => !x.ok);
+      // Anything not reached (a chunk that errored) stays ticked too.
+      const reached = new Set(rows.map((x) => x.awbNumber));
+      const leftOver = all.filter((a) => !reached.has(a));
+      setStopped(failed);
+      onDone([...failed.map((x) => x.awbNumber), ...leftOver]);
+      if (rows.length > 0) {
+        toast.success(
+          t('warehouseRtoAwaitingReturns.bulkDone', {
+            received: rows.filter((x) => x.reached !== 'NONE').length,
+            finished: rows.filter((x) => x.reached === 'FINISHED').length,
+            failed: failed.length + leftOver.length,
+          }),
+        );
+      }
+    }
   };
 
   return (
@@ -276,7 +299,7 @@ function BulkBar({
         variant="secondary"
         size="sm"
         icon={<PackageOpen size={14} />}
-        disabled={batch.length === 0 || bulk.isPending}
+        disabled={batch.length === 0 || progress !== null}
         onClick={() => void run(false).catch((e: Error) => toast.error(e.message))}
       >
         {t('warehouseRtoAwaitingReturns.bulkReceive')}
@@ -285,11 +308,16 @@ function BulkBar({
         variant="primary"
         size="sm"
         icon={<CheckCheck size={14} />}
-        disabled={batch.length === 0 || bulk.isPending}
+        disabled={batch.length === 0 || progress !== null}
         onClick={() => setConfirming(true)}
       >
         {t('warehouseRtoAwaitingReturns.bulkReceiveGood')}
       </Button>
+      {progress !== null && (
+        <span className="wh-note sk-figure" role="status" aria-live="polite">
+          {t('warehouseRtoAwaitingReturns.bulkProgress', progress)}
+        </span>
+      )}
       {chosen.length > BULK_MAX && (
         <span className="wh-note">{t('warehouseRtoAwaitingReturns.bulkLimit')}</span>
       )}
@@ -316,8 +344,9 @@ function BulkBar({
         confirmLabel={t('warehouseRtoAwaitingReturns.bulkGoodConfirm')}
         error={bulk.error?.message ?? null}
         onConfirm={async () => {
-          await run(true);
+          // Close first: the run reports on the bar, not in the dialog.
           setConfirming(false);
+          await run(true).catch((e: Error) => toast.error(e.message));
         }}
       />
     </div>
