@@ -1,4 +1,10 @@
-import { BadRequestException, HttpException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import {
   ActorType,
   BulkUploadStatus,
@@ -256,7 +262,9 @@ export class OrderCsvImportProcessorService {
           } else {
             // No editable order carries this reference (none, or only
             // CONFIRMED-or-later ones): owner rule 2026-11-19 — place a NEW
-            // order rather than an error row.
+            // order rather than an error row — unless it repeats a parcel
+            // already made up (assertNotRepeatUpload).
+            await this.assertNotRepeatUpload(sellerId, row, storeId);
             const madeId = await this.createStoreOrder(
               sellerId,
               storeId,
@@ -299,7 +307,9 @@ export class OrderCsvImportProcessorService {
           counters.rowsSkipped += rowsInOrder; // matched an existing order (patched/unchanged)
         } else {
           // No editable order carries this reference: a NEW order, never
-          // an error row (owner rule 2026-11-19, ORD-9 amended).
+          // an error row (owner rule 2026-11-19, ORD-9 amended) — unless
+          // it repeats a parcel already made up (assertNotRepeatUpload).
+          await this.assertNotRepeatUpload(sellerId, row, null);
           const madeId = await this.createOrder(sellerId, uploadId, row, actor, ctx);
           if (madeId !== null) handledIds.push(madeId);
           counters.ordersCreated += 1;
@@ -669,6 +679,39 @@ export class OrderCsvImportProcessorService {
   }
 
   /** What, besides the reference, a row must share with an existing order to PATCH it. */
+  /**
+   * A re-uploaded sheet must not make second parcels (owner, 2026-12-24).
+   *
+   * The order service's duplicate check only looks at UNPACKED orders, so
+   * a file uploaded again after its parcels were packed went straight
+   * through: every row a new order. A row repeating the reference, phone
+   * and PIN of an order placed in the last 30 days that is already past
+   * packing is refused with the same DUPLICATE_ORDER_SUSPECTED the order
+   * service uses, so it lands in the waiting list where the client can
+   * still place it on purpose ("Import anyway").
+   */
+  private async assertNotRepeatUpload(
+    sellerId: string,
+    row: CoercedOrderGroup,
+    storeId: string | null,
+  ): Promise<void> {
+    const repeats = await this.orders.findPlacedRepeatsOfRef(
+      sellerId,
+      row.externalRef,
+      { phoneE164: row.customerPhone, postalCode: row.pinCode },
+      storeId,
+    );
+    if (repeats.length === 0) return;
+    throw new ConflictException({
+      code: 'DUPLICATE_ORDER_SUSPECTED',
+      message:
+        `Order "${row.externalRef}" for this customer was already placed and packed ` +
+        `(${repeats.length} order${repeats.length === 1 ? '' : 's'}). ` +
+        `This looks like the same sheet uploaded again.`,
+      details: { existingOrders: repeats },
+    });
+  }
+
   private matchOf(
     row: CoercedOrderGroup,
     handledIds: readonly string[],

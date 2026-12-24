@@ -2243,6 +2243,27 @@ export class OrderService {
   // ── CSV bulk-import helpers (ORD-9 state-aware idempotency) ──────────
 
   /** Lightweight existence/state probe for CSV idempotency. */
+  /**
+   * CSV import (owner, 2026-12-24): orders already past packing that this
+   * row would repeat — same reference, phone and PIN, last 30 days. The
+   * importer holds such a row as a suspected duplicate instead of making
+   * a second parcel. See `CustomerReputationService.findPlacedOrdersWithRef`.
+   */
+  async findPlacedRepeatsOfRef(
+    sellerId: string,
+    ref: string,
+    match: { phoneE164: string; postalCode: string },
+    storeId?: string | null,
+  ): Promise<ReadonlyArray<{ readonly orderId: string }>> {
+    return this.reputation.findPlacedOrdersWithRef(
+      sellerId,
+      ref,
+      match.phoneE164,
+      match.postalCode,
+      storeId == null || storeId === '' ? { kind: 'SELLER' } : { kind: 'STORE', storeId },
+    );
+  }
+
   async getBySellerOrderRef(
     sellerId: string,
     ref: string,

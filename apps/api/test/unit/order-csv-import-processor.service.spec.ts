@@ -24,6 +24,8 @@ function makeService(opts: {
   store?: boolean;
   /** What `OrderService.edit` does with the patched row. */
   editThrows?: unknown;
+  /** Orders past packing this row would repeat (re-uploaded sheet). */
+  repeats?: ReadonlyArray<{ orderId: string }>;
 }) {
   const csv = opts.csv ?? `${HEADER}\n${ROW}\n`;
   const findUnique = jest.fn(async () => ({
@@ -58,6 +60,7 @@ function makeService(opts: {
     getBySellerOrderRef: jest.fn<Promise<{ id: string; status: OrderStatus } | null>, unknown[]>(
       async () => (opts.existing === undefined ? null : opts.existing),
     ),
+    findPlacedRepeatsOfRef: jest.fn(async () => opts.repeats ?? []),
     create: jest.fn<Promise<{ id: string }>, unknown[]>(async () => ({ id: 'o1' })),
     applyBulkPatch: jest.fn(async () => 'PATCHED' as const),
     edit,
@@ -145,6 +148,26 @@ describe('OrderCsvImportProcessorService.process', () => {
     expect(orders.create).toHaveBeenCalledTimes(1);
     expect(data.rowsFailed).toBe(0);
     expect(data.ordersCreated).toBe(1);
+  });
+
+  it('holds a re-uploaded row whose order is already packed, instead of a second parcel', async () => {
+    const { svc, update, orders } = makeService({
+      existing: null,
+      repeats: [{ orderId: 'o-packed' }],
+    });
+    await svc.process('u1', MAPPING);
+    const data = lastUpdateData(update);
+    expect(orders.create).not.toHaveBeenCalled();
+    expect(data.ordersCreated).toBe(0);
+    expect(data.rowsFailed).toBe(1);
+  });
+
+  it('looks for repeats by reference, phone and PIN', async () => {
+    const { svc, orders } = makeService({ existing: null });
+    await svc.process('u1', MAPPING);
+    const call = orders.findPlacedRepeatsOfRef.mock.calls[0] as unknown as unknown[];
+    expect(typeof call[1]).toBe('string');
+    expect(Object.keys(call[2] as object).sort()).toEqual(['phoneE164', 'postalCode']);
   });
 
   it('two customers sharing a reference become TWO orders, matched on reference + phone + PIN', async () => {

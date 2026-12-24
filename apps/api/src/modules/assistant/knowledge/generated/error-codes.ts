@@ -201,7 +201,7 @@ export const ERROR_CODES: ReadonlyArray<readonly [string, string, string | null]
   ["DISPUTE_CLAIM_AMOUNT_INVALID","ticket","The amount must be more than ₹0, with at most two decimal places."],
   ["DISPUTE_CLAIM_NOT_FOR_KIND","ticket","A figure to correct belongs on a “correct the figures” dispute. Raise it as one, or leave the amount off."],
   ["DISPUTE_CLAIM_REQUIRED","ticket","Say what you think is owed and who owes it. “The figures are wrong” with no figure in it is not something anybody can settle."],
-  ["DUPLICATE_ORDER_SUSPECTED","order","This customer already has {…} order(s) not yet packed. Re-submit with acknowledgeDuplicate to place it anyway."],
+  ["DUPLICATE_ORDER_SUSPECTED","order,order-csv-import","This customer already has {…} order(s) not yet packed. Re-submit with acknowledgeDuplicate to place it anyway."],
   ["DUPLICATE_SCAN","system-issues","Put this box aside. {…} is on hold until an admin checks it — carry on with the rest."],
   ["EARLY_RESERVATION_REVIEW_NOT_FOUND","early-reservation,early-reservation-decision","Review {…} not found"],
   ["EMAIL_ALREADY_REGISTERED","reseller-store,seller-auth,seller-invitation,seller-team,staff-invitation,store-auth","A client account already exists for this email"],

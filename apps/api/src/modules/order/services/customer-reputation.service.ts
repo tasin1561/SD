@@ -385,4 +385,72 @@ export class CustomerReputationService {
       sharesItems: wanted.size > 0 && o.items.some((i) => wanted.has(i.variantId)),
     }));
   }
+
+  /**
+   * Orders ALREADY PAST PACKING that carry this same reference, phone and
+   * PIN, placed in the last 30 days — what a re-uploaded file would
+   * duplicate (owner, 2026-12-24).
+   *
+   * `findOpenOrdersForPhone` stops at packing on purpose: a form order to
+   * a returning customer is normal. A CSV row repeating the reference,
+   * the phone and the PIN of a parcel already made up is not — it is the
+   * same sheet uploaded twice ("SD Bulk 2 17-12" and "SD Bulk Plus 2
+   * 17-12" held 28 of the same 30 orders), and each such row would become
+   * a second parcel. Cancelled orders are left out: re-uploading one of
+   * those is a deliberate re-order.
+   */
+  async findPlacedOrdersWithRef(
+    sellerId: string,
+    ref: string,
+    phoneE164: string,
+    postalCode: string,
+    scope: CustomerScope = { kind: 'SELLER' },
+    now: Date = new Date(),
+  ): Promise<
+    Array<CustomerOrderSummary & { readonly sharesItems: boolean; readonly recipientName: string }>
+  > {
+    if (ref.trim() === '') return [];
+    const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const orders = await this.prisma.client.order.findMany({
+      where: {
+        ...scopeWhere(sellerId, scope),
+        sellerOrderRef: ref,
+        recipientPhoneE164: phoneE164,
+        recipientPostalCode: postalCode,
+        deletedAt: null,
+        createdAt: { gte: since },
+        // Cancelled or refused before shipping: re-uploading one is a re-order.
+        status: {
+          notIn: [
+            ...UNPACKED_OPEN_STATUSES,
+            OrderStatus.CANCELLED,
+            OrderStatus.CANCELLED_BY_ADMIN,
+            OrderStatus.REJECTED,
+            OrderStatus.REJECTED_BY_CUSTOMER,
+          ],
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        createdAt: true,
+        declaredValueInr: true,
+        recipientName: true,
+        items: { select: { variantId: true } },
+      },
+    });
+    return orders.map((o) => ({
+      orderId: o.id,
+      orderNumber: o.orderNumber,
+      status: o.status,
+      placedAt: o.createdAt,
+      valueInr: o.declaredValueInr?.toFixed(2) ?? null,
+      itemCount: o.items.length,
+      recipientName: o.recipientName,
+      sharesItems: true,
+    }));
+  }
 }
