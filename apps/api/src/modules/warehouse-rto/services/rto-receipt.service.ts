@@ -116,6 +116,22 @@ export interface ReceiveRtoResult {
  * stamp winner books, so two concurrent receives cannot book twice; a
  * prior `RETURN_RECEIVE` for the shipment is checked as well.
  */
+/**
+ * Seeded test orders (order number "SD-TEST-…") never appear on the RTO
+ * station (owner, 2026-12-24: "these are all test orders, remove them
+ * fully from the RTO sections"). They are not real parcels: nobody will
+ * ever scan them at the door, and they pushed real returns past the list
+ * limit and inflated the "At our door" count.
+ */
+export const TEST_ORDER_NUMBER_PREFIX = 'SD-TEST-';
+const NOT_A_TEST_ORDER = {
+  NOT: {
+    orderShipments: {
+      some: { order: { orderNumber: { startsWith: TEST_ORDER_NUMBER_PREFIX } } },
+    },
+  },
+} as const;
+
 @Injectable()
 export class RtoReceiptService {
   private readonly logger = new Logger(RtoReceiptService.name);
@@ -704,6 +720,7 @@ export class RtoReceiptService {
         // A retired shipment is not a parcel anybody can receive: the
         // replacement carries the story now (CUR-7).
         supersededAt: null,
+        ...NOT_A_TEST_ORDER,
       },
       orderBy: { updatedAt: 'asc' },
       take: 200,
@@ -798,6 +815,7 @@ export class RtoReceiptService {
             order: { status: { notIn: [OrderStatus.RTO_RESTOCKED, OrderStatus.RTO_DAMAGED] } },
           },
         },
+        ...NOT_A_TEST_ORDER,
       },
       orderBy: { rtoReceivedAt: 'asc' },
       take: 200,
