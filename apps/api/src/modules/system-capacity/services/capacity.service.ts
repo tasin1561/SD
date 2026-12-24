@@ -236,15 +236,35 @@ export class CapacityService {
         idle_in_tx: bigint;
         db_bytes: bigint;
         longest_query_s: number | null;
+        longest_who: string | null;
+        longest_sql: string | null;
       }>
     >(`
       SELECT current_setting('max_connections') AS max_conn,
              (SELECT count(*) FROM pg_stat_activity) AS used_conn,
              (SELECT count(*) FROM pg_stat_activity WHERE state = 'idle in transaction') AS idle_in_tx,
              pg_database_size(current_database()) AS db_bytes,
-             (SELECT EXTRACT(EPOCH FROM max(now() - query_start))
-                FROM pg_stat_activity WHERE state = 'active' AND query NOT ILIKE '%pg_stat_activity%')
-               AS longest_query_s
+             l.longest_query_s, l.longest_who, l.longest_sql
+        FROM (SELECT 1) AS one
+        -- Our own database's CLIENT sessions only (2026-12-24). The old
+        -- probe took every active backend on the server, and a managed
+        -- database runs its own long-lived sessions (replication, the
+        -- provider's agents, the TimescaleDB scheduler); one of those
+        -- showed as a 4-day "query" nobody could act on. The session is
+        -- now named on the page, so the number can be checked.
+        LEFT JOIN LATERAL (
+          SELECT EXTRACT(EPOCH FROM now() - query_start) AS longest_query_s,
+                 coalesce(nullif(application_name, ''), usename::text, backend_type) AS longest_who,
+                 left(regexp_replace(query, '\\s+', ' ', 'g'), 80) AS longest_sql
+            FROM pg_stat_activity
+           WHERE state = 'active'
+             AND backend_type = 'client backend'
+             AND datname = current_database()
+             AND pid <> pg_backend_pid()
+             AND query NOT ILIKE '%pg_stat_activity%'
+           ORDER BY query_start ASC
+           LIMIT 1
+        ) AS l ON true
     `);
     const r = rows[0];
     if (!r) return [];
@@ -313,8 +333,9 @@ export class CapacityService {
           'Find them in pg_stat_activity by query text. Usually a code path that opens a transaction and awaits something slow inside it — a network call, or a queue publish.',
         detail:
           r.longest_query_s === null
-            ? undefined
-            : `Longest running query right now: ${Math.round(Number(r.longest_query_s))}s.`,
+            ? 'No query of ours is running right now.'
+            : `Longest running query right now: ${Math.round(Number(r.longest_query_s))}s` +
+              ` (${r.longest_who ?? 'unknown'}: ${r.longest_sql ?? ''}).`,
       },
     ];
   }
@@ -458,9 +479,24 @@ export class CapacityService {
           deepest = { queue: k.replace(/^bull:|:wait$/g, ''), depth };
         }
       }
+      // Failed jobs: BullMQ keeps them in a sorted set scored by when they
+      // failed, so the total (old, already-handled noise included) is
+      // split into the last 24 hours and named by queue (2026-12-24): a
+      // bare "1,310 failed" said nothing about whether anything is
+      // failing NOW, or where.
       const failedKeys = await this.redis.client.keys('bull:*:failed');
+      const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
       let failed = 0;
-      for (const k of failedKeys) failed += await this.redis.client.zcard(k);
+      let failedDay = 0;
+      const byQueue: Array<{ queue: string; total: number; day: number }> = [];
+      for (const k of failedKeys) {
+        const total = await this.redis.client.zcard(k);
+        const day = await this.redis.client.zcount(k, dayAgo, '+inf');
+        failed += total;
+        failedDay += day;
+        if (total > 0) byQueue.push({ queue: k.replace(/^bull:|:failed$/g, ''), total, day });
+      }
+      byQueue.sort((a, b) => b.day - a.day || b.total - a.total);
 
       // A backlog is not a resource limit; it is a symptom. The ceiling
       // is a judgement about when a queue has stopped keeping up.
@@ -484,6 +520,29 @@ export class CapacityService {
           detail:
             (deepest.depth > 0 ? `Deepest: ${deepest.queue} (${deepest.depth}). ` : '') +
             `${failed} failed job(s) retained across all queues.`,
+        },
+        {
+          key: 'queue_failed_day',
+          label: 'Background jobs failed, last 24 hours',
+          current: failedDay,
+          ceiling: null,
+          unit: 'failed jobs',
+          percent: null,
+          status: failedDay === 0 ? 'OK' : failedDay < 20 ? 'WATCH' : 'WARNING',
+          ceilingSource: 'UNKNOWN',
+          consequence:
+            'A failed job is work that did not happen: an email not sent, a waybill or a tracking update not fetched. BullMQ retries first; what lands here has used up its retries.',
+          remedy:
+            'Look at the queue named first. A steady count on one queue is one fault repeating (a courier refusing, a bad setting); the API log has each failure with its reason under that queue name.',
+          detail:
+            byQueue.length === 0
+              ? 'No failed jobs kept.'
+              : `${failed} kept in all, ${failedDay} in the last 24 h. By queue (24 h / kept): ` +
+                byQueue
+                  .slice(0, 6)
+                  .map((q) => `${q.queue} ${q.day}/${q.total}`)
+                  .join(', ') +
+                '.',
         },
       ];
     } catch (e) {
