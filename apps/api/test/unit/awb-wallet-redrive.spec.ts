@@ -8,13 +8,17 @@ import {
  * (owner, 2026-12-17): before, labels came only when the stalled-order
  * sweep came round, a day later.
  */
-type Link = { orderId: string; shipment: { courierCode: string; courierAccountId: string } };
+type Link = {
+  orderId: string;
+  shipment: { courierCode: string; courierAccountId: string; createdAt?: Date };
+};
 type JobResult = 'GENERATED' | 'ERROR' | 'SUPERSEDED';
 
 function make(opts: {
   links: Link[];
   balances: Record<string, number | null>;
   results?: Record<string, JobResult>;
+  openAlerts?: string[];
 }) {
   const asked: string[] = [];
   const reads: string[] = [];
@@ -42,8 +46,25 @@ function make(opts: {
       return { orderId, shipmentId: 's', result: opts.results?.[orderId] ?? 'GENERATED' };
     },
   };
-  const svc = new AwbWalletRedriveService(prisma as never, opsDispatch as never, awbJob as never);
-  return { svc, asked, reads, where: () => where };
+  const raised: Array<{ dedupeKey: string; detail: string }> = [];
+  const resolved: string[] = [];
+  const issues = {
+    raise: async (i: { dedupeKey: string; detail: string }) => {
+      raised.push(i);
+    },
+    openDedupeKeys: async () => opts.openAlerts ?? [],
+    resolveByKey: async (key: string) => {
+      resolved.push(key);
+      return 1;
+    },
+  };
+  const svc = new AwbWalletRedriveService(
+    prisma as never,
+    opsDispatch as never,
+    awbJob as never,
+    issues as never,
+  );
+  return { svc, asked, reads, raised, resolved, where: () => where };
 }
 
 const link = (orderId: string, code = 'shiprocket', account = 'a1'): Link => ({
@@ -115,5 +136,42 @@ describe('AwbWalletRedriveService.sweep', () => {
     const created = shipment['createdAt'] as { lt: Date; gte: Date };
     expect(created.lt).toEqual(new Date('2026-12-17T11:50:00Z'));
     expect(created.gte).toEqual(new Date('2026-12-10T12:00:00Z'));
+  });
+
+  it('a short wallet raises one alert with the top-up and the fallback window', async () => {
+    const t = make({ links: [link('o1'), link('o2')], balances: { 'shiprocket:a1': 35 } });
+    await t.svc.sweep();
+    expect(t.raised).toHaveLength(1);
+    expect(t.raised[0]!.dedupeKey).toBe('courier-wallet-short:shiprocket:a1');
+    expect(t.raised[0]!.detail).toContain('₹35.00');
+    expect(t.raised[0]!.detail).toContain('Top up about ₹200');
+    expect(t.raised[0]!.detail).toContain('after 30 minutes');
+  });
+
+  it('a short wallet sends parcels that waited 30 minutes on to the alternate courier', async () => {
+    const now = new Date('2026-12-24T12:00:00Z');
+    const old = {
+      ...link('o-old'),
+      shipment: { ...link('o-old').shipment, createdAt: new Date('2026-12-24T11:20:00Z') },
+    };
+    const young = {
+      ...link('o-new'),
+      shipment: { ...link('o-new').shipment, createdAt: new Date('2026-12-24T11:50:00Z') },
+    };
+    const t = make({ links: [old, young], balances: { 'shiprocket:a1': 10 } });
+    const r = await t.svc.sweep(now);
+    expect(t.asked).toEqual(['o-old']);
+    expect(r).toMatchObject({ accountsTooLow: 1, tried: 1 });
+  });
+
+  it('closes the alert once the wallet can pay again', async () => {
+    const t = make({
+      links: [link('o1')],
+      balances: { 'shiprocket:a1': 5000 },
+      openAlerts: ['courier-wallet-short:shiprocket:a1'],
+    });
+    await t.svc.sweep();
+    expect(t.raised).toHaveLength(0);
+    expect(t.resolved).toEqual(['courier-wallet-short:shiprocket:a1']);
   });
 });

@@ -1,8 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { OrderStatus, ShipmentStatus } from '@skydrop/db';
+import { OrderStatus, ShipmentStatus, SystemIssueKind } from '@skydrop/db';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { CourierOpsDispatchService } from '../../courier-ops/services/courier-ops-dispatch.service';
+import { SystemIssueService } from '../../system-issues/services/system-issue.service';
 import { AwbGenerationJobService } from './awb-generation-job.service';
+import { walletFallbackMinutes } from './wallet-fallback';
+
+/** A rough booking cost per parcel, for the top-up the alert asks for. */
+export const WALLET_TOPUP_PER_PARCEL_INR = 100;
+const WALLET_ALERT_KEY_PREFIX = 'courier-wallet-short:';
 
 /**
  * A topped-up courier wallet books the parcels that waited on it
@@ -60,6 +66,7 @@ export class AwbWalletRedriveService {
     private readonly prisma: PrismaService,
     private readonly opsDispatch: CourierOpsDispatchService,
     private readonly awbJob: AwbGenerationJobService,
+    private readonly issues: SystemIssueService,
   ) {}
 
   async sweep(now: Date = new Date()): Promise<WalletRedriveResult> {
@@ -81,17 +88,23 @@ export class AwbWalletRedriveService {
       },
       select: {
         orderId: true,
-        shipment: { select: { courierCode: true, courierAccountId: true, createdAt: true } },
+        shipment: {
+          select: { courierCode: true, courierAccountId: true, createdAt: true },
+        },
       },
       orderBy: { shipment: { createdAt: 'asc' } },
       take: 500,
     });
-    if (links.length === 0) return { waiting: 0, accountsTooLow: 0, tried: 0, booked: 0 };
+    if (links.length === 0) {
+      await this.clearWalletAlerts(new Set());
+      return { waiting: 0, accountsTooLow: 0, tried: 0, booked: 0 };
+    }
+    const fallbackMinutes = await walletFallbackMinutes(this.prisma);
 
     // One balance read per account, oldest parcels first within it.
     const byAccount = new Map<
       string,
-      { courierCode: string; accountId: string; orders: string[] }
+      { courierCode: string; accountId: string; orders: string[]; overdue: string[] }
     >();
     for (const l of links) {
       const code = l.shipment?.courierCode;
@@ -99,14 +112,28 @@ export class AwbWalletRedriveService {
       if (code === undefined || code === null || account === undefined || account === null)
         continue;
       const key = `${code}:${account}`;
-      const group = byAccount.get(key) ?? { courierCode: code, accountId: account, orders: [] };
+      const group = byAccount.get(key) ?? {
+        courierCode: code,
+        accountId: account,
+        orders: [],
+        overdue: [],
+      };
       if (!group.orders.includes(l.orderId)) group.orders.push(l.orderId);
+      const waited = now.getTime() - (l.shipment?.createdAt ?? now).getTime();
+      if (
+        fallbackMinutes !== null &&
+        waited >= fallbackMinutes * 60_000 &&
+        !group.overdue.includes(l.orderId)
+      ) {
+        group.overdue.push(l.orderId);
+      }
       byAccount.set(key, group);
     }
 
     let accountsTooLow = 0;
     let tried = 0;
     let booked = 0;
+    const short = new Set<string>();
     for (const g of byAccount.values()) {
       const balance = await this.opsDispatch
         .readWalletBalance(g.courierCode, g.accountId)
@@ -116,6 +143,17 @@ export class AwbWalletRedriveService {
       if (balance === null) continue;
       if (balance < REDRIVE_MIN_BALANCE_INR) {
         accountsTooLow++;
+        short.add(`${WALLET_ALERT_KEY_PREFIX}${g.courierCode}:${g.accountId}`);
+        await this.raiseWalletAlert(g, balance, fallbackMinutes);
+        // Waited past the window: book them on the alternate courier now
+        // (the job fails a wallet refusal over once it is old enough —
+        // AwbGenerationService). Younger ones keep waiting for a top-up.
+        for (const orderId of g.overdue.slice(0, REDRIVE_MAX_PER_ACCOUNT)) {
+          tried++;
+          const r = await this.awbJob.processOrder(orderId).catch(() => null);
+          if (r !== null && (r.result === 'GENERATED' || r.result === 'ALREADY_HAS_AWB')) booked++;
+          if (r === null || r.result === 'ERROR') break;
+        }
         continue;
       }
       for (const orderId of g.orders.slice(0, REDRIVE_MAX_PER_ACCOUNT)) {
@@ -139,8 +177,70 @@ export class AwbWalletRedriveService {
         break;
       }
     }
+    await this.clearWalletAlerts(short);
     const result = { waiting: links.length, accountsTooLow, tried, booked };
     if (tried > 0) this.logger.log(result, 'wallet re-drive');
     return result;
+  }
+
+  /**
+   * The wallet is too low to book what is waiting: say so on the Needs a
+   * person board, with the amount, and when the parcels move on. One
+   * issue per account, bumped every run while it stays short.
+   */
+  private async raiseWalletAlert(
+    g: { courierCode: string; accountId: string; orders: string[]; overdue: string[] },
+    balance: number,
+    fallbackMinutes: number | null,
+  ): Promise<void> {
+    const need = Math.max(
+      0,
+      Math.ceil((g.orders.length * WALLET_TOPUP_PER_PARCEL_INR - balance) / 100) * 100,
+    );
+    const name = g.courierCode.charAt(0).toUpperCase() + g.courierCode.slice(1);
+    try {
+      await this.issues.raise({
+        kind: SystemIssueKind.MONEY,
+        severity: 'HIGH',
+        source: 'AwbWalletRedriveService',
+        dedupeKey: `${WALLET_ALERT_KEY_PREFIX}${g.courierCode}:${g.accountId}`,
+        title: `${name} wallet is too low: ${g.orders.length} parcel(s) cannot get a label`,
+        detail:
+          `The ${name} wallet has ₹${balance.toFixed(2)}, and ${g.orders.length} parcel(s) are ` +
+          `waiting for a waybill and label. Top up about ₹${need} to book them all with ${name}. ` +
+          (fallbackMinutes === null
+            ? 'Moving them to another courier is turned off, so they wait for the top-up.'
+            : `Any parcel still waiting after ${fallbackMinutes} minutes is booked with the ` +
+              `alternate courier instead (Delhivery), so the warehouse is not held up.`),
+        metadata: {
+          courierCode: g.courierCode,
+          courierAccountId: g.accountId,
+          balanceInr: balance,
+          waiting: g.orders.length,
+          suggestedTopUpInr: need,
+        },
+      });
+    } catch (err) {
+      this.logger.warn(
+        { err: err instanceof Error ? err.message : String(err) },
+        'wallet re-drive: could not raise the low-wallet alert',
+      );
+    }
+  }
+
+  /** Close every low-wallet alert whose account is no longer short. */
+  private async clearWalletAlerts(stillShort: ReadonlySet<string>): Promise<void> {
+    try {
+      const open = await this.issues.openDedupeKeys(WALLET_ALERT_KEY_PREFIX);
+      for (const key of open) {
+        if (stillShort.has(key)) continue;
+        await this.issues.resolveByKey(
+          key,
+          'The wallet can pay again, or nothing is waiting on it any more.',
+        );
+      }
+    } catch {
+      // A stale open alert is cleared by the next run.
+    }
   }
 }

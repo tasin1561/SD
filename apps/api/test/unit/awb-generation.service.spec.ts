@@ -672,6 +672,52 @@ describe('AwbGenerationService — courier failover (symmetric)', () => {
     expect(written.courierCode).toBe('delhivery');
   });
 
+  const WALLET_REFUSED: DispatchAwbResult = {
+    ok: false,
+    awbNumber: null,
+    courierShipmentId: null,
+    courierOrderId: null,
+    carrierName: null,
+    serviceable: true,
+    errorCode: 'SHIPROCKET_CREATE_FAILED',
+    errorMessage: 'WALLET_EMPTY: top up the Shiprocket wallet — Insufficient wallet balance',
+  };
+  const DELHIVERY_OK: DispatchAwbResult = {
+    ok: true,
+    awbNumber: 'DLV0001',
+    courierShipmentId: null,
+    courierOrderId: null,
+    carrierName: null,
+    serviceable: true,
+    errorCode: null,
+    errorMessage: null,
+  };
+
+  it('an empty Shiprocket wallet, parcel waiting 30+ minutes → booked with Delhivery', async () => {
+    const { svc, generate } = makeService({
+      shipment: shipmentRow({
+        courierCode: 'shiprocket',
+        createdAt: new Date(Date.now() - 45 * 60_000),
+      }),
+      dispatchByCourier: { shiprocket: WALLET_REFUSED, delhivery: DELHIVERY_OK },
+      alternate: { courierCode: 'delhivery', courierAccountId: 'dl-acc-1' },
+    });
+    const res = await svc.generateForShipment(SHIP);
+    expect(res.status).toBe('GENERATED');
+    expect(generate.mock.calls[1]?.[0].courierCode).toBe('delhivery');
+  });
+
+  it('an empty Shiprocket wallet on a fresh parcel waits for the top-up — no failover yet', async () => {
+    const { svc, generate } = makeService({
+      shipment: shipmentRow({ courierCode: 'shiprocket', createdAt: new Date() }),
+      dispatchByCourier: { shiprocket: WALLET_REFUSED, delhivery: DELHIVERY_OK },
+      alternate: { courierCode: 'delhivery', courierAccountId: 'dl-acc-1' },
+    });
+    const res = await svc.generateForShipment(SHIP);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe('FAILED');
+  });
+
   it('both refuse → FAILED with serviceable false, which is what routes it to a human', async () => {
     const { svc, generate } = makeService({
       dispatchByCourier: { delhivery: REFUSED, shiprocket: REFUSED },

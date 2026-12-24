@@ -18,6 +18,8 @@ import { CourierDistributionService } from '../../courier-shared/services/courie
 import type { DelhiveryAwbRequest } from '../../courier-delhivery/types/delhivery.types';
 import { courierActor } from '../../courier-shared/services/courier-credential.service';
 import { renderShippingLabel } from './skydrop-label-pdf.service';
+import { SHIPROCKET_WALLET_EMPTY } from '../../courier-shiprocket/services/shiprocket-client.service';
+import { walletFallbackMinutes } from './wallet-fallback';
 import {
   CUSTOMER_BRAND_ORDER_SELECT,
   customerFacingBrand,
@@ -194,6 +196,8 @@ export class AwbGenerationService {
         courierCode: true,
         isManualCourier: true,
         status: true,
+        // How long the parcel has waited — the wallet fallback's clock.
+        createdAt: true,
         // A replacement parcel (rebook / supersede) books under its own
         // courier-side order id — see `replacementSequence` below.
         supersedesShipmentId: true,
@@ -502,7 +506,26 @@ export class AwbGenerationService {
     // `ops.default_courier_code` — is never failed over to a live one.
     const noCarrierToAsk =
       dispatched.errorCode === 'NO_ADAPTER' || !this.dispatch.hasAdapter(shipment.courierCode);
-    if (!dispatched.ok && !dispatched.serviceable && !noCarrierToAsk && sellerId !== null) {
+    // ── AN EMPTY WALLET FAILS OVER TOO, AFTER A WHILE (owner, 2026-12-24)
+    // A prepaid courier with no balance refuses every booking, and that
+    // refusal is TRANSIENT (it ends at the next top-up), so it never
+    // reached the failover below: the parcels waited, unlabelled, until
+    // somebody topped up — in practice the next day's upload. Now a
+    // wallet refusal on a parcel that has already waited
+    // `walletFallbackMinutes` is offered to the alternate courier exactly
+    // like a refusal. Younger parcels still wait: a top-up within the
+    // window books them where they were meant to go.
+    const walletStarved =
+      !dispatched.ok &&
+      dispatched.serviceable &&
+      (dispatched.errorMessage ?? '').startsWith(SHIPROCKET_WALLET_EMPTY) &&
+      (await this.walletFallbackDue(shipment.createdAt));
+    if (
+      !dispatched.ok &&
+      (!dispatched.serviceable || walletStarved) &&
+      !noCarrierToAsk &&
+      sellerId !== null
+    ) {
       const alternate = await this.alternateAccount(shipment, sellerId);
 
       // ── A STUB MAY NOT ANSWER FOR A LIVE COURIER ──────────────────
@@ -1148,6 +1171,12 @@ export class AwbGenerationService {
         errorMessage,
       };
     }
+  }
+
+  /** A wallet-refused parcel old enough to fail over (wallet-fallback.ts). */
+  private async walletFallbackDue(createdAt: Date, now: Date = new Date()): Promise<boolean> {
+    const minutes = await walletFallbackMinutes(this.prisma);
+    return minutes !== null && now.getTime() - createdAt.getTime() >= minutes * 60_000;
   }
 
   /** Next awb_labels.version for a shipment (1 when none exists). */
