@@ -505,7 +505,7 @@ export const ERROR_CODES: ReadonlyArray<readonly [string, string, string | null]
   ["PACK_UNIT_WRONG_PARCEL","warehouse-pack",null],
   ["PACK_VERIFICATION_REQUIRED","warehouse-pack","Pack this parcel at the bench: scan the shipping label to open a box, scan each product into it, then scan the label again to close. A supervisor can force it through if the label cannot be scanned."],
   ["PACK_WRONG_PARCEL_LABEL","warehouse-pack","{…} is a different parcel's label. This box is parcel {…} — set that one aside and scan {…}."],
-  ["PARCEL_ON_HOLD","system-issues","Put this box aside. {…} is on hold because it was scanned twice. An admin has to check it and resolve the issue on the Needs a person board (/needs-a-person) before it can be {…}. Carry on with the rest."],
+  ["PARCEL_ON_HOLD","system-issues","Put this box aside. The courier has cancelled the waybill on {…}, so nobody will collect it and its label is dead. An admin has to rebook it or cancel the order on the Needs a person board (/needs-a-person). Carry on with the rest."],
   ["PATTERN_DOES_NOT_MATCH","courier-escalation","That pattern does not match the message it was written for. Test it against the body shown before promoting."],
   ["PATTERN_INVALID","courier-escalation","That is not a valid regular expression: {…}"],
   ["PATTERN_UNSAFE","courier-escalation",null],

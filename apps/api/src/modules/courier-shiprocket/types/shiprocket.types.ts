@@ -406,4 +406,12 @@ export const SHIPROCKET_STATUS_MAP: Readonly<Record<string, ShipmentStatus>> = {
   lost: 'LOST',
   damaged: 'DAMAGED',
   cancelled: 'CANCELLED',
+  // Their panel spells it with ONE L, and a cancel is asynchronous —
+  // "cancellation requested" first. Both went UNMAPPABLE, so a parcel
+  // whose waybill Shiprocket had cancelled still looked live here and was
+  // packed and handed over on a dead label (27 Dec 2026). Read as
+  // CANCELLED, the scan is still not an order transition (TRK-5 REJECT);
+  // what acts on it is `CourierCancelledWaybillService`.
+  canceled: 'CANCELLED',
+  'cancellation requested': 'CANCELLED',
 } as const;

@@ -20,6 +20,7 @@ import { TrackingEventAppendService } from '../../tracking-events/services/track
 import { AuditLogService } from '../../auth-common/services/audit-log.service';
 import { OrderWriteService } from '../../order/services/order-write.service';
 import { CourierCatchUpService } from '../../courier-catch-up/services/courier-catch-up.service';
+import { CourierCancelledWaybillService } from '../../courier-catch-up/services/courier-cancelled-waybill.service';
 
 /*
   ── EVERY ROW THIS POLL WRITES NAMES THE COURIER THAT CARRIED IT ────
@@ -195,6 +196,7 @@ export class TrackingPollService {
     // Optional only so the unit specs that build this by hand still do;
     // Nest always injects it.
     @Optional() private readonly catchUp?: CourierCatchUpService,
+    @Optional() private readonly cancelledWaybills?: CourierCancelledWaybillService,
   ) {}
 
   /**
@@ -257,6 +259,15 @@ export class TrackingPollService {
     // "tracking has stopped", and going stale on it would cry wolf
     // every time either API had a bad twenty minutes.
     if (anySourceMoved) await this.stampHeartbeat();
+
+    // Every parcel's latest scan is now in: hold any whose waybill the
+    // courier has cancelled, so a dead label never reaches the benches.
+    if (this.cancelledWaybills !== undefined) {
+      const held = await this.cancelledWaybills.sweep();
+      if (held.held > 0 || held.released > 0) {
+        this.logger.log(held, 'Courier-cancelled waybills: holds raised / released');
+      }
+    }
 
     this.logger.log(
       {

@@ -3,6 +3,10 @@ import { SystemIssueKind, SystemIssueSeverity } from '@skydrop/db';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { SystemIssueService } from './system-issue.service';
 
+/** Marks a hold raised because the courier cancelled the waybill. */
+export const COURIER_CANCELLED_REASON = 'COURIER_CANCELLED';
+export const COURIER_CANCELLED_KEY = 'courier-cancelled:';
+
 /** Where the duplicate happened. Only used to word the incident — the
  *  block itself is not scoped to a bench, see `assertNotBlocked`. */
 export type ScanFlow = 'PACK' | 'HANDOVER';
@@ -136,8 +140,20 @@ export class ScanBlockService {
       return;
     }
     if (row === null) return;
-    const meta = row.metadata as { shipmentNumber?: string } | null;
+    const meta = row.metadata as { shipmentNumber?: string; reason?: string } | null;
     const name = meta?.shipmentNumber ?? 'This parcel';
+    if (meta?.reason === COURIER_CANCELLED_REASON) {
+      throw new ConflictException({
+        code: 'PARCEL_ON_HOLD',
+        message:
+          `Put this box aside. The courier has cancelled the waybill on ${name}, so nobody ` +
+          `will collect it and its label is dead. An admin has to rebook it or cancel the ` +
+          `order on the Needs a person board (/needs-a-person). Carry on with the rest.`,
+        issueId: row.id,
+        shipmentNumber: meta.shipmentNumber ?? null,
+        details: { issueId: row.id },
+      });
+    }
     throw new ConflictException({
       code: 'PARCEL_ON_HOLD',
       message:
@@ -150,6 +166,57 @@ export class ScanBlockService {
       // The error filter forwards only `details`, so the id must be here too.
       details: { issueId: row.id },
     });
+  }
+
+  /**
+   * The courier cancelled this parcel's waybill (owner, 2026-12-27).
+   *
+   * Seven Shiprocket waybills were cancelled at the courier on 24 Dec and
+   * nothing here knew: three days later four of the boxes were packed and
+   * scanned at handover on dead labels. The parcel is held at BOTH benches
+   * — the same per-parcel hold a duplicate scan uses — until somebody
+   * rebooks it or cancels the order, which releases it
+   * (`releaseCourierCancelled`, from the sweep that raised it).
+   */
+  async holdCourierCancelled(input: {
+    shipmentId: string;
+    shipmentNumber: string;
+    awbNumber: string;
+    courierCode: string;
+    orderNumber: string;
+    orderStatus: string;
+    cancelledAt: Date;
+  }): Promise<void> {
+    const leftAlready = input.orderStatus === 'DISPATCHED';
+    await this.issues.raise({
+      kind: SystemIssueKind.WAREHOUSE_SCAN,
+      severity: SystemIssueSeverity.HIGH,
+      title: leftAlready
+        ? `${input.orderNumber}: handed over on a waybill ${input.courierCode} had cancelled`
+        : `${input.orderNumber}: ${input.courierCode} cancelled the waybill — rebook or cancel`,
+      detail:
+        `${input.courierCode} cancelled waybill ${input.awbNumber} (${input.shipmentNumber}) on ` +
+        `${input.cancelledAt.toISOString()}. No rider will collect it and its label is dead. ` +
+        (leftAlready
+          ? `The box was scanned out at our handover anyway, so it is in a courier bag or a pile ` +
+            `with a label nobody will deliver: get it back, then rebook it or cancel the order. `
+          : `The parcel is on hold at the pack and handover benches. Rebook it (new waybill and ` +
+            `label) or cancel the order. `) +
+        `This clears by itself once the order is cancelled or the parcel is rebooked.`,
+      source: 'CourierCancelledWaybill',
+      dedupeKey: `${COURIER_CANCELLED_KEY}${input.shipmentId}`,
+      metadata: {
+        reason: COURIER_CANCELLED_REASON,
+        shipmentId: input.shipmentId,
+        shipmentNumber: input.shipmentNumber,
+        awbNumber: input.awbNumber,
+        orderNumber: input.orderNumber,
+      },
+    });
+  }
+
+  async releaseCourierCancelled(shipmentId: string, note: string): Promise<void> {
+    await this.issues.resolveByKey(`${COURIER_CANCELLED_KEY}${shipmentId}`, note);
   }
 
   /**

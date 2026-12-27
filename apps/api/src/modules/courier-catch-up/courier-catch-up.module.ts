@@ -6,6 +6,7 @@ import { TrackingEventsModule } from '../tracking-events/tracking-events.module'
 import { CourierCatchUpController } from './controllers/courier-catch-up.controller';
 import { CourierCatchUpBackfillService } from './services/courier-catch-up-backfill.service';
 import { CourierCatchUpService } from './services/courier-catch-up.service';
+import { CourierCancelledWaybillService } from './services/courier-cancelled-waybill.service';
 
 /**
  * Orders the courier is ahead of (owner, 2026-12-27). Its own module, so
@@ -15,7 +16,7 @@ import { CourierCatchUpService } from './services/courier-catch-up.service';
 @Module({
   imports: [PrismaModule, OrderModule, SystemIssuesModule, TrackingEventsModule],
   controllers: [CourierCatchUpController],
-  providers: [CourierCatchUpService, CourierCatchUpBackfillService],
-  exports: [CourierCatchUpService],
+  providers: [CourierCatchUpService, CourierCatchUpBackfillService, CourierCancelledWaybillService],
+  exports: [CourierCatchUpService, CourierCancelledWaybillService],
 })
 export class CourierCatchUpModule {}
