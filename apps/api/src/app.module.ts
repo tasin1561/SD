@@ -69,6 +69,7 @@ import { TrackingEventsModule } from './modules/tracking-events/tracking-events.
 import { TrackingPublicModule } from './modules/tracking-public/tracking-public.module';
 import { TrackingManualModule } from './modules/tracking-manual/tracking-manual.module';
 import { TrackingPollModule } from './modules/tracking-poll/tracking-poll.module';
+import { CourierCatchUpModule } from './modules/courier-catch-up/courier-catch-up.module';
 import { LifecycleEventsModule } from './modules/lifecycle-events/lifecycle-events.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { DailyDigestModule } from './modules/daily-digest/daily-digest.module';
@@ -233,6 +234,7 @@ import { WarehousePrintingModule } from './modules/warehouse-printing/warehouse-
     TrackingPublicModule,
     TrackingManualModule,
     TrackingPollModule,
+    CourierCatchUpModule,
     LifecycleEventsModule,
     NotificationsModule,
     NotificationAudienceModule,

@@ -2,7 +2,14 @@ import {
   COURIER_TRACKING_SOURCES,
   type CourierTrackingSource,
 } from '../../courier-shared/services/courier-tracking-source';
-import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import {
   ActorType,
   DeliveryAttemptOutcome,
@@ -20,6 +27,7 @@ import {
   TrackingEventAppendService,
   type TrackingEventRow,
 } from '../../tracking-events/services/tracking-event-append.service';
+import { CourierCatchUpService } from '../../courier-catch-up/services/courier-catch-up.service';
 import { OrderWriteService } from '../../order/services/order-write.service';
 import { mapFailureReason, parseScanPayload } from './raw-scan-parser';
 
@@ -173,6 +181,9 @@ export class WebhookProcessorService {
     private readonly append: TrackingEventAppendService,
     private readonly orderWrite: OrderWriteService,
     private readonly audit: AuditLogService,
+    // Optional only so the unit specs that build this by hand still do;
+    // Nest always injects it.
+    @Optional() private readonly catchUp?: CourierCatchUpService,
   ) {}
 
   async process(webhookId: string): Promise<ProcessOutcome> {
@@ -491,14 +502,31 @@ export class WebhookProcessorService {
       locationPincode: parsed.locationPincode,
     });
 
+    // §7.c′ — a scan that proves the parcel left with the courier, on an
+    // order still behind it (collected before our handover scan, or a
+    // road scan never arrived): walk the skipped steps first, so the
+    // guard below sees where the parcel really is. Off until the owner
+    // turns it on; returns the status unchanged then.
+    const current =
+      this.catchUp === undefined
+        ? order.status
+        : await this.catchUp.bringForward({
+            orderId: order.id,
+            shipmentId: ship.id,
+            current: order.status,
+            decision,
+            scanAt: eventAt,
+            via: `${wh.courierCode} webhook`,
+          });
+
     // §7.c / §8 — monotonic-forward guard + transition.
-    const skipReason = this.shouldSkipTransition(order.status, decision);
+    const skipReason = this.shouldSkipTransition(current, decision);
     if (skipReason !== null) {
       this.logger.debug(
         {
           webhookId,
           orderId: order.id,
-          current: order.status,
+          current,
           target: decision.targetOrderStatus,
           skipReason,
         },
@@ -530,7 +558,7 @@ export class WebhookProcessorService {
         webhookId,
         trackingEventId: trackingEvent.id,
         reason: skipReason,
-        currentOrderStatus: order.status,
+        currentOrderStatus: current,
       };
     }
 
@@ -540,7 +568,7 @@ export class WebhookProcessorService {
         to: decision.targetOrderStatus,
         // Optimistic guard. A concurrent transition raced us → 409
         // STALE_ORDER_STATUS, caught below.
-        expectedFrom: order.status,
+        expectedFrom: current,
         actor: { type: ActorType.SYSTEM },
         reason: `Courier scan ${normalized.shipmentStatus} via ${wh.courierCode}`,
       });
@@ -587,7 +615,7 @@ export class WebhookProcessorService {
           {
             webhookId,
             orderId: order.id,
-            current: order.status,
+            current,
             target: decision.targetOrderStatus,
             conflictCode: code,
           },
@@ -602,7 +630,7 @@ export class WebhookProcessorService {
           webhookId,
           trackingEventId: trackingEvent.id,
           reason: 'CURRENT_NOT_IN_ALLOWED_FROM',
-          currentOrderStatus: order.status,
+          currentOrderStatus: current,
         };
       }
       // Unknown failure — let BullMQ retry (webhook stays RECEIVED).

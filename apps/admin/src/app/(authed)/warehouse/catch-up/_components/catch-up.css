@@ -1,0 +1,58 @@
+/* Courier catch-up — mobile first, tokens only. */
+.cu-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+@media (min-width: 720px) {
+  .cu-tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.cu-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+.cu-tile__value {
+  color: var(--fg-strong);
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cu-tile__label {
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+}
+.cu-effects {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-3);
+  padding-left: 18px;
+  color: var(--fg-body);
+  line-height: 1.5;
+}
+.cu-pairs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+  color: var(--fg-body);
+}
+.cu-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.cu-nowrap {
+  white-space: nowrap;
+}
+.cu-stopped {
+  display: grid;
+  gap: var(--sp-1);
+  margin: var(--sp-2) 0 0;
+  padding-left: 18px;
+}

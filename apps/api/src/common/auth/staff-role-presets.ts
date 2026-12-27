@@ -77,6 +77,7 @@ const ADMIN_EXCLUDES_INVARIANT_BYPASSES: readonly PermissionKey[] = [
   'money.wallet.transfer', // TRE-8b
   'reseller.credit_after_confirmation.enable', // RS-4
   'warehouse.rto.bulk', // owner, 2026-12-24: bulk RTO receive is super admin only
+  'orders.courier_catch_up', // owner, 2026-12-27: stock + billing for ~900 orders at once
 ];
 
 /**

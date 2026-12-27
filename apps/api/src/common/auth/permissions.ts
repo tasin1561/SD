@@ -258,6 +258,14 @@ export const PERMISSIONS = [
     dangerous: true,
   },
   {
+    key: 'orders.courier_catch_up',
+    label: 'Catch orders up from courier scans',
+    description:
+      'See and run the catch-up for orders the courier is ahead of — parcels collected before their pack or handover scan, or whose road scans were missed. Moves stock off the shelf and bills delivered orders. Super admin only by default.',
+    group: 'Warehouse',
+    dangerous: true,
+  },
+  {
     key: 'warehouse.rto.putaway',
     label: 'Put returned stock away',
     description: 'Move a received return out of the hold bin and onto a shelf, making it sellable.',

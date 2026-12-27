@@ -17,6 +17,7 @@ import './_components/benches.css';
 import { InfoButton } from '@/components/easy/info-button';
 import '@/components/easy/easy.css';
 import { getT } from '@/i18n/server';
+import { CatchUpTile } from './_components/catch-up-tile';
 
 /**
  * Warehouse hub — links to the four station workspaces.
@@ -98,6 +99,8 @@ export default async function WarehouseHubPage(): Promise<ReactElement> {
           title={t('ezWh.returns')}
           subtitle={t('warehousePage.receiveReturnsInspectItemsFinalize')}
         />
+        {/* Super admin: orders the courier is ahead of (owner, 2026-12-27). */}
+        <CatchUpTile />
       </div>
     </div>
   );

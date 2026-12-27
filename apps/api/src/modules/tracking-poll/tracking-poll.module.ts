@@ -11,6 +11,7 @@ import { ShiprocketTrackingSourceService } from '../courier-shiprocket/services/
 import { COURIER_TRACKING_SOURCES } from '../courier-shared/services/courier-tracking-source';
 import { TrackingEventsModule } from '../tracking-events/tracking-events.module';
 import { OrderModule } from '../order/order.module';
+import { CourierCatchUpModule } from '../courier-catch-up/courier-catch-up.module';
 import { TrackingPollService } from './services/tracking-poll.service';
 import { TrackingPollQueue } from './queue/tracking-poll.queue';
 import { TrackingPollWorker } from './queue/tracking-poll.worker';
@@ -40,6 +41,7 @@ import { TrackingPollWorker } from './queue/tracking-poll.worker';
     CourierDelhiveryModule,
     TrackingEventsModule,
     OrderModule,
+    CourierCatchUpModule,
     AuthCommonModule,
     // For the stall alert — reuses the existing email substrate rather
     // than adding a second way to send a message.

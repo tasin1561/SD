@@ -9,6 +9,7 @@ import { RedisModule } from '../../infrastructure/redis/redis.module';
 import { CourierDelhiveryModule } from '../courier-delhivery/courier-delhivery.module';
 import { CourierSharedModule } from '../courier-shared/courier-shared.module';
 import { OrderModule } from '../order/order.module';
+import { CourierCatchUpModule } from '../courier-catch-up/courier-catch-up.module';
 import { TrackingEventsModule } from '../tracking-events/tracking-events.module';
 import { WebhookAuthService } from './services/webhook-auth.service';
 import { WebhookIngestService } from './services/webhook-ingest.service';
@@ -58,6 +59,7 @@ import { WebhookReplayService } from './services/webhook-replay.service';
     CourierDelhiveryModule,
     CourierSharedModule,
     OrderModule,
+    CourierCatchUpModule,
   ],
   controllers: [
     PublicWebhookController,

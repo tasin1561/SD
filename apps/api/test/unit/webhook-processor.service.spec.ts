@@ -1,3 +1,4 @@
+import type { CourierCatchUpService } from '../../src/modules/courier-catch-up/services/courier-catch-up.service';
 import { ConflictException } from '@nestjs/common';
 import {
   ActorType,
@@ -89,6 +90,8 @@ interface Setup {
   normalized?: NormalizedScan;
   /** When set, transitionStatus throws this on first call. */
   transitionThrows?: Error;
+  /** A CourierCatchUpService double; omitted = not wired (unit default). */
+  catchUp?: { bringForward: jest.Mock };
 }
 
 function defaultScanBody() {
@@ -460,6 +463,7 @@ function makeProcessor(setup: Setup = {}) {
     fakeAppend as unknown as TrackingEventAppendService,
     orderWrite as unknown as OrderWriteService,
     auditLog as unknown as AuditLogService,
+    setup.catchUp as unknown as CourierCatchUpService | undefined,
   );
 
   return {
@@ -528,6 +532,37 @@ describe('WebhookProcessorService.process — happy TRANSITION (saga: append the
     expect(appendCallOrder).toBeLessThan(transitionCallOrder);
     expect(state.webhooks[0]?.status).toBe(WebhookStatus.PROCESSED);
     expect(state.webhooks[0]?.trackingEventId).toBe(state.trackingEvents[0]?.id);
+  });
+});
+
+describe('WebhookProcessorService.process — courier catch-up (owner, 2026-12-27)', () => {
+  it('a scan on an order still at PICKED: the guard and the transition use the caught-up status', async () => {
+    const bringForward = jest.fn(async () => OrderStatus.DISPATCHED);
+    const { svc, state } = makeProcessor({
+      order: defaultOrder({ status: OrderStatus.PICKED }),
+      catchUp: { bringForward },
+    });
+    const out = await svc.process(WH_ID);
+    expect(bringForward).toHaveBeenCalledWith(
+      expect.objectContaining({ orderId: ORDER_ID, current: OrderStatus.PICKED }),
+    );
+    expect(out.kind).toBe('TRANSITIONED');
+    expect(state.transitionCalls[0]).toMatchObject({
+      to: OrderStatus.IN_TRANSIT,
+      expectedFrom: OrderStatus.DISPATCHED,
+    });
+  });
+
+  it('switch off (status comes back unchanged): the scan is recorded and the transition skipped, as before', async () => {
+    const bringForward = jest.fn(async (i: { current: OrderStatus }) => i.current);
+    const { svc, state } = makeProcessor({
+      order: defaultOrder({ status: OrderStatus.PICKED }),
+      catchUp: { bringForward },
+    });
+    const out = await svc.process(WH_ID);
+    expect(out.kind).toBe('TRANSITION_SKIPPED');
+    expect(state.trackingEvents).toHaveLength(1);
+    expect(state.transitionCalls).toHaveLength(0);
   });
 });
 

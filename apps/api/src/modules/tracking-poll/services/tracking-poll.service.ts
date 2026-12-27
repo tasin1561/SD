@@ -3,7 +3,7 @@ import {
   COURIER_TRACKING_SOURCES,
   type CourierTrackingSource,
 } from '../../courier-shared/services/courier-tracking-source';
-import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   ActorType,
   DeliveryAttemptOutcome,
@@ -19,6 +19,7 @@ import { TrackingStatusMappingService } from '../../tracking-events/services/tra
 import { TrackingEventAppendService } from '../../tracking-events/services/tracking-event-append.service';
 import { AuditLogService } from '../../auth-common/services/audit-log.service';
 import { OrderWriteService } from '../../order/services/order-write.service';
+import { CourierCatchUpService } from '../../courier-catch-up/services/courier-catch-up.service';
 
 /*
   ── EVERY ROW THIS POLL WRITES NAMES THE COURIER THAT CARRIED IT ────
@@ -52,6 +53,30 @@ const IN_FLIGHT_ORDER_STATUSES: readonly OrderStatus[] = [
   OrderStatus.DELIVERY_FAILED,
   OrderStatus.RTO_INITIATED,
   OrderStatus.RTO_IN_TRANSIT,
+];
+
+/**
+ * In-flight PLUS parcels still with us on our books but holding a waybill
+ * (owner, 2026-12-27).
+ *
+ * A courier collects a parcel whether or not anybody scanned it at our
+ * door, and Delhivery pushes no webhooks: so a parcel that left without
+ * its pack or handover scan was never polled, and nothing about its
+ * journey was ever recorded — about 900 orders at PICKED on 27 Dec, most
+ * of them already delivered, and none of them telling the client, the
+ * address-check feedback or the stock anything. Polling them records
+ * every scan; whether the ORDER then catches up is CourierCatchUpService's
+ * call (and its switch). A parcel genuinely still on our floor answers
+ * "manifested" and nothing moves.
+ *
+ * Not used for the stall count (`countInFlight`): a parcel on our floor
+ * has nothing to report, so it must not make a quiet cycle look broken.
+ */
+const POLLED_ORDER_STATUSES: readonly OrderStatus[] = [
+  ...IN_FLIGHT_ORDER_STATUSES,
+  OrderStatus.PICKED,
+  OrderStatus.PACKED,
+  OrderStatus.PENDING_DISPATCH,
 ];
 
 /**
@@ -167,6 +192,9 @@ export class TrackingPollService {
     private readonly append: TrackingEventAppendService,
     private readonly orderWrite: OrderWriteService,
     private readonly audit: AuditLogService,
+    // Optional only so the unit specs that build this by hand still do;
+    // Nest always injects it.
+    @Optional() private readonly catchUp?: CourierCatchUpService,
   ) {}
 
   /**
@@ -446,7 +474,7 @@ export class TrackingPollService {
         awbNumber: { not: null },
         deletedAt: null,
         orderShipments: {
-          some: { order: { status: { in: [...IN_FLIGHT_ORDER_STATUSES] } } },
+          some: { order: { status: { in: [...POLLED_ORDER_STATUSES] } } },
         },
       },
       select: {
@@ -632,7 +660,21 @@ export class TrackingPollService {
     });
     if (!order) return false;
 
-    const skip = this.shouldSkipTransition(order.status, decision);
+    // Walk the steps this parcel skipped (collected before our handover
+    // scan, or a road scan missed) — see the webhook processor's §7.c′.
+    const current =
+      this.catchUp === undefined
+        ? order.status
+        : await this.catchUp.bringForward({
+            orderId: shipment.orderId,
+            shipmentId: shipment.id,
+            current: order.status,
+            decision,
+            scanAt: eventAt,
+            via: `${source.courierCode} poll`,
+          });
+
+    const skip = this.shouldSkipTransition(current, decision);
     if (skip !== null) {
       // ALREADY_AT_TARGET means the ORDER is already where this scan
       // says — but the shipment row may not be, and until now nothing
@@ -656,7 +698,7 @@ export class TrackingPollService {
       await this.orderWrite.transitionStatus({
         orderId: shipment.orderId,
         to: decision.targetOrderStatus,
-        expectedFrom: order.status,
+        expectedFrom: current,
         actor: { type: ActorType.SYSTEM },
         reason: `Courier poll scan ${normalized.shipmentStatus} via ${source.courierCode}`,
       });

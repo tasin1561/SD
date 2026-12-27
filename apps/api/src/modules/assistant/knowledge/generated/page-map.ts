@@ -84,6 +84,7 @@ export const PAGES_ADMIN: ReadonlyArray<PageRow> = [
   ["/warehouse","Warehouse","warehouse.view"],
   ["/warehouse/bins","Warehouse · Bins","warehouse.view"],
   ["/warehouse/bins/[binId]","Bins (detail)","warehouse.view"],
+  ["/warehouse/catch-up","Warehouse · Catch up","warehouse.view"],
   ["/warehouse/collapse","Warehouse · Collapse","warehouse.bins.collapse"],
   ["/warehouse/consignments","Warehouse · Consignments","warehouse.view"],
   ["/warehouse/consignments/[id]","Consignments (detail)","warehouse.view"],
