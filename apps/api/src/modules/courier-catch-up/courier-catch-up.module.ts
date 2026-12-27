@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../infrastructure/prisma/prisma.module';
 import { OrderModule } from '../order/order.module';
+import { CourierOpsModule } from '../courier-ops/courier-ops.module';
 import { SystemIssuesModule } from '../system-issues/system-issues.module';
 import { TrackingEventsModule } from '../tracking-events/tracking-events.module';
 import { CourierCatchUpController } from './controllers/courier-catch-up.controller';
@@ -14,7 +15,7 @@ import { CourierCancelledWaybillService } from './services/courier-cancelled-way
  * either depending on the other (R3).
  */
 @Module({
-  imports: [PrismaModule, OrderModule, SystemIssuesModule, TrackingEventsModule],
+  imports: [PrismaModule, OrderModule, SystemIssuesModule, TrackingEventsModule, CourierOpsModule],
   controllers: [CourierCatchUpController],
   providers: [CourierCatchUpService, CourierCatchUpBackfillService, CourierCancelledWaybillService],
   exports: [CourierCatchUpService, CourierCancelledWaybillService],

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { OrderStatus, Prisma } from '@skydrop/db';
+import { OrderStatus, Prisma, ShipmentStatus } from '@skydrop/db';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { CourierOpsDispatchService } from '../../courier-ops/services/courier-ops-dispatch.service';
 import {
   COURIER_CANCELLED_KEY,
   ScanBlockService,
@@ -15,6 +16,18 @@ const WATCHED: readonly OrderStatus[] = [
   OrderStatus.PACKED,
   OrderStatus.PENDING_DISPATCH,
   OrderStatus.DISPATCHED,
+];
+
+/** Scans that show the courier has the parcel. */
+const MOVEMENT: readonly ShipmentStatus[] = [
+  ShipmentStatus.IN_TRANSIT,
+  ShipmentStatus.AT_HUB,
+  ShipmentStatus.OUT_FOR_DELIVERY,
+  ShipmentStatus.DELIVERY_ATTEMPTED,
+  ShipmentStatus.DELIVERED,
+  ShipmentStatus.RTO_INITIATED,
+  ShipmentStatus.RTO_IN_TRANSIT,
+  ShipmentStatus.RTO_DELIVERED,
 ];
 
 interface CancelledRow {
@@ -54,11 +67,17 @@ export class CourierCancelledWaybillService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly scanBlock: ScanBlockService,
+    private readonly opsDispatch: CourierOpsDispatchService,
   ) {}
 
   async sweep(): Promise<{ held: number; released: number }> {
     try {
-      const rows = await this.cancelledNow();
+      const fromScans = await this.cancelledNow();
+      const seen = new Set(fromScans.map((r) => r.shipment_id));
+      const fromPanel = (await this.cancelledAtCourierPanel()).filter(
+        (r) => !seen.has(r.shipment_id),
+      );
+      const rows = [...fromScans, ...fromPanel];
       for (const r of rows) {
         await this.scanBlock.holdCourierCancelled({
           shipmentId: r.shipment_id,
@@ -110,6 +129,69 @@ export class CourierCancelledWaybillService {
       ) latest
       WHERE latest.scan_status = 'cancelled'
          OR latest.raw_status ILIKE '%cancel%'`;
+  }
+
+  /**
+   * Parcels with NO movement scan yet, whose status in the courier's own
+   * panel says cancelled. Shiprocket's tracking feed carries no scan at
+   * all for a waybill cancelled before collection — the four boxes of
+   * 27 Dec had zero — so the panel status (the same read the Pickups
+   * screen shows) is the only place it is said. Bounded and paced: up to
+   * 150 parcels, eight reads at a time, once a poll cycle.
+   */
+  private async cancelledAtCourierPanel(): Promise<CancelledRow[]> {
+    const ships = await this.prisma.client.shipment.findMany({
+      where: {
+        deletedAt: null,
+        supersededAt: null,
+        awbNumber: { not: null },
+        courierShipmentId: { not: null },
+        courierAccountId: { not: null },
+        orderShipments: { some: { order: { deletedAt: null, status: { in: [...WATCHED] } } } },
+        trackingEvents: { none: { isVisibleToCustomer: true, status: { in: [...MOVEMENT] } } },
+      },
+      select: {
+        id: true,
+        shipmentNumber: true,
+        awbNumber: true,
+        courierCode: true,
+        courierShipmentId: true,
+        courierAccountId: true,
+        orderShipments: {
+          orderBy: { shipmentSequence: 'asc' },
+          take: 1,
+          select: { order: { select: { orderNumber: true, status: true } } },
+        },
+      },
+      orderBy: { awbGeneratedAt: 'asc' },
+      take: 150,
+    });
+    const out: CancelledRow[] = [];
+    for (let i = 0; i < ships.length; i += 8) {
+      const reads = await Promise.all(
+        ships.slice(i, i + 8).map(async (s) => {
+          if (s.courierShipmentId === null || s.courierAccountId === null) return null;
+          const read = await this.opsDispatch
+            .readParcelStatus(s.courierCode, s.courierAccountId, s.courierShipmentId)
+            .catch(() => null);
+          return read?.label != null && /CANCEL/i.test(read.label) ? s : null;
+        }),
+      );
+      for (const s of reads) {
+        const order = s?.orderShipments[0]?.order;
+        if (s == null || order === undefined || s.awbNumber === null) continue;
+        out.push({
+          shipment_id: s.id,
+          shipment_number: s.shipmentNumber,
+          awb_number: s.awbNumber,
+          courier_code: s.courierCode,
+          order_number: order.orderNumber,
+          order_status: order.status.toLowerCase(),
+          event_at: new Date(),
+        });
+      }
+    }
+    return out;
   }
 
   /** Open holds whose parcel is no longer a live, cancelled one. */

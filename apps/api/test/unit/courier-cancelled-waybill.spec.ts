@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import type { CourierOpsDispatchService } from '../../src/modules/courier-ops/services/courier-ops-dispatch.service';
 import { CourierCancelledWaybillService } from '../../src/modules/courier-catch-up/services/courier-cancelled-waybill.service';
 import {
   COURIER_CANCELLED_REASON,
@@ -17,12 +18,16 @@ describe('Shiprocket cancel spellings (27 Dec 2026)', () => {
 });
 
 describe('CourierCancelledWaybillService.sweep', () => {
-  function make(rows: unknown[], openKeys: string[]) {
+  function make(rows: unknown[], openKeys: string[], panel: unknown[] = [], label = 'NEW') {
+    const opsDispatch = {
+      readParcelStatus: jest.fn(async () => ({ label, standing: 'BOOKABLE' })),
+    };
     const raised: unknown[] = [];
     const resolved: string[] = [];
     const prisma = {
       client: {
         $queryRaw: jest.fn(async () => rows),
+        shipment: { findMany: jest.fn(async () => panel) },
         systemIssue: {
           findMany: jest.fn(async () => openKeys.map((dedupeKey) => ({ dedupeKey }))),
         },
@@ -39,6 +44,7 @@ describe('CourierCancelledWaybillService.sweep', () => {
     const svc = new CourierCancelledWaybillService(
       prisma as unknown as PrismaService,
       scanBlock as unknown as ScanBlockService,
+      opsDispatch as unknown as CourierOpsDispatchService,
     );
     return { svc, raised, resolved };
   }
@@ -63,6 +69,35 @@ describe('CourierCancelledWaybillService.sweep', () => {
     const { svc, resolved } = make([row], ['courier-cancelled:s1', 'courier-cancelled:s2']);
     expect(await svc.sweep()).toEqual({ held: 1, released: 1 });
     expect(resolved).toEqual(['s2']);
+  });
+
+  it('catches a cancel the tracking feed never sent, from the courier panel status', async () => {
+    const ship = {
+      id: 's7',
+      shipmentNumber: 'SH-7',
+      awbNumber: 'SF7',
+      courierCode: 'shiprocket',
+      courierShipmentId: '123',
+      courierAccountId: 'acc',
+      orderShipments: [{ order: { orderNumber: 'SD-7', status: 'PACKED' } }],
+    };
+    const { svc, raised } = make([], [], [ship], 'CANCELED');
+    expect(await svc.sweep()).toEqual({ held: 1, released: 0 });
+    expect(raised[0]).toMatchObject({ shipmentId: 's7', orderStatus: 'PACKED' });
+  });
+
+  it('a live panel status raises nothing', async () => {
+    const ship = {
+      id: 's8',
+      shipmentNumber: 'SH-8',
+      awbNumber: 'SF8',
+      courierCode: 'shiprocket',
+      courierShipmentId: '124',
+      courierAccountId: 'acc',
+      orderShipments: [{ order: { orderNumber: 'SD-8', status: 'PICKED' } }],
+    };
+    const { svc } = make([], [], [ship], 'PICKUP SCHEDULED');
+    expect(await svc.sweep()).toEqual({ held: 0, released: 0 });
   });
 
   it('never throws', async () => {
