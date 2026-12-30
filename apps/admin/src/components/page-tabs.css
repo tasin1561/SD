@@ -1,0 +1,71 @@
+/* In-page tabs — a segmented row of pills, scrolls sideways on a phone. */
+.pg-tabs {
+  display: flex;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-3);
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  width: fit-content;
+  max-width: 100%;
+}
+.pg-tabs::-webkit-scrollbar {
+  display: none;
+}
+.pg-tabs__tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 40px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+.pg-tabs__tab:hover {
+  background: var(--accent-tint);
+  color: var(--fg-strong);
+}
+.pg-tabs__tab:active {
+  transform: scale(0.97);
+}
+.pg-tabs__tab:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+.pg-tabs__tab[data-active='1'] {
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+  box-shadow: var(--shadow-2);
+}
+.pg-tabs__count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.pg-tabs__tab[data-active='1'] .pg-tabs__count {
+  background: rgba(255, 255, 255, 0.22);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg-tabs__tab {
+    transition: none;
+  }
+}

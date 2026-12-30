@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoButton } from '@/components/easy/info-button';
 import '@/components/easy/easy.css';
 import Link from 'next/link';
 import { OctagonX } from 'lucide-react';
@@ -46,9 +47,28 @@ export function AreaSection({
   readonly id?: string | undefined;
   readonly children: ReactNode;
 }): ReactElement {
+  // A plain-text note goes behind an (i) beside the title (owner,
+  // 2026-12-30: "too messy, too much"), so the page shows the job and the
+  // explanation is one press away. A note that is not plain text (a link,
+  // a figure) stays on the page.
+  const behindInfo = typeof note === 'string' && typeof title === 'string';
   return (
     <section className="stk-section" aria-labelledby={id}>
-      <SectionHeading title={title} note={note} action={action} id={id} />
+      <SectionHeading
+        title={
+          behindInfo ? (
+            <span className="ez-titled">
+              {title}
+              <InfoButton title={title} text={note} />
+            </span>
+          ) : (
+            title
+          )
+        }
+        note={behindInfo ? undefined : note}
+        action={action}
+        id={id}
+      />
       {children}
     </section>
   );

@@ -1,5 +1,5 @@
 import { formatDateTime } from '@/i18n/format';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { BinContentsOverview } from '../app/(authed)/warehouse/bins/_components/bin-contents-overview';
 import { BinsIndex } from '../app/(authed)/warehouse/bins/_components/bins-index';
@@ -7,6 +7,15 @@ import { BinDetail } from '../app/(authed)/warehouse/bins/[binId]/_components/bi
 import { MovementsIndex } from '../app/(authed)/inventory/movements/_components/movements-index';
 import { buildFetchMock, makeStaff, renderWithProviders } from './helpers';
 import { StaffRoleKey } from '@skydrop/db';
+
+// The open tab lives in the URL; the Bins test reads the Shelves tab.
+let query = '';
+vi.mock('next/navigation', async (orig) => ({
+  ...(await orig<typeof import('next/navigation')>()),
+  useSearchParams: () => new URLSearchParams(query),
+  usePathname: () => '/warehouse/bins',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+}));
 
 /**
  * "Where can I see what R-01-01 and D-01-01 hold?" — and, from the owner's
@@ -244,6 +253,7 @@ describe('the layout table carries the totals', () => {
         })),
       },
     ]);
+    query = 'tab=shelves';
     renderWithProviders(<BinsIndex />, { identity: staff, fetchImpl });
 
     const total = await screen.findByTestId('layout-total-FLOOR');
