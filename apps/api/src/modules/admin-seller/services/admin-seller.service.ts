@@ -47,6 +47,8 @@ export interface SellerListItem {
   initials: string | null;
   contactPersonName: string;
   status: SellerStatus;
+  /** A test account, hidden from client lists unless asked for. */
+  isTest: boolean;
   approvedAt: Date | null;
   emailVerifiedAt: Date | null;
   createdAt: Date;
@@ -205,7 +207,11 @@ export class AdminSellerService {
     const pageSize = query.pageSize ?? 20;
     const sort = query.sort ?? 'createdAt:desc';
 
-    const where: Prisma.SellerWhereInput = { deletedAt: null };
+    // Test clients are hidden unless asked for (owner, 2026-12-30).
+    const where: Prisma.SellerWhereInput = {
+      deletedAt: null,
+      ...(query.includeTest === true ? {} : { isTest: false }),
+    };
 
     if (query.status?.length) {
       where.status = { in: query.status };
@@ -251,6 +257,7 @@ export class AdminSellerService {
           initials: true,
           contactPersonName: true,
           status: true,
+          isTest: true,
           approvedAt: true,
           emailVerifiedAt: true,
           createdAt: true,
@@ -284,6 +291,7 @@ export class AdminSellerService {
         initials: true,
         contactPersonName: true,
         status: true,
+        isTest: true,
         approvedAt: true,
         approvedById: true,
         emailVerifiedAt: true,
@@ -382,6 +390,37 @@ export class AdminSellerService {
    * the code as free; catching P2002 is the only version that actually
    * holds.
    */
+  /**
+   * Mark or unmark a test client (owner, 2026-12-30). Hides it from every
+   * admin client list and picker; deletes nothing.
+   */
+  async updateTestFlag(
+    sellerId: string,
+    isTest: boolean,
+    staffId: string,
+  ): Promise<{ sellerId: string; isTest: boolean }> {
+    const seller = await this.prisma.client.seller.findFirst({
+      where: { id: sellerId, deletedAt: null },
+      select: { id: true, isTest: true, companyName: true },
+    });
+    if (seller === null) {
+      throw new NotFoundException({ code: 'SELLER_NOT_FOUND', message: 'No such client.' });
+    }
+    if (seller.isTest === isTest) return { sellerId, isTest };
+    await this.prisma.client.seller.update({ where: { id: sellerId }, data: { isTest } });
+    await this.audit.log({
+      actorType: ActorType.STAFF,
+      staffUserId: staffId,
+      actorId: staffId,
+      action: isTest ? 'staff.seller.marked_test' : 'staff.seller.unmarked_test',
+      entityType: 'seller',
+      entityId: sellerId,
+      severity: 'MEDIUM',
+      metadata: { companyName: seller.companyName, isTest },
+    });
+    return { sellerId, isTest };
+  }
+
   async updateInitials(
     sellerId: string,
     initials: string,

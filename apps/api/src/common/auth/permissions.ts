@@ -258,6 +258,14 @@ export const PERMISSIONS = [
     dangerous: true,
   },
   {
+    key: 'sellers.mark_test',
+    label: 'Mark a client as a test account',
+    description:
+      'Turn the test-client switch on a client page. A test client is hidden from every client list and picker on the admin side; nothing is deleted and it can still sign in. Super admin only by default.',
+    group: 'Clients',
+    dangerous: true,
+  },
+  {
     key: 'orders.courier_catch_up',
     label: 'Catch orders up from courier scans',
     description:

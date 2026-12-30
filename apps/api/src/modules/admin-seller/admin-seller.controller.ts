@@ -23,6 +23,7 @@ import type { AuthenticatedStaff } from '../../common/types/request';
 import { ListSellersQueryDto } from './dto/list-sellers.dto';
 import { UpdateSellerIdentityDto } from './dto/update-seller-identity.dto';
 import { UpdateSellerInitialsDto } from './dto/update-initials.dto';
+import { UpdateSellerTestFlagDto } from './dto/update-test-flag.dto';
 import { UpdateSellerStatusDto } from './dto/update-status.dto';
 import { CreateSellerNoteDto, ListSellerNotesQueryDto, UpdateSellerNoteDto } from './dto/note.dto';
 import { OnboardingStepOverrideDto } from './dto/onboarding-override.dto';
@@ -116,6 +117,21 @@ export class AdminSellerController {
     @CurrentStaff() staff: AuthenticatedStaff,
   ): Promise<{ sellerId: string; initials: string }> {
     return this.svc.updateInitials(id, body.initials, staff.id);
+  }
+
+  @Patch(':id/test-client')
+  @RequirePermissions('sellers.mark_test')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Super admin: mark or unmark a client as a test account. A test client is hidden from every admin client list and picker; nothing is deleted and it can still sign in.',
+  })
+  updateTestFlag(
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Body() body: UpdateSellerTestFlagDto,
+    @CurrentStaff() staff: AuthenticatedStaff,
+  ): Promise<{ sellerId: string; isTest: boolean }> {
+    return this.svc.updateTestFlag(id, body.isTest, staff.id);
   }
 
   @Patch(':id/identity')

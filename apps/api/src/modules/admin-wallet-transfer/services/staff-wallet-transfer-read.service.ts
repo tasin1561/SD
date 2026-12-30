@@ -134,6 +134,7 @@ export class StaffWalletTransferReadService {
     const rows = await this.prisma.client.seller.findMany({
       where: {
         deletedAt: null,
+        isTest: false,
         status: { in: [...TRANSFERABLE] },
         ...(term === ''
           ? {}

@@ -1310,4 +1310,51 @@ export const sell = defineMessages({
   'storesSellerStoresIndex.notSaved': ['Not saved', 'সংরক্ষণ হয়নি'],
   'storesSellerStoresIndex.name': ['Name', 'নাম'],
   'storesSellerStoresIndex.note': ['Note', 'নোট'],
+  // Test client switch (owner, 2026-12-30)
+  'testClient.title': ['Test client', 'টেস্ট ক্লায়েন্ট', 'टेस्ट क्लाइंट'],
+  'testClient.note': [
+    'A test client is hidden from every client list and picker. Nothing is deleted, and it can still sign in.',
+    'টেস্ট ক্লায়েন্ট সব ক্লায়েন্ট তালিকা ও বাছাই থেকে লুকানো থাকে। কিছুই মোছা হয় না, আর সে এখনো লগ ইন করতে পারে।',
+    'टेस्ट क्लाइंट हर क्लाइंट सूची और चुनाव से छिपा रहता है। कुछ भी मिटाया नहीं जाता, और वह अब भी साइन इन कर सकता है।',
+  ],
+  'testClient.isTest': [
+    'This is a test client.',
+    'এটি একটি টেস্ট ক্লায়েন্ট।',
+    'यह एक टेस्ट क्लाइंट है।',
+  ],
+  'testClient.isReal': [
+    'This is a real client.',
+    'এটি একটি আসল ক্লায়েন্ট।',
+    'यह एक असली क्लाइंट है।',
+  ],
+  'testClient.mark': [
+    'Mark as test client',
+    'টেস্ট ক্লায়েন্ট হিসেবে চিহ্নিত করুন',
+    'टेस्ट क्लाइंट चिह्नित करें',
+  ],
+  'testClient.unmark': ['Make it a real client', 'আসল ক্লায়েন্ট বানান', 'असली क्लाइंट बनाएं'],
+  'testClient.confirmMarkTitle': [
+    'Mark as a test client?',
+    'টেস্ট ক্লায়েন্ট হিসেবে চিহ্নিত করবেন?',
+    'टेस्ट क्लाइंट चिह्नित करें?',
+  ],
+  'testClient.confirmMarkBody': [
+    'It disappears from the client list, client wallets and every client picker. Its history stays, and you can undo this here.',
+    'এটি ক্লায়েন্ট তালিকা, ক্লায়েন্ট ওয়ালেট আর সব ক্লায়েন্ট বাছাই থেকে সরে যাবে। ইতিহাস থেকে যাবে, আর এখান থেকেই ফেরানো যাবে।',
+    'यह क्लाइंट सूची, क्लाइंट वॉलेट और हर क्लाइंट चुनाव से हट जाएगा। इतिहास बना रहेगा, और आप इसे यहीं से वापस कर सकते हैं।',
+  ],
+  'testClient.confirmUnmarkTitle': [
+    'Make it a real client?',
+    'আসল ক্লায়েন্ট বানাবেন?',
+    'असली क्लाइंट बनाएं?',
+  ],
+  'testClient.confirmUnmarkBody': [
+    'It shows again in the client list, client wallets and every client picker.',
+    'এটি আবার ক্লায়েন্ট তালিকা, ক্লায়েন্ট ওয়ালেট আর সব ক্লায়েন্ট বাছাইয়ে দেখাবে।',
+    'यह फिर से क्लाइंट सूची, क्लाइंट वॉलेट और हर क्लाइंट चुनाव में दिखेगा।',
+  ],
+  'testClient.badge': ['Test', 'টেস্ট', 'टेस्ट'],
+  'testClient.filterLabel': ['Clients shown', 'যে ক্লায়েন্ট দেখাবে', 'दिखाए गए क्लाइंट'],
+  'testClient.filterReal': ['Real clients only', 'শুধু আসল ক্লায়েন্ট', 'सिर्फ़ असली क्लाइंट'],
+  'testClient.filterAll': ['Include test clients', 'টেস্ট ক্লায়েন্টসহ', 'टेस्ट क्लाइंट समेत'],
 });

@@ -51,6 +51,15 @@ export class ListSellersQueryDto {
 
   @ApiProperty({
     required: false,
+    description: 'true → include test clients, which are hidden by default (2026-12-30)',
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  includeTest?: boolean;
+
+  @ApiProperty({
+    required: false,
     description: 'true → only sellers with onboarding complete; false → only incomplete',
   })
   @IsOptional()

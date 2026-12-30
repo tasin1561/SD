@@ -17,6 +17,7 @@ import { SkeletonRows } from '@skydrop/ui/app/skeleton';
 import { ErrorState } from '@skydrop/ui/app/empty-state';
 import { RestrictionPanel } from './restriction-panel';
 import { StatusActionPanel } from './status-action-panel';
+import { TestClientPanel } from './test-client-panel';
 import { IdentityCorrectionPanel } from './identity-correction-panel';
 import { SellerSettingsSection } from './seller-settings-section';
 import { CreditAfterConfirmationPanel } from './credit-after-confirmation-panel';
@@ -97,6 +98,7 @@ export function SellerDetailView({ sellerId }: { sellerId: string }): ReactEleme
           meta={
             <div className="ac-meta">
               <SellerStatusChip status={d.status} />
+              {d.isTest === true && <span className="cd-test-badge">{t('testClient.badge')}</span>}
               <span className="ac-muted">
                 <span>{d.email}</span>
                 <span aria-hidden> · </span>
@@ -265,6 +267,14 @@ export function SellerDetailView({ sellerId }: { sellerId: string }): ReactEleme
               sellerName={d.companyName}
               currentStatus={d.status}
               canChangeStatus={canChangeStatus}
+            />
+          </AcCard>
+          {/* Super admin: hide a test account from every client list. */}
+          <AcCard title={t('testClient.title')} note={t('testClient.note')} noteAsInfo>
+            <TestClientPanel
+              sellerId={d.id}
+              sellerName={d.companyName}
+              isTest={d.isTest === true}
             />
           </AcCard>
         </AcSection>

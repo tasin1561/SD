@@ -109,6 +109,7 @@ BD merchants. Identity + profile combined.
 - `companyName`, `contactPersonName`, `phone` (E.164 +880…), `whatsapp`
 - `status: SellerStatus` (PENDING, APPROVED, REJECTED, SUSPENDED)
 - `approvedAt`, `approvedById` (FK staff_users)
+- `isTest` (Boolean, default false, 2026-12-30): a test account. Hidden from every admin client list and picker (`AdminSellerService.list` and the other client listings filter `isTest: false` unless asked); signs in normally and keeps all its history. Money totals are NOT filtered by it. Set only by a super admin (`sellers.mark_test`).
 - Bank details (Phase 1B remittance): `bankName`, `bankAccountName`, `bankAccountNumber`, `bankRoutingNumber`, `bankSwiftCode`
 - Display: `displayCurrency: Currency` (INR/BDT), `displayLanguage` ("en"/"bn")
 - `countryCode @default("BD")`

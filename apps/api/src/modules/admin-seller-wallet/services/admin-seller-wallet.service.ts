@@ -159,7 +159,9 @@ export class AdminSellerWalletService {
     // A seller with no movement does not have "no wallet". They have an
     // empty one, and that is a different sentence.
     const sellers = await this.prisma.client.seller.findMany({
-      where: { deletedAt: null },
+      // Test clients are left off the list (2026-12-30); reconcile below
+      // still checks every wallet.
+      where: { deletedAt: null, isTest: false },
       select: {
         id: true,
         companyName: true,

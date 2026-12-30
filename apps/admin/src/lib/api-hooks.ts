@@ -79,6 +79,7 @@ async function fetchSellers(
   const sp = new URLSearchParams();
   if (query.status) sp.set('status', query.status);
   if (query.search) sp.set('search', query.search);
+  if (query.includeTest === true) sp.set('includeTest', 'true');
   if (query.page) sp.set('page', String(query.page));
   if (query.pageSize) sp.set('pageSize', String(query.pageSize));
   const qs = sp.toString();
@@ -101,6 +102,8 @@ export interface SellerDetailLite {
   readonly phone: string;
   readonly whatsapp: string | null;
   readonly status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+  /** A test account, hidden from client lists (2026-12-30). */
+  readonly isTest?: boolean;
   readonly approvedAt: string | null;
   readonly displayCurrency: string;
   readonly displayLanguage: string;
@@ -163,6 +166,24 @@ export function useUpdateSellerStatus(
         method: 'PATCH',
         body,
       }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-sellers'] });
+    },
+  });
+}
+
+/** Super admin: mark or unmark a test client (2026-12-30). */
+export function useUpdateSellerTestFlag(
+  sellerId: string,
+): UseMutationResult<{ sellerId: string; isTest: boolean }, Error, { isTest: boolean }> {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body) =>
+      client.request<{ sellerId: string; isTest: boolean }>(
+        `/api/admin/sellers/${sellerId}/test-client`,
+        { method: 'PATCH', body },
+      ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin-sellers'] });
     },

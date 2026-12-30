@@ -19,6 +19,8 @@ export type SellerStatusValue = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED
 export interface ListSellersQuery {
   readonly status?: SellerStatusValue;
   readonly search?: string;
+  /** Include test clients, hidden by default (2026-12-30). */
+  readonly includeTest?: boolean;
   readonly page?: number;
   readonly pageSize?: number;
 }
@@ -31,6 +33,8 @@ export interface SellerListItem {
   readonly companyName: string;
   readonly contactPersonName: string;
   readonly status: SellerStatusValue;
+  /** A test account (2026-12-30). Optional for older responses. */
+  readonly isTest?: boolean;
   readonly approvedAt: string | null;
   readonly createdAt: string;
 }

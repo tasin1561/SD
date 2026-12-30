@@ -90,3 +90,29 @@ a.cd-tel:focus-visible {
     display: none;
   }
 }
+
+/* Test client (2026-12-30) */
+.cd-test-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--sp-1);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--fg-strong);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.cd-test-client {
+  display: grid;
+  gap: var(--sp-2);
+  justify-items: start;
+}
+.cd-test-client__state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0;
+  color: var(--fg-body);
+}

@@ -46,6 +46,8 @@ export class ProductLocationService {
     const variants = await this.prisma.client.productVariant.findMany({
       where: {
         deletedAt: null,
+        // A test client's products stay out of staff search (2026-12-30).
+        seller: { isTest: false },
         OR: [
           { skuCode: { contains: q, mode: 'insensitive' } },
           { barcode: { contains: q, mode: 'insensitive' } },

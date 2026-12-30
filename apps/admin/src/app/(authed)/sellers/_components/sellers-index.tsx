@@ -6,6 +6,7 @@ import { When } from '@/components/easy/when';
 import { InfoButton } from '@/components/easy/info-button';
 import '@/components/easy/easy.css';
 import Link from 'next/link';
+import './client-detail.css';
 import { useState, type ReactElement } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -36,10 +37,13 @@ export function SellersIndex(): ReactElement {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [inviteOpen, setInviteOpen] = useState(false);
+  // Test clients are hidden unless asked for (2026-12-30).
+  const [showTest, setShowTest] = useState(false);
 
   const list = useSellersList({
     ...(status ? { status } : {}),
     ...(search ? { search } : {}),
+    ...(showTest ? { includeTest: true } : {}),
     page,
     pageSize: PAGE_SIZE,
   });
@@ -100,6 +104,17 @@ export function SellersIndex(): ReactElement {
               </option>
             ))}
           </Select>
+          <Select
+            label={t('testClient.filterLabel')}
+            value={showTest ? 'all' : 'real'}
+            onChange={(e) => {
+              setShowTest(e.target.value === 'all');
+              setPage(1);
+            }}
+          >
+            <option value="real">{t('testClient.filterReal')}</option>
+            <option value="all">{t('testClient.filterAll')}</option>
+          </Select>
         </div>
 
         {list.isLoading ? (
@@ -146,6 +161,9 @@ export function SellersIndex(): ReactElement {
                       </Td>
                       <Td>
                         <SellerStatusChip status={s.status} />
+                        {s.isTest === true && (
+                          <span className="cd-test-badge">{t('testClient.badge')}</span>
+                        )}
                       </Td>
                       <Td>
                         <span className="sk-figure ac-faint">

@@ -251,6 +251,11 @@ model Seller {
   phone                            String
   whatsapp                         String?
   status                           SellerStatus @default(PENDING)
+  /// A test account (owner, 2026-12-30). Hidden from every client list and
+  /// picker on the admin side; still signs in and still keeps its full
+  /// history (stock movements, ledger, audit) — nothing is deleted. Money
+  /// totals are not filtered by it. Set by a super admin only.
+  isTest                           Boolean      @default(false) @map("is_test")
   approvedAt                       DateTime?    @map("approved_at") @db.Timestamptz
   approvedById                     String?      @map("approved_by_id") @db.Uuid
   /// The six bank columns are ALL-OR-NOTHING, enforced in
