@@ -116,11 +116,15 @@ function binLabel(t: Translate<MessageKey>, b: WarehouseBin): string {
 
 export function BinOpsPanel({
   warehouseId,
+  view,
 }: {
   /** Omit it and the panel resolves the warehouse itself, so it can be
    *  mounted standalone on the page as well as inside a screen that has
    *  already chosen one. */
   readonly warehouseId?: string;
+  /** Show one kind of move only. Both stay mounted, so a half-written
+   *  list survives a look at the other one. Omit it to show both. */
+  readonly view?: 'whole' | 'lines';
 }): ReactElement | null {
   const tr = useT();
   const t = useT();
@@ -292,200 +296,203 @@ export function BinOpsPanel({
 
       {error !== null && <InlineError message={error} />}
 
-      {/* ── Whole bin ─────────────────────────────────────────────── */}
-      <Panel
-        title={t('warehouseBinsBinOpsPanel.emptyOneBinIntoAnother')}
-        subtitle={t('warehouseBinsBinOpsPanel.everythingCurrentlyStandingInThe')}
-      >
-        <FieldGrid columns={2}>
-          <Select
-            id="binops-src"
-            label={t('warehouseBinsBinOpsPanel.from')}
-            value={sourceBinId}
-            onChange={(e) => {
-              setSourceBinId(e.target.value);
-              setError(null);
-            }}
-          >
-            <option value="">{t('warehouseBinsBinOpsPanel.choose')}</option>
-            {binOptions.map((b) => (
-              <option key={b.id} value={b.id}>
-                {binLabel(t, b)}
-              </option>
-            ))}
-          </Select>
-          <Select
-            id="binops-dst"
-            label={t('warehouseBinsBinOpsPanel.to')}
-            value={destBinId}
-            onChange={(e) => {
-              setDestBinId(e.target.value);
-              setError(null);
-            }}
-          >
-            <option value="">{t('warehouseBinsBinOpsPanel.choose')}</option>
-            {binOptions.map((b) => (
-              <option key={b.id} value={b.id}>
-                {binLabel(t, b)}
-              </option>
-            ))}
-          </Select>
-        </FieldGrid>
+      <div hidden={view === 'lines'}>
+        {/* ── Whole bin ─────────────────────────────────────────────── */}
+        <Panel
+          title={t('warehouseBinsBinOpsPanel.emptyOneBinIntoAnother')}
+          subtitle={t('warehouseBinsBinOpsPanel.everythingCurrentlyStandingInThe')}
+        >
+          <FieldGrid columns={2}>
+            <Select
+              id="binops-src"
+              label={t('warehouseBinsBinOpsPanel.from')}
+              value={sourceBinId}
+              onChange={(e) => {
+                setSourceBinId(e.target.value);
+                setError(null);
+              }}
+            >
+              <option value="">{t('warehouseBinsBinOpsPanel.choose')}</option>
+              {binOptions.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {binLabel(t, b)}
+                </option>
+              ))}
+            </Select>
+            <Select
+              id="binops-dst"
+              label={t('warehouseBinsBinOpsPanel.to')}
+              value={destBinId}
+              onChange={(e) => {
+                setDestBinId(e.target.value);
+                setError(null);
+              }}
+            >
+              <option value="">{t('warehouseBinsBinOpsPanel.choose')}</option>
+              {binOptions.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {binLabel(t, b)}
+                </option>
+              ))}
+            </Select>
+          </FieldGrid>
 
-        <div aria-live="polite">
-          {sameBin ? (
-            <Note tone="warn">{t('warehouseBinsBinOpsPanel.sourceAndDestinationAreThe')}</Note>
-          ) : destBinId !== '' && NON_PICKABLE.has(byId.get(destBinId)?.type ?? '') ? (
-            <Note tone="bad">
-              {t('warehouseBinsBinOpsPanel.isNotPickableStockMoved', {
-                code: byId.get(destBinId)?.code ?? '',
-              })}
-            </Note>
-          ) : (
-            <Note tone="faint">{t('warehouseBinsBinOpsPanel.theSourceBinSFloor')}</Note>
-          )}
-        </div>
+          <div aria-live="polite">
+            {sameBin ? (
+              <Note tone="warn">{t('warehouseBinsBinOpsPanel.sourceAndDestinationAreThe')}</Note>
+            ) : destBinId !== '' && NON_PICKABLE.has(byId.get(destBinId)?.type ?? '') ? (
+              <Note tone="bad">
+                {t('warehouseBinsBinOpsPanel.isNotPickableStockMoved', {
+                  code: byId.get(destBinId)?.code ?? '',
+                })}
+              </Note>
+            ) : (
+              <Note tone="faint">{t('warehouseBinsBinOpsPanel.theSourceBinSFloor')}</Note>
+            )}
+          </div>
 
-        <Actions>
-          <AsyncButton
-            variant="primary"
-            size="md"
-            icon={<ArrowRightLeft size={16} />}
-            state={mutationPhase(moveBin)}
-            labels={{
-              idle: t('warehouseBinsBinOpsPanel.moveTheWholeBin'),
-              busy: t('warehouseBinsBinOpsPanel.moving'),
-            }}
-            disabled={!canMove || moveBin.isPending}
-            onClick={() => setConfirmMove(true)}
-          />
-        </Actions>
-      </Panel>
-
-      {/* ── Line list ─────────────────────────────────────────────── */}
-      <Panel
-        flush
-        title={t('warehouseBinsBinOpsPanel.applyAListOfMoves')}
-        subtitle={t('warehouseBinsBinOpsPanel.allOfItCommitsOr')}
-      >
-        {/* CARDS ON A PHONE, like the other 98 tables. `responsive={false}`
+          <Actions>
+            <AsyncButton
+              variant="primary"
+              size="md"
+              icon={<ArrowRightLeft size={16} />}
+              state={mutationPhase(moveBin)}
+              labels={{
+                idle: t('warehouseBinsBinOpsPanel.moveTheWholeBin'),
+                busy: t('warehouseBinsBinOpsPanel.moving'),
+              }}
+              disabled={!canMove || moveBin.isPending}
+              onClick={() => setConfirmMove(true)}
+            />
+          </Actions>
+        </Panel>
+      </div>
+      <div hidden={view === 'whole'}>
+        {/* ── Line list ─────────────────────────────────────────────── */}
+        <Panel
+          flush
+          title={t('warehouseBinsBinOpsPanel.applyAListOfMoves')}
+          subtitle={t('warehouseBinsBinOpsPanel.allOfItCommitsOr')}
+        >
+          {/* CARDS ON A PHONE, like the other 98 tables. `responsive={false}`
             crammed four columns of form controls into a 314px table at
             320px: the From and To selects came out 12px and 16px wide,
             which is not a control anybody can use. The card layout was
             written for exactly this — its own comment names "a role
             <select>" as a value that drops to its own line. */}
-        <Table>
-          <THead>
-            <Tr>
-              <Th>{t('warehouseBinsBinOpsPanel.from')}</Th>
-              <Th>{t('warehouseBinsBinOpsPanel.product')}</Th>
-              <Th>{t('warehouseBinsBinOpsPanel.qty')}</Th>
-              <Th>{t('warehouseBinsBinOpsPanel.to')}</Th>
-              <Th> </Th>
-            </Tr>
-          </THead>
-          <TBody>
-            {lines.map((l) => (
-              <Tr key={l.key}>
-                <Td>
-                  <Select
-                    value={l.sourceBinId}
-                    aria-label={t('warehouseBinsBinOpsPanel.fromBin')}
-                    onChange={(e) => pickSource(l.key, e.target.value)}
-                  >
-                    <option value="">{t('warehouseBinsBinOpsPanel.choose')}</option>
-                    {binOptions.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.code}
-                      </option>
-                    ))}
-                  </Select>
-                </Td>
-                <Td>
-                  <BinLinePicker
-                    binId={l.sourceBinId}
-                    value={l.stockLevelId}
-                    onChange={(picked) =>
-                      editLine(
-                        l.key,
-                        picked === null
-                          ? { stockLevelId: '', sellerId: '', variantId: '', batchId: '' }
-                          : picked,
-                      )
-                    }
-                  />
-                </Td>
-                <Td>
-                  <input
-                    className="stk-input sk-figure"
-                    value={l.qty}
-                    type="number"
-                    min={1}
-                    step={1}
-                    inputMode="numeric"
-                    aria-label={t('warehouseBinsBinOpsPanel.quantity')}
-                    onChange={(e) => editLine(l.key, { qty: e.target.value })}
-                  />
-                </Td>
-                <Td>
-                  <Select
-                    value={l.destBinId}
-                    aria-label={t('warehouseBinsBinOpsPanel.toBin')}
-                    onChange={(e) => editLine(l.key, { destBinId: e.target.value })}
-                  >
-                    <option value="">{t('warehouseBinsBinOpsPanel.choose')}</option>
-                    {binOptions.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.code}
-                      </option>
-                    ))}
-                  </Select>
-                </Td>
-                <Td>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={lines.length === 1}
-                    onClick={() => removeLine(l.key)}
-                  >
-                    {t('warehouseBinsBinOpsPanel.remove')}
-                  </Button>
-                </Td>
+          <Table>
+            <THead>
+              <Tr>
+                <Th>{t('warehouseBinsBinOpsPanel.from')}</Th>
+                <Th>{t('warehouseBinsBinOpsPanel.product')}</Th>
+                <Th>{t('warehouseBinsBinOpsPanel.qty')}</Th>
+                <Th>{t('warehouseBinsBinOpsPanel.to')}</Th>
+                <Th> </Th>
               </Tr>
-            ))}
-          </TBody>
-        </Table>
+            </THead>
+            <TBody>
+              {lines.map((l) => (
+                <Tr key={l.key}>
+                  <Td>
+                    <Select
+                      value={l.sourceBinId}
+                      aria-label={t('warehouseBinsBinOpsPanel.fromBin')}
+                      onChange={(e) => pickSource(l.key, e.target.value)}
+                    >
+                      <option value="">{t('warehouseBinsBinOpsPanel.choose')}</option>
+                      {binOptions.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.code}
+                        </option>
+                      ))}
+                    </Select>
+                  </Td>
+                  <Td>
+                    <BinLinePicker
+                      binId={l.sourceBinId}
+                      value={l.stockLevelId}
+                      onChange={(picked) =>
+                        editLine(
+                          l.key,
+                          picked === null
+                            ? { stockLevelId: '', sellerId: '', variantId: '', batchId: '' }
+                            : picked,
+                        )
+                      }
+                    />
+                  </Td>
+                  <Td>
+                    <input
+                      className="stk-input sk-figure"
+                      value={l.qty}
+                      type="number"
+                      min={1}
+                      step={1}
+                      inputMode="numeric"
+                      aria-label={t('warehouseBinsBinOpsPanel.quantity')}
+                      onChange={(e) => editLine(l.key, { qty: e.target.value })}
+                    />
+                  </Td>
+                  <Td>
+                    <Select
+                      value={l.destBinId}
+                      aria-label={t('warehouseBinsBinOpsPanel.toBin')}
+                      onChange={(e) => editLine(l.key, { destBinId: e.target.value })}
+                    >
+                      <option value="">{t('warehouseBinsBinOpsPanel.choose')}</option>
+                      {binOptions.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.code}
+                        </option>
+                      ))}
+                    </Select>
+                  </Td>
+                  <Td>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={lines.length === 1}
+                      onClick={() => removeLine(l.key)}
+                    >
+                      {t('warehouseBinsBinOpsPanel.remove')}
+                    </Button>
+                  </Td>
+                </Tr>
+              ))}
+            </TBody>
+          </Table>
 
-        <PanelPad>
-          {bulk.isPending && (
-            <ParachuteProgress
-              label={t('warehouseBinsBinOpsPanel.applyingLineS', { length: lines.length })}
-              detail={t('warehouseBinsBinOpsPanel.unitSAreMovingIn', { bulkUnits })}
-            />
-          )}
-          <Actions>
-            <Button variant="ghost" size="md" icon={<Plus size={16} />} onClick={addLine}>
-              {t('warehouseBinsBinOpsPanel.addALine')}
-            </Button>
-            <AsyncButton
-              variant="primary"
-              size="md"
-              state={mutationPhase(bulk)}
-              labels={{
-                idle: t('warehouseBinsBinOpsPanel.applyLineS', { length: lines.length }),
-                busy: t('warehouseBinsBinOpsPanel.applying'),
-              }}
-              disabled={!bulkReady || bulk.isPending}
-              onClick={() => void onBulkTransfer()}
-            />
-            <span className="stk-faint stk-note">
-              {bulkReady
-                ? t('warehouseBinsBinOpsPanel.unitSWillMove', { bulkUnits })
-                : t('warehouseBinsBinOpsPanel.everyLineNeedsAClient')}
-            </span>
-          </Actions>
-        </PanelPad>
-      </Panel>
+          <PanelPad>
+            {bulk.isPending && (
+              <ParachuteProgress
+                label={t('warehouseBinsBinOpsPanel.applyingLineS', { length: lines.length })}
+                detail={t('warehouseBinsBinOpsPanel.unitSAreMovingIn', { bulkUnits })}
+              />
+            )}
+            <Actions>
+              <Button variant="ghost" size="md" icon={<Plus size={16} />} onClick={addLine}>
+                {t('warehouseBinsBinOpsPanel.addALine')}
+              </Button>
+              <AsyncButton
+                variant="primary"
+                size="md"
+                state={mutationPhase(bulk)}
+                labels={{
+                  idle: t('warehouseBinsBinOpsPanel.applyLineS', { length: lines.length }),
+                  busy: t('warehouseBinsBinOpsPanel.applying'),
+                }}
+                disabled={!bulkReady || bulk.isPending}
+                onClick={() => void onBulkTransfer()}
+              />
+              <span className="stk-faint stk-note">
+                {bulkReady
+                  ? t('warehouseBinsBinOpsPanel.unitSWillMove', { bulkUnits })
+                  : t('warehouseBinsBinOpsPanel.everyLineNeedsAClient')}
+              </span>
+            </Actions>
+          </PanelPad>
+        </Panel>
+      </div>
 
       <ConfirmDialog
         open={confirmMove}

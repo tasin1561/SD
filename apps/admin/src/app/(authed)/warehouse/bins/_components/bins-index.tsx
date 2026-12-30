@@ -31,6 +31,7 @@ import { BinContentsOverview } from './bin-contents-overview';
 import { binTypeLabelIn } from './bin-note';
 import { BinOpsPanel } from './bin-ops-panel';
 import { serverVerdict } from '@/lib/server-verdict';
+import { usePermission } from '@/lib/use-permission';
 import {
   Actions,
   AreaPage,
@@ -89,7 +90,7 @@ const BIN_TYPES = (tr: Translate<MessageKey>) =>
     { value: 'QUARANTINE', label: tr('warehouseBinsBinsIndex.quarantineNotPickable') },
   ] as const;
 
-const BIN_TABS = ['contents', 'shelves', 'setup'] as const;
+const BIN_TABS = ['contents', 'move', 'shelves', 'add', 'zones', 'setup'] as const;
 
 export function BinsIndex(): ReactElement {
   const tr = useT();
@@ -122,6 +123,8 @@ export function BinsIndex(): ReactElement {
 
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useTabParam(BIN_TABS);
+  const [moveView, setMoveView] = useState<'whole' | 'lines'>('whole');
+  const mayManage = usePermission('warehouse.manage');
   const [zoneOpen, setZoneOpen] = useState(false);
   const [zoneForm, setZoneForm] = useState({ code: '', name: '' });
   const [binForm, setBinForm] = useState({
@@ -223,39 +226,36 @@ export function BinsIndex(): ReactElement {
           </span>
         }
         action={
-          tab === 'contents' ? undefined : (
+          tab === 'contents' ||
+          tab === 'setup' ||
+          (warehouses.data?.length ?? 0) < 2 ? undefined : (
             <Actions>
-              {(warehouses.data?.length ?? 0) > 1 && (
-                <Select
-                  value={activeId}
-                  onChange={(e) => setWarehouseId(e.target.value)}
-                  aria-label={tr('warehouseBinsBinsIndex.warehouse')}
-                >
-                  {(warehouses.data ?? []).map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.code} — {w.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-              {/* Buildings are created and renamed here because this is the
-                only screen that already knows which one you are looking
-                at. Until now a warehouse could only be created by seeding. */}
-              {active !== null && <WarehouseFormPanel warehouse={active} />}
-              <WarehouseFormPanel />
+              <Select
+                value={activeId}
+                onChange={(e) => setWarehouseId(e.target.value)}
+                aria-label={tr('warehouseBinsBinsIndex.warehouse')}
+              >
+                {(warehouses.data ?? []).map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.code} — {w.name}
+                  </option>
+                ))}
+              </Select>
             </Actions>
           )
         }
       />
 
-      {/* Three jobs, one at a time (owner, 2026-12-30: "too messy"): what
-          is on the shelves, the shelves themselves, and the warehouse's
-          own settings. */}
+      {/* One job per tab (owner, 2026-12-30: "should not look too messy.
+          make more and more sub systems"). */}
       <PageTabs
         label={tr('warehouseBinsBinsIndex.bins')}
         tabs={[
           { id: 'contents', label: tr('binsTabs.contents') },
+          ...(mayManage ? [{ id: 'move' as const, label: tr('binsTabs.move') }] : []),
           { id: 'shelves', label: tr('binsTabs.shelves'), count: realBins.length },
+          { id: 'add', label: tr('binsTabs.add') },
+          { id: 'zones', label: tr('binsTabs.zones'), count: zones.data?.length ?? 0 },
           { id: 'setup', label: tr('binsTabs.setup') },
         ]}
         value={tab}
@@ -264,13 +264,42 @@ export function BinsIndex(): ReactElement {
 
       {error !== null && <InlineError message={error} />}
 
-      {/* The primary view: every bin, across every warehouse, with what is
-          on it. Management of the layout below is per warehouse. */}
       {tab === 'contents' && <BinContentsOverview />}
+
+      {tab === 'setup' && (
+        <AreaSection
+          title={tr('binsTabs.warehouses')}
+          /* Buildings are created and renamed here because this is the only
+             screen that already knows which one you are looking at. */
+          action={<WarehouseFormPanel />}
+        >
+          <div className="wh-cards">
+            {(warehouses.data ?? []).map((w) => (
+              <div key={w.id} className="wh-card" data-active={w.id === activeId ? '1' : undefined}>
+                <button
+                  type="button"
+                  className="wh-card__pick"
+                  aria-pressed={w.id === activeId}
+                  onClick={() => setWarehouseId(w.id)}
+                >
+                  <span className="sk-ident">{w.code}</span>
+                  <strong>{w.name}</strong>
+                  <span className="wh-card__sub">
+                    {w.fulfilsOrders ? tr('binsTabs.shipsOrders') : tr('binsTabs.intakeOnly')}
+                    {' · '}
+                    {w.binTrackingEnabled ? tr('binsTabs.trackingOn') : tr('binsTabs.trackingOff')}
+                  </span>
+                </button>
+                <WarehouseFormPanel warehouse={w} />
+              </div>
+            ))}
+          </div>
+        </AreaSection>
+      )}
 
       {tab === 'setup' && active !== null && (
         <Panel
-          title={tr('warehouseBinsBinsIndex.locationTracking')}
+          title={`${tr('warehouseBinsBinsIndex.locationTracking')} — ${active.code}`}
           subtitle={
             active.binTrackingEnabled
               ? tr('warehouseBinsBinsIndex.onReceivingAsksWhichBin')
@@ -302,219 +331,267 @@ export function BinsIndex(): ReactElement {
       )}
 
       {tab === 'shelves' && (
-        <>
-          <AreaSection
-            title={tr('warehouseBinsBinsIndex.bins')}
-            note={tr('warehouseBinsBinsIndex.binSPlusFloor', { length: realBins.length })}
-          >
-            {bins.isLoading ? (
-              <SkeletonRows rows={5} cols={6} label={tr('warehouseBinsBinsIndex.loadingBins')} />
+        <AreaSection
+          title={tr('warehouseBinsBinsIndex.bins')}
+          note={tr('warehouseBinsBinsIndex.binSPlusFloor', { length: realBins.length })}
+        >
+          {bins.isLoading ? (
+            <SkeletonRows rows={5} cols={6} label={tr('warehouseBinsBinsIndex.loadingBins')} />
+          ) : (
+            <Table>
+              <THead>
+                <Tr>
+                  <Th>{tr('warehouseBinsBinsIndex.bin')}</Th>
+                  <Th>{tr('warehouseBinsBinsIndex.zone')}</Th>
+                  <Th>{tr('warehouseBinsBinsIndex.type')}</Th>
+                  <Th>{tr('warehouseBinsBinsIndex.pickable')}</Th>
+                  <Th align="right">{tr('warehouseBinsBinsIndex.onHand')}</Th>
+                  <Th> </Th>
+                </Tr>
+              </THead>
+              <TBody>
+                {(bins.data ?? []).length === 0 ? (
+                  <TableEmpty colSpan={6}>{tr('warehouseBinsBinsIndex.noBinsYet')}</TableEmpty>
+                ) : (
+                  (bins.data ?? []).map((b) => {
+                    const zone = (zones.data ?? []).find((z) => z.id === b.zoneId);
+                    const isFloor = b.code === 'FLOOR';
+                    const held = totalsByBin.get(b.id);
+                    return (
+                      <Tr key={b.id}>
+                        <Td>
+                          <Link href={`/warehouse/bins/${b.id}`} className="stk-link sk-ident">
+                            {b.code}
+                          </Link>
+                          {isFloor && (
+                            <span className="stk-sub">
+                              {tr('warehouseBinsBinsIndex.theOffStateBinStock')}
+                            </span>
+                          )}
+                        </Td>
+                        <Td>{zone?.code ?? '—'}</Td>
+                        <Td>{binTypeLabelIn(tr, b.type)}</Td>
+                        <Td>
+                          {NON_PICKABLE.has(b.type) ? (
+                            <ToneText tone="bad">{tr('warehouseBinsBinsIndex.no')}</ToneText>
+                          ) : (
+                            tr('warehouseBinsBinsIndex.yes')
+                          )}
+                        </Td>
+                        <Td align="right">
+                          {held === undefined ? (
+                            '—'
+                          ) : held.lineCount === 0 ? (
+                            <ToneText tone="faint">{tr('warehouseBinsBinsIndex.empty')}</ToneText>
+                          ) : (
+                            <span data-testid={`layout-total-${b.code}`} className="sk-figure">
+                              <Num value={held.unitsOnHand} suffix=" units" /> ·{' '}
+                              <Num
+                                value={held.skuCount}
+                                suffix={held.skuCount === 1 ? ' SKU' : ' SKUs'}
+                              />
+                            </span>
+                          )}
+                        </Td>
+                        <Td align="right">
+                          {!isFloor && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              icon={<Trash2 size={14} />}
+                              onClick={() => setConfirmRemove(b)}
+                              disabled={deleteBin.isPending}
+                            >
+                              {tr('warehouseBinsBinsIndex.remove')}
+                            </Button>
+                          )}
+                        </Td>
+                      </Tr>
+                    );
+                  })
+                )}
+              </TBody>
+            </Table>
+          )}
+        </AreaSection>
+      )}
+
+      {tab === 'zones' && (
+        <AreaSection
+          title={tr('binsTabs.zones')}
+          note={tr('warehouseBinsBinsIndex.aBinLivesInA')}
+          action={
+            <Button
+              variant="primary"
+              size="md"
+              icon={<Plus size={16} />}
+              onClick={() => setZoneOpen(true)}
+            >
+              {tr('warehouseBinsBinsIndex.addAZone')}
+            </Button>
+          }
+        >
+          {zones.isLoading ? (
+            <SkeletonRows rows={2} cols={3} />
+          ) : (
+            <Table>
+              <THead>
+                <Tr>
+                  <Th>{tr('warehouseBinsBinsIndex.code')}</Th>
+                  <Th>{tr('warehouseBinsBinsIndex.name')}</Th>
+                  <Th align="right">{tr('warehouseBinsBinsIndex.bins')}</Th>
+                </Tr>
+              </THead>
+              <TBody>
+                {(zones.data ?? []).length === 0 ? (
+                  <TableEmpty colSpan={3}>{tr('warehouseBinsBinsIndex.noZonesYet')}</TableEmpty>
+                ) : (
+                  (zones.data ?? []).map((z) => (
+                    <Tr key={z.id}>
+                      <Td>
+                        <Code>{z.code}</Code>
+                      </Td>
+                      <Td>{z.name}</Td>
+                      <Td align="right">
+                        <Num value={(bins.data ?? []).filter((b) => b.zoneId === z.id).length} />
+                      </Td>
+                    </Tr>
+                  ))
+                )}
+              </TBody>
+            </Table>
+          )}
+        </AreaSection>
+      )}
+
+      {tab === 'add' && (
+        <AreaSection
+          title={tr('warehouseBinsBinsIndex.addABin')}
+          note={tr('warehouseBinsBinsIndex.theCodeIsBuiltFrom')}
+        >
+          <Panel>
+            {(zones.data ?? []).length === 0 ? (
+              <EmptyState
+                bare
+                title={tr('warehouseBinsBinsIndex.noZonesYet')}
+                description={tr('warehouseBinsBinsIndex.aBinLivesInA')}
+                action={
+                  <Button
+                    variant="primary"
+                    size="md"
+                    icon={<Plus size={16} />}
+                    onClick={() => setZoneOpen(true)}
+                  >
+                    {tr('warehouseBinsBinsIndex.createAZone')}
+                  </Button>
+                }
+              />
             ) : (
-              <Table>
-                <THead>
-                  <Tr>
-                    <Th>{tr('warehouseBinsBinsIndex.bin')}</Th>
-                    <Th>{tr('warehouseBinsBinsIndex.zone')}</Th>
-                    <Th>{tr('warehouseBinsBinsIndex.type')}</Th>
-                    <Th>{tr('warehouseBinsBinsIndex.pickable')}</Th>
-                    <Th align="right">{tr('warehouseBinsBinsIndex.onHand')}</Th>
-                    <Th> </Th>
-                  </Tr>
-                </THead>
-                <TBody>
-                  {(bins.data ?? []).length === 0 ? (
-                    <TableEmpty colSpan={6}>{tr('warehouseBinsBinsIndex.noBinsYet')}</TableEmpty>
-                  ) : (
-                    (bins.data ?? []).map((b) => {
-                      const zone = (zones.data ?? []).find((z) => z.id === b.zoneId);
-                      const isFloor = b.code === 'FLOOR';
-                      const held = totalsByBin.get(b.id);
-                      return (
-                        <Tr key={b.id}>
-                          <Td>
-                            <Link href={`/warehouse/bins/${b.id}`} className="stk-link sk-ident">
-                              {b.code}
-                            </Link>
-                            {isFloor && (
-                              <span className="stk-sub">
-                                {tr('warehouseBinsBinsIndex.theOffStateBinStock')}
-                              </span>
-                            )}
-                          </Td>
-                          <Td>{zone?.code ?? '—'}</Td>
-                          <Td>{binTypeLabelIn(tr, b.type)}</Td>
-                          <Td>
-                            {NON_PICKABLE.has(b.type) ? (
-                              <ToneText tone="bad">{tr('warehouseBinsBinsIndex.no')}</ToneText>
-                            ) : (
-                              tr('warehouseBinsBinsIndex.yes')
-                            )}
-                          </Td>
-                          <Td align="right">
-                            {held === undefined ? (
-                              '—'
-                            ) : held.lineCount === 0 ? (
-                              <ToneText tone="faint">{tr('warehouseBinsBinsIndex.empty')}</ToneText>
-                            ) : (
-                              <span data-testid={`layout-total-${b.code}`} className="sk-figure">
-                                <Num value={held.unitsOnHand} suffix=" units" /> ·{' '}
-                                <Num
-                                  value={held.skuCount}
-                                  suffix={held.skuCount === 1 ? ' SKU' : ' SKUs'}
-                                />
-                              </span>
-                            )}
-                          </Td>
-                          <Td align="right">
-                            {!isFloor && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                icon={<Trash2 size={14} />}
-                                onClick={() => setConfirmRemove(b)}
-                                disabled={deleteBin.isPending}
-                              >
-                                {tr('warehouseBinsBinsIndex.remove')}
-                              </Button>
-                            )}
-                          </Td>
-                        </Tr>
-                      );
-                    })
-                  )}
-                </TBody>
-              </Table>
-            )}
-          </AreaSection>
+              <>
+                <FieldGrid columns={2}>
+                  <Select
+                    label={tr('warehouseBinsBinsIndex.zone')}
+                    value={binForm.zoneId}
+                    onChange={(e) => setBinForm((f) => ({ ...f, zoneId: e.target.value }))}
+                  >
+                    <option value="">{tr('warehouseBinsBinsIndex.choose')}</option>
+                    {(zones.data ?? []).map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.code} — {z.name}
+                      </option>
+                    ))}
+                  </Select>
+                  <Select
+                    label={tr('warehouseBinsBinsIndex.type')}
+                    value={binForm.type}
+                    onChange={(e) => setBinForm((f) => ({ ...f, type: e.target.value }))}
+                  >
+                    {BIN_TYPES(tr).map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </Select>
+                </FieldGrid>
 
-          <AreaSection
-            title={tr('warehouseBinsBinsIndex.addABin')}
-            note={tr('warehouseBinsBinsIndex.theCodeIsBuiltFrom')}
-          >
-            <Panel>
-              {(zones.data ?? []).length === 0 ? (
-                <EmptyState
-                  bare
-                  title={tr('warehouseBinsBinsIndex.noZonesYet')}
-                  description={tr('warehouseBinsBinsIndex.aBinLivesInA')}
-                  action={
-                    <Button
-                      variant="primary"
-                      size="md"
-                      icon={<Plus size={16} />}
-                      onClick={() => setZoneOpen(true)}
-                    >
-                      {tr('warehouseBinsBinsIndex.createAZone')}
-                    </Button>
-                  }
-                />
-              ) : (
-                <>
-                  <FieldGrid columns={2}>
-                    <Select
-                      label={tr('warehouseBinsBinsIndex.zone')}
-                      value={binForm.zoneId}
-                      onChange={(e) => setBinForm((f) => ({ ...f, zoneId: e.target.value }))}
-                    >
-                      <option value="">{tr('warehouseBinsBinsIndex.choose')}</option>
-                      {(zones.data ?? []).map((z) => (
-                        <option key={z.id} value={z.id}>
-                          {z.code} — {z.name}
-                        </option>
-                      ))}
-                    </Select>
-                    <Select
-                      label={tr('warehouseBinsBinsIndex.type')}
-                      value={binForm.type}
-                      onChange={(e) => setBinForm((f) => ({ ...f, type: e.target.value }))}
-                    >
-                      {BIN_TYPES(tr).map((t) => (
-                        <option key={t.value} value={t.value}>
-                          {t.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </FieldGrid>
+                <FieldGrid columns={3}>
+                  <TextField
+                    label={tr('warehouseBinsBinsIndex.aisle')}
+                    hint={tr('warehouseBinsBinsIndex.12Letters')}
+                    value={binForm.aisle}
+                    placeholder="A"
+                    onChange={(e) => setBinForm((f) => ({ ...f, aisle: e.target.value }))}
+                  />
+                  <TextField
+                    label={tr('warehouseBinsBinsIndex.rack')}
+                    hint="digits"
+                    value={binForm.rack}
+                    placeholder="1"
+                    inputMode="numeric"
+                    onChange={(e) => setBinForm((f) => ({ ...f, rack: e.target.value }))}
+                  />
+                  <TextField
+                    label={tr('warehouseBinsBinsIndex.shelf')}
+                    hint="digits"
+                    value={binForm.shelf}
+                    placeholder="3"
+                    inputMode="numeric"
+                    onChange={(e) => setBinForm((f) => ({ ...f, shelf: e.target.value }))}
+                  />
+                </FieldGrid>
 
-                  <FieldGrid columns={3}>
-                    <TextField
-                      label={tr('warehouseBinsBinsIndex.aisle')}
-                      hint={tr('warehouseBinsBinsIndex.12Letters')}
-                      value={binForm.aisle}
-                      placeholder="A"
-                      onChange={(e) => setBinForm((f) => ({ ...f, aisle: e.target.value }))}
-                    />
-                    <TextField
-                      label={tr('warehouseBinsBinsIndex.rack')}
-                      hint="digits"
-                      value={binForm.rack}
-                      placeholder="1"
-                      inputMode="numeric"
-                      onChange={(e) => setBinForm((f) => ({ ...f, rack: e.target.value }))}
-                    />
-                    <TextField
-                      label={tr('warehouseBinsBinsIndex.shelf')}
-                      hint="digits"
-                      value={binForm.shelf}
-                      placeholder="3"
-                      inputMode="numeric"
-                      onChange={(e) => setBinForm((f) => ({ ...f, shelf: e.target.value }))}
-                    />
-                  </FieldGrid>
-
-                  {/* Live feedback: what it will be called, and whether it
+                {/* Live feedback: what it will be called, and whether it
                   is already there. The duplicate case says what the
                   bin is, because "it exists" alone leaves the operator
                   wondering whether they mis-typed. */}
-                  <div aria-live="polite">
-                    {preview === null ? (
-                      <Note tone="faint">
-                        {tr('warehouseBinsBinsIndex.fillAllThreeToSee')} <Code>A-01-03</Code>.
-                      </Note>
-                    ) : existing !== null ? (
-                      <Note tone="warn">
-                        <Code>{preview}</Code>{' '}
-                        {tr('warehouseBinsBinsIndex.alreadyExists', {
-                          value:
-                            existing.type !== binForm.type
-                              ? tr('warehouseBinsBinsIndex.asABin', { type: existing.type })
-                              : '',
-                        })}
-                      </Note>
-                    ) : (
-                      <Note tone="good">
-                        {tr('warehouseBinsBinsIndex.willBeCreatedAs')} <Code>{preview}</Code>.
-                      </Note>
-                    )}
-                  </div>
+                <div aria-live="polite">
+                  {preview === null ? (
+                    <Note tone="faint">
+                      {tr('warehouseBinsBinsIndex.fillAllThreeToSee')} <Code>A-01-03</Code>.
+                    </Note>
+                  ) : existing !== null ? (
+                    <Note tone="warn">
+                      <Code>{preview}</Code>{' '}
+                      {tr('warehouseBinsBinsIndex.alreadyExists', {
+                        value:
+                          existing.type !== binForm.type
+                            ? tr('warehouseBinsBinsIndex.asABin', { type: existing.type })
+                            : '',
+                      })}
+                    </Note>
+                  ) : (
+                    <Note tone="good">
+                      {tr('warehouseBinsBinsIndex.willBeCreatedAs')} <Code>{preview}</Code>.
+                    </Note>
+                  )}
+                </div>
 
-                  <Actions>
-                    <AsyncButton
-                      variant="primary"
-                      size="md"
-                      icon={<Plus size={16} />}
-                      state={mutationPhase(createBin)}
-                      labels={{
-                        idle: tr('warehouseBinsBinsIndex.addBin'),
-                        busy: tr('warehouseBinsBinsIndex.creating'),
-                      }}
-                      disabled={
-                        preview === null ||
-                        existing !== null ||
-                        binForm.zoneId === '' ||
-                        createBin.isPending
-                      }
-                      onClick={() => void submitBin()}
-                    />
-                    <Button variant="ghost" size="md" onClick={() => setZoneOpen(true)}>
-                      {tr('warehouseBinsBinsIndex.addAZone')}
-                    </Button>
-                  </Actions>
-                </>
-              )}
-            </Panel>
-          </AreaSection>
-        </>
+                <Actions>
+                  <AsyncButton
+                    variant="primary"
+                    size="md"
+                    icon={<Plus size={16} />}
+                    state={mutationPhase(createBin)}
+                    labels={{
+                      idle: tr('warehouseBinsBinsIndex.addBin'),
+                      busy: tr('warehouseBinsBinsIndex.creating'),
+                    }}
+                    disabled={
+                      preview === null ||
+                      existing !== null ||
+                      binForm.zoneId === '' ||
+                      createBin.isPending
+                    }
+                    onClick={() => void submitBin()}
+                  />
+                  <Button variant="ghost" size="md" onClick={() => setZoneOpen(true)}>
+                    {tr('warehouseBinsBinsIndex.addAZone')}
+                  </Button>
+                </Actions>
+              </>
+            )}
+          </Panel>
+        </AreaSection>
       )}
 
       <Dialog
@@ -607,10 +684,23 @@ export function BinsIndex(): ReactElement {
         }}
       />
 
-      {/* Moving stock BETWEEN bins. Separate from laying out the shelving
-          above, and deliberately below it: the layout is setup, this is a
-          stock movement that writes paired TRANSFER_OUT/TRANSFER_IN. */}
-      {activeId !== '' && <BinOpsPanel warehouseId={activeId} />}
+      {/* Moving stock BETWEEN bins: a stock movement that writes paired
+          TRANSFER_OUT/TRANSFER_IN. Hidden rather than unmounted on the
+          other tabs, so a half-written list of moves is not lost. */}
+      {activeId !== '' && (
+        <div hidden={tab !== 'move'}>
+          <PageTabs
+            label={tr('binsTabs.move')}
+            tabs={[
+              { id: 'whole', label: tr('binsTabs.moveWhole') },
+              { id: 'lines', label: tr('binsTabs.moveLines') },
+            ]}
+            value={moveView}
+            onChange={setMoveView}
+          />
+          <BinOpsPanel key={activeId} warehouseId={activeId} view={moveView} />
+        </div>
+      )}
     </AreaPage>
   );
 }

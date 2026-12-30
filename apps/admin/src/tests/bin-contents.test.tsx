@@ -140,10 +140,16 @@ describe('every bin, with what is in it', () => {
     });
     await screen.findByText('Cotton Kurta');
     // WMS-8e: the returns hold holds what came back and is not decided yet.
+    // One bin is open at a time: press its tile to read what it is for.
+    const tile = (code: string): HTMLElement =>
+      screen.getByTestId(`bin-total-${code}`).closest('button') as HTMLElement;
+    fireEvent.click(tile('R-01-01'));
     expect(screen.getByText(/Returns received but not yet decided/)).toBeTruthy();
     const putaway = screen.getByRole('link', { name: /decide them at the RTO station/ });
     expect(putaway.getAttribute('href')).toBe('/warehouse/rto?tab=bench');
+    fireEvent.click(tile('D-01-01'));
     expect(screen.getByText(/Held back from sale\. Nothing is picked/)).toBeTruthy();
+    fireEvent.click(tile('TRANSIT'));
     expect(screen.getByText(/On its way from another warehouse/)).toBeTruthy();
   });
 
@@ -162,6 +168,7 @@ describe('every bin, with what is in it', () => {
     await screen.findByText('Cotton Kurta');
     const calls = fetchImpl.mock.calls.length;
 
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByLabelText('Client'), { target: { value: 's-rupa' } });
     expect(screen.queryByText('Cotton Kurta')).toBeNull();
     expect(screen.getByText('Silk Saree')).toBeTruthy();
@@ -184,6 +191,7 @@ describe('every bin, with what is in it', () => {
       fetchImpl: buildFetchMock([overviewRoute()]),
     });
     await screen.findByText('Cotton Kurta');
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByLabelText('Bin type'), { target: { value: 'RTO_HOLD' } });
     expect(screen.getByTestId('bin-total-R-01-01')).toBeTruthy();
     expect(screen.queryByTestId('bin-total-FLOOR')).toBeNull();

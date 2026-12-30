@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useMemo, useState, type ReactElement } from 'react';
 import { Ident, Num, ProductThumb } from '@skydrop/ui/components';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { Button } from '@skydrop/ui/app/button';
 import { Table, TBody, Td, Th, THead, Tr } from '@skydrop/ui/app/data-table';
 import { EmptyState } from '@skydrop/ui/app/empty-state';
 import { Select } from '@skydrop/ui/app/select';
@@ -16,7 +18,6 @@ import {
 } from '@/lib/bin-contents-hooks';
 import { serverVerdict } from '@/lib/server-verdict';
 import {
-  AreaSection,
   Code,
   InlineError,
   Panel,
@@ -25,6 +26,7 @@ import {
   ToneText,
   Toolbar,
 } from '../../../inventory/_components/stock-kit';
+import { InfoButton } from '@/components/easy/info-button';
 import { BinNote, binTypeLabelIn } from './bin-note';
 import './bins.css';
 import { useLocale, useT } from '@/i18n/client';
@@ -48,6 +50,8 @@ export function BinContentsOverview(): ReactElement {
   const [type, setType] = useState('');
   const [sellerId, setSellerId] = useState('');
   const [search, setSearch] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [pickedBinId, setPickedBinId] = useState('');
 
   const all = overview.data?.warehouses ?? [];
   const types = useMemo(
@@ -84,53 +88,22 @@ export function BinContentsOverview(): ReactElement {
     }))
     .filter((g) => g.bins.length > 0);
 
+  // One bin open at a time (owner, 2026-12-30: "should not look too
+  // messy"). It opens on the fullest one — or, while filtering, the one
+  // with the most matching lines — so nobody has to click to see stock.
+  const flat = shown.flatMap((g) => g.bins);
+  const weight = (b: BinWithLines): number => (lineFilterOn ? b.lines.length : b.unitsOnHand);
+  const current =
+    flat.find((b) => b.id === pickedBinId) ??
+    flat.reduce<BinWithLines | null>(
+      (best, b) => (best === null || weight(b) > weight(best) ? b : best),
+      null,
+    );
+  const filtersOn = [warehouseId, type, sellerId].filter((v) => v !== '').length;
+
   return (
-    <AreaSection
-      title={tr('warehouseBinsBinContentsOverview.whatSInEveryBin')}
-      note={tr('warehouseBinsBinContentsOverview.eachBinWithTheProduct')}
-    >
-      <Toolbar>
-        {all.length > 1 && (
-          <Select
-            id="bc-wh"
-            label={tr('warehouseBinsBinContentsOverview.warehouse')}
-            value={warehouseId}
-            onChange={(e) => setWarehouseId(e.target.value)}
-          >
-            <option value="">{tr('warehouseBinsBinContentsOverview.allWarehouses')}</option>
-            {all.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.code} — {w.name}
-              </option>
-            ))}
-          </Select>
-        )}
-        <Select
-          id="bc-type"
-          label={tr('warehouseBinsBinContentsOverview.binType')}
-          value={type}
-          onChange={(e) => setType(e.target.value)}
-        >
-          <option value="">{tr('warehouseBinsBinContentsOverview.allTypes')}</option>
-          {types.map((t) => (
-            <option key={t} value={t}>
-              {binTypeLabelIn(tr, t)}
-            </option>
-          ))}
-        </Select>
-        <Select
-          id="bc-seller"
-          label={tr('warehouseBinsBinContentsOverview.client')}
-          value={sellerId}
-          onChange={(e) => setSellerId(e.target.value)}
-        >
-          <option value="">{tr('warehouseBinsBinContentsOverview.allClients')}</option>
-          {sellers.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </Select>
+    <Stack>
+      <div className="bin-find">
         <TextField
           id="bc-search"
           label={tr('warehouseBinsBinContentsOverview.productSkuOrBatch')}
@@ -138,7 +111,69 @@ export function BinContentsOverview(): ReactElement {
           placeholder={tr('warehouseBinsBinContentsOverview.eGKrtRedL')}
           onChange={(e) => setSearch(e.target.value)}
         />
-      </Toolbar>
+        <Button
+          variant="ghost"
+          size="md"
+          icon={<SlidersHorizontal size={16} />}
+          aria-expanded={filtersOpen}
+          aria-controls="bc-filters"
+          onClick={() => setFiltersOpen((v) => !v)}
+        >
+          {filtersOn > 0 ? tr('binsTabs.filtersOn', { count: filtersOn }) : tr('binsTabs.filters')}
+        </Button>
+        <InfoButton
+          title={tr('warehouseBinsBinContentsOverview.whatSInEveryBin')}
+          text={tr('warehouseBinsBinContentsOverview.eachBinWithTheProduct')}
+        />
+      </div>
+
+      {filtersOpen && (
+        <div id="bc-filters">
+          <Toolbar>
+            {all.length > 1 && (
+              <Select
+                id="bc-wh"
+                label={tr('warehouseBinsBinContentsOverview.warehouse')}
+                value={warehouseId}
+                onChange={(e) => setWarehouseId(e.target.value)}
+              >
+                <option value="">{tr('warehouseBinsBinContentsOverview.allWarehouses')}</option>
+                {all.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.code} — {w.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+            <Select
+              id="bc-type"
+              label={tr('warehouseBinsBinContentsOverview.binType')}
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+            >
+              <option value="">{tr('warehouseBinsBinContentsOverview.allTypes')}</option>
+              {types.map((t) => (
+                <option key={t} value={t}>
+                  {binTypeLabelIn(tr, t)}
+                </option>
+              ))}
+            </Select>
+            <Select
+              id="bc-seller"
+              label={tr('warehouseBinsBinContentsOverview.client')}
+              value={sellerId}
+              onChange={(e) => setSellerId(e.target.value)}
+            >
+              <option value="">{tr('warehouseBinsBinContentsOverview.allClients')}</option>
+              {sellers.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          </Toolbar>
+        </div>
+      )}
 
       {overview.isLoading ? (
         <SkeletonRows rows={6} cols={6} />
@@ -161,27 +196,84 @@ export function BinContentsOverview(): ReactElement {
           }
         />
       ) : (
-        <Stack>
+        <>
           {shown.map(({ warehouse, bins }) => (
-            <Stack key={warehouse.id} tight>
-              <h3 className="stk-group-title">
+            <section key={warehouse.id} className="bin-group" aria-label={warehouse.name}>
+              <h3 className="bin-group__title">
                 {warehouse.code} — {warehouse.name}
                 {!warehouse.binTrackingEnabled && (
-                  <span className="stk-faint">
-                    {tr('warehouseBinsBinContentsOverview.locationTrackingOffStockWith')}
-                  </span>
+                  <InfoButton
+                    title={`${warehouse.code} — ${warehouse.name}`}
+                    text={tr('warehouseBinsBinContentsOverview.locationTrackingOffStockWith')}
+                  />
                 )}
               </h3>
-              {bins.map((b) => (
-                <BinCard key={b.id} bin={b} lineFilterOn={lineFilterOn} />
-              ))}
-            </Stack>
+              <div className="bin-tiles">
+                {bins.map((b) => (
+                  <BinTile
+                    key={b.id}
+                    bin={b}
+                    active={b.id === current?.id}
+                    onPick={() => setPickedBinId(b.id)}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
-        </Stack>
+          {current !== null && (
+            <BinCard key={current.id} bin={current} lineFilterOn={lineFilterOn} />
+          )}
+        </>
       )}
-    </AreaSection>
+    </Stack>
   );
 }
+
+/** One bin as a tile: its name, what it is for, and how much is in it. */
+function BinTile({
+  bin,
+  active,
+  onPick,
+}: {
+  readonly bin: BinWithLines;
+  readonly active: boolean;
+  readonly onPick: () => void;
+}): ReactElement {
+  const tr = useT();
+  const empty = bin.lineCount === 0;
+  return (
+    <button
+      type="button"
+      className="bin-tile"
+      aria-pressed={active}
+      data-empty={empty ? '1' : undefined}
+      onClick={onPick}
+    >
+      <span className="bin-tile__code sk-ident">{bin.code}</span>
+      <span className="bin-tile__type">{binTypeLabelIn(tr, bin.type)}</span>
+      <span className="bin-tile__total sk-figure" data-testid={`bin-total-${bin.code}`}>
+        {empty ? (
+          tr('warehouseBinsBinContentsOverview.empty')
+        ) : (
+          <>
+            <Num value={bin.unitsOnHand} suffix=" units" /> ·{' '}
+            <Num value={bin.skuCount} suffix={bin.skuCount === 1 ? ' SKU' : ' SKUs'} />
+            {bin.unitsReserved > 0 && (
+              <>
+                {' '}
+                · <Num value={bin.unitsReserved} />{' '}
+                {tr('warehouseBinsBinContentsOverview.reservedForPicks')}
+              </>
+            )}
+          </>
+        )}
+      </span>
+    </button>
+  );
+}
+
+/** Lines shown before "show all": a long bin should not be a long page. */
+const FIRST_LINES = 10;
 
 function BinCard({
   bin,
@@ -191,7 +283,9 @@ function BinCard({
   readonly lineFilterOn: boolean;
 }): ReactElement {
   const tr = useT();
+  const [showAll, setShowAll] = useState(false);
   const empty = bin.lineCount === 0;
+  const lines = showAll ? bin.lines : bin.lines.slice(0, FIRST_LINES);
   return (
     <Panel>
       <div className="bin-card__head">
@@ -209,29 +303,24 @@ function BinCard({
             <ToneText tone="bad">{tr('warehouseBinsBinContentsOverview.notPickable')}</ToneText>
           )}
         </div>
-        <div className="bin-card__total sk-figure" data-testid={`bin-total-${bin.code}`}>
-          {empty ? (
-            <ToneText tone="faint">{tr('warehouseBinsBinContentsOverview.empty')}</ToneText>
-          ) : (
-            <>
-              <Num value={bin.unitsOnHand} suffix=" units" /> ·{' '}
-              <Num value={bin.skuCount} suffix={bin.skuCount === 1 ? ' SKU' : ' SKUs'} />
-              {bin.unitsReserved > 0 && (
-                <ToneText tone="muted">
-                  {' '}
-                  · <Num value={bin.unitsReserved} />{' '}
-                  {tr('warehouseBinsBinContentsOverview.reservedForPicks')}
-                </ToneText>
-              )}
-            </>
-          )}
-        </div>
+        <TextLink href={`/warehouse/bins/${bin.id}`}>{tr('binsTabs.openBin')}</TextLink>
       </div>
 
       {/* Said even when empty: "what is R-01-01 for" is half the question. */}
       <BinNote type={bin.type} />
 
-      {!empty && bin.lines.length > 0 && <LinesTable lines={bin.lines} />}
+      {empty && <p className="stk-note">{tr('binsTabs.nothingHere')}</p>}
+      {!empty && bin.lines.length > 0 && <LinesTable lines={lines} />}
+      {lines.length < bin.lines.length && (
+        <Button
+          variant="ghost"
+          size="md"
+          icon={<ChevronDown size={16} />}
+          onClick={() => setShowAll(true)}
+        >
+          {tr('binsTabs.showAll', { count: bin.lines.length })}
+        </Button>
+      )}
 
       {bin.linesNotShown > 0 && (
         <p className="stk-note">
@@ -249,15 +338,14 @@ function BinCard({
   );
 }
 
-/** Shared by the overview and a bin's own page. */
-export function LinesTable({ lines }: { readonly lines: readonly BinStockLine[] }): ReactElement {
+/** The open bin's products. The SKU sits under the name: one column less. */
+function LinesTable({ lines }: { readonly lines: readonly BinStockLine[] }): ReactElement {
   const tr = useT();
   return (
     <Table>
       <THead>
         <Tr>
           <Th>{tr('warehouseBinsBinContentsOverview.product')}</Th>
-          <Th>SKU</Th>
           <Th>{tr('warehouseBinsBinContentsOverview.client')}</Th>
           <Th>{tr('warehouseBinsBinContentsOverview.batch')}</Th>
           <Th align="right">{tr('warehouseBinsBinContentsOverview.onHand')}</Th>
@@ -268,9 +356,8 @@ export function LinesTable({ lines }: { readonly lines: readonly BinStockLine[] 
         {lines.map((l) => (
           <Tr key={l.stockLevelId}>
             <Td>
-              <ProductCell line={l} />
+              <ProductCell line={l} withSku />
             </Td>
-            <Td>{l.skuCode === null ? '—' : <Code>{l.skuCode}</Code>}</Td>
             <Td>{l.sellerName ?? <Ident value={l.sellerId} />}</Td>
             <Td>
               <BatchCell line={l} />
@@ -288,7 +375,14 @@ export function LinesTable({ lines }: { readonly lines: readonly BinStockLine[] 
   );
 }
 
-export function ProductCell({ line }: { readonly line: BinStockLine }): ReactElement {
+export function ProductCell({
+  line,
+  withSku = false,
+}: {
+  readonly line: BinStockLine;
+  /** Print the SKU under the name (a table with no SKU column of its own). */
+  readonly withSku?: boolean;
+}): ReactElement {
   const tr = useT();
   return (
     <span className="bin-product">
@@ -302,6 +396,11 @@ export function ProductCell({ line }: { readonly line: BinStockLine }): ReactEle
         <span>
           {line.productName}
           {line.variantLabel !== null && <span className="stk-sub">{line.variantLabel}</span>}
+          {withSku && line.skuCode !== null && (
+            <span className="stk-sub">
+              <Code>{line.skuCode}</Code>
+            </span>
+          )}
         </span>
       )}
     </span>

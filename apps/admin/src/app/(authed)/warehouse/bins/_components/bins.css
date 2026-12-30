@@ -39,3 +39,118 @@
 .stk-pad > .sk-chute + .stk-actions {
   margin-top: var(--sp-3);
 }
+
+/* Find a product, then the filters behind one button. */
+.bin-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.bin-find > :first-child {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+.bin-group {
+  min-width: 0;
+}
+.bin-group__title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-muted);
+}
+.bin-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: var(--sp-2);
+}
+.bin-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--fg-strong);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 180ms ease;
+}
+.bin-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-line);
+}
+.bin-tile:focus-visible,
+.wh-card__pick:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+.bin-tile[aria-pressed='true'] {
+  border-color: var(--accent-line);
+  background: var(--accent-tint);
+  box-shadow: var(--shadow-2);
+}
+.bin-tile__code {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+.bin-tile__type,
+.bin-tile__total {
+  font-size: var(--fs-sm);
+  color: var(--fg-muted);
+}
+.bin-tile:not([data-empty]) .bin-tile__total {
+  color: var(--fg-strong);
+}
+.wh-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--sp-3);
+}
+.wh-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.wh-card[data-active='1'] {
+  border-color: var(--accent-line);
+  background: var(--accent-tint);
+}
+.wh-card__pick {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--sp-2);
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--fg-strong);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wh-card__sub {
+  font-size: var(--fs-sm);
+  color: var(--fg-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bin-tile {
+    transition: none;
+  }
+}
