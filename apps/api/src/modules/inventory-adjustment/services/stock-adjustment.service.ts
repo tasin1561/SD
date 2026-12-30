@@ -404,7 +404,11 @@ export class StockAdjustmentService {
     lines: AdjustmentLineDto[],
   ): Promise<ResolvedLine[]> {
     const variantIds = [...new Set(lines.map((l) => l.variantId))];
-    const variants = await this.catalog.getVariantsByIds(variantIds);
+    // A DECREASE may write off stock a deleted product left behind (the
+    // units outlive the listing); an INCREASE never adds to one.
+    const variants = await this.catalog.getVariantsByIds(variantIds, {
+      includeDeleted: type === 'DECREASE',
+    });
     const resolved: ResolvedLine[] = [];
 
     for (let i = 0; i < lines.length; i += 1) {

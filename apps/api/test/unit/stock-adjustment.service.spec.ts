@@ -110,7 +110,7 @@ function makeSut(opts: {
     email,
     queue,
   );
-  return { svc, adjustmentStore, applyCalls, emails, cache, alerts, enqueued };
+  return { svc, adjustmentStore, applyCalls, emails, cache, alerts, enqueued, catalog };
 }
 
 const CTX = { ipAddress: null, userAgent: null, requestId: null };
@@ -138,6 +138,23 @@ describe('StockAdjustmentService.initiate', () => {
     expect(sut.cache.invalidate).toHaveBeenCalledWith('s1', 'w1');
     expect(sut.alerts.evaluate).toHaveBeenCalledWith('s1', 'v1', 'w1');
     expect(sut.emails[0]?.templateCode).toBe('seller.stock_adjustment_executed.email');
+  });
+
+  it('a DECREASE can write off stock a deleted product left behind; an INCREASE cannot add to one', async () => {
+    const sut = makeSut({ thresholdInt: 50_000 });
+    await sut.svc.initiate('staff1', baseInput(), CTX);
+    expect(sut.catalog.getVariantsByIds).toHaveBeenLastCalledWith(['v1'], { includeDeleted: true });
+    await sut.svc.initiate(
+      'staff1',
+      baseInput({
+        type: 'INCREASE',
+        lines: [{ variantId: 'v1', binId: 'b1', batchId: 'bat1', qtyChange: 2, unitCostInr: 10 }],
+      }),
+      CTX,
+    );
+    expect(sut.catalog.getVariantsByIds).toHaveBeenLastCalledWith(['v1'], {
+      includeDeleted: false,
+    });
   });
 
   it('at/above threshold -> PENDING, NO movements (approverThresholdInr snapshot persisted)', async () => {

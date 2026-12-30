@@ -444,14 +444,23 @@ export class CatalogReadService {
    * (or variants whose product is soft-deleted) are simply absent from
    * the returned map.
    */
-  async getVariantsByIds(variantIds: string[]): Promise<ReadonlyMap<string, ResolvedVariant>> {
+  async getVariantsByIds(
+    variantIds: string[],
+    opts?: { includeDeleted?: boolean },
+  ): Promise<ReadonlyMap<string, ResolvedVariant>> {
     const ids = [...new Set(variantIds)];
     const out = new Map<string, ResolvedVariant>();
     if (ids.length === 0) return out;
 
     const [rows, gstDefault] = await Promise.all([
       this.prisma.client.productVariant.findMany({
-        where: { id: { in: ids }, deletedAt: null, product: { deletedAt: null } },
+        // `includeDeleted` is for writing off stock a deleted product left
+        // on a shelf (2026-12-30): the stock outlives the listing, and
+        // without it those units could never be removed.
+        where:
+          opts?.includeDeleted === true
+            ? { id: { in: ids } }
+            : { id: { in: ids }, deletedAt: null, product: { deletedAt: null } },
         select: VARIANT_SELECT,
       }),
       this.resolveGstDefault(),
