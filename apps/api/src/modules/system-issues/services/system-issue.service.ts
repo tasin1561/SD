@@ -135,6 +135,9 @@ export interface SystemIssueView {
  * so every failure here is swallowed and logged — the same discipline
  * as AuditLogService.
  */
+/** The most open issues one board page lists. */
+const BOARD_MAX = 500;
+
 @Injectable()
 export class SystemIssueService implements OnModuleDestroy {
   private readonly logger = new Logger(SystemIssueService.name);
@@ -690,8 +693,12 @@ export class SystemIssueService implements OnModuleDestroy {
    * own permission, and the rows a caller may not see are never sent.
    *
    * The list is decided per row by `issueAudience`, not stored, so the
-   * filter runs here over a wider read; 200 rows is still the most one
-   * page shows.
+   * filter runs here over a wider read.
+   *
+   * 500 a page (was 200, owner 2026-12-30): 197 returns waiting to be
+   * received re-raise every sweep, and at 200 they pushed every other open
+   * issue — money mismatches, cancelled-waybill holds — off the bottom of
+   * the board, where nobody could see them.
    */
   async list(
     opts: { includeResolved?: boolean; audience?: IssueAudience } = {},
@@ -701,7 +708,7 @@ export class SystemIssueService implements OnModuleDestroy {
       // Worst first, then most recently seen — the order somebody would
       // work them in.
       orderBy: [{ severity: 'desc' }, { lastSeenAt: 'desc' }],
-      take: opts.audience === undefined ? 200 : 1000,
+      take: opts.audience === undefined ? BOARD_MAX : BOARD_MAX * 5,
       select: {
         id: true,
         kind: true,
@@ -724,7 +731,7 @@ export class SystemIssueService implements OnModuleDestroy {
       const audience = issueAudience(row.kind, row.source, dedupeKey);
       if (opts.audience !== undefined && audience !== opts.audience) continue;
       views.push({ ...row, audience });
-      if (views.length === 200) break;
+      if (views.length === BOARD_MAX) break;
     }
     return views;
   }
