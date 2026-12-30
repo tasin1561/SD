@@ -1069,12 +1069,51 @@ export class ShiprocketClientService {
       // unreadable" and were re-asked for a pickup every day, each one
       // refused. Their tracking answer for the same shipment carries the
       // printed status as text, which is read instead.
-      return await this.fetchTrackedStatus(courierShipmentId, courierAccountId);
+      return (
+        (await this.fetchTrackedStatus(courierShipmentId, courierAccountId)) ??
+        (await this.fetchResetOrderStatus(courierShipmentId, courierAccountId))
+      );
     } catch (err) {
       this.logger.warn(
         { courierShipmentId, err: err instanceof Error ? err.message : String(err) },
         'Shiprocket shipment status read failed; the pickup will be asked for anyway',
       );
+      return await this.fetchResetOrderStatus(courierShipmentId, courierAccountId);
+    }
+  }
+
+  /**
+   * LAST RESORT (2026-12-30): was the waybill cancelled and the order put
+   * back to "New"?
+   *
+   * After about ten days of failed pickups Shiprocket cancels a shipment
+   * by itself ("Auto Cancelled By Sr") and resets its ORDER to New with no
+   * AWB. The shipment then answers neither of the reads above, so all
+   * eight such parcels showed "Status unreadable" and the cancelled-waybill
+   * hold never saw them. The order still answers. Read only when both
+   * other reads gave nothing; any shape not recognised stays null.
+   */
+  private async fetchResetOrderStatus(
+    courierShipmentId: string,
+    courierAccountId: string,
+  ): Promise<string | null> {
+    try {
+      const row = await this.prisma.client.shipment.findFirst({
+        where: { courierShipmentId, courierAccountId },
+        select: { courierOrderId: true },
+      });
+      const orderId = row?.courierOrderId ?? null;
+      if (orderId === null || orderId === '') return null;
+      const res = await this.http.request<{
+        data?: { status?: unknown; shipments?: unknown };
+      }>({
+        method: 'GET',
+        path: `/v1/external/orders/show/${encodeURIComponent(orderId)}`,
+        actor: this.actor(),
+        courierAccountId,
+      });
+      return resetOrderLabel(res.data);
+    } catch {
       return null;
     }
   }
@@ -1216,6 +1255,31 @@ export class ShiprocketClientService {
 export function isWalletRefusal(message: string): boolean {
   const m = message.toLowerCase();
   return WALLET_HINTS.some((h) => m.includes(h));
+}
+
+/** Shown for a waybill Shiprocket cancelled by putting its order back to New. */
+export const SHIPROCKET_WAYBILL_REMOVED = 'CANCELED (WAYBILL REMOVED)';
+
+/**
+ * An order that is cancelled, or back at "New" with no waybill on any of
+ * its shipments: the waybill we hold is dead. Anything else is null —
+ * "New" while a shipment still names a waybill is a contradiction, and a
+ * wrong "cancelled" would hold a good parcel.
+ */
+function resetOrderLabel(
+  data: { readonly status?: unknown; readonly shipments?: unknown } | undefined,
+): string | null {
+  if (typeof data?.status !== 'string') return null;
+  const status = data.status.trim().toUpperCase();
+  if (status.includes('CANCEL')) return status;
+  if (status !== 'NEW') return null;
+  const ships = Array.isArray(data.shipments) ? data.shipments : [data.shipments];
+  const hasAwb = ships.some((s: unknown) => {
+    const awb =
+      typeof s === 'object' && s !== null ? (s as { readonly awb?: unknown }).awb : undefined;
+    return (typeof awb === 'string' && awb.trim() !== '') || typeof awb === 'number';
+  });
+  return hasAwb ? null : SHIPROCKET_WAYBILL_REMOVED;
 }
 
 /** Prefix a wallet refusal so every screen that shows it says why. */

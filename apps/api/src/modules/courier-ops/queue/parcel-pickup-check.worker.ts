@@ -31,6 +31,8 @@ export class ParcelPickupCheckWorker implements OnModuleInit, OnModuleDestroy {
         }
         const r = await this.pickups.checkWaitingParcels();
         this.logger.log(r, 'Parcel pickup check done');
+        // The rider is booked at label time: say which boxes are not ready.
+        await this.pickups.checkUnpackedParcels();
         // The wallet rides on the same schedule: an empty prepaid wallet
         // is the other way a parcel ends up with nobody coming for it.
         const wallets = await this.pickups.checkWallets();

@@ -20,6 +20,8 @@ function makeSut(
      * means the row is absent.
      */
     pickupLocationSetting?: string;
+    /** Their order id stored on our shipment; undefined = none stored. */
+    courierOrderId?: string;
   } = {},
 ) {
   const calls: Call[] = [];
@@ -44,6 +46,7 @@ function makeSut(
   // must send as `pickup_location`.
   const prisma = {
     client: {
+      shipment: { findFirst: async () => ({ courierOrderId: opts.courierOrderId ?? null }) },
       courierAccount: {
         findUnique: async () => ({
           pickupLocationName:
@@ -516,5 +519,32 @@ describe('ShiprocketClientService.fetchShipmentStatus — unreadable fallback', 
       throwOn: '/courier/track/shipment/',
     });
     await expect(svc.fetchShipmentStatus('777', 'acc')).resolves.toBeNull();
+  });
+
+  it('reads "cancelled" when Shiprocket reset the order to New with no waybill', async () => {
+    const { svc } = makeSut({
+      courierOrderId: '1817731443',
+      throwOn: '/v1/external/shipments/',
+      responses: {
+        '/v1/external/orders/show/1817731443': {
+          data: { status: 'NEW', shipments: { id: 777, awb: '' } },
+        },
+      },
+    });
+    const label = await svc.fetchShipmentStatus('777', 'acc');
+    expect(label).toMatch(/CANCEL/);
+  });
+
+  it('never calls a parcel cancelled when the order still names a waybill, or cannot be read', async () => {
+    const withAwb = makeSut({
+      courierOrderId: '9',
+      responses: { '/orders/show/9': { data: { status: 'NEW', shipments: [{ awb: '802' }] } } },
+    });
+    await expect(withAwb.svc.fetchShipmentStatus('777', 'acc')).resolves.toBeNull();
+    const other = makeSut({
+      courierOrderId: '9',
+      responses: { '/orders/show/9': { data: { status: 'READY TO SHIP', shipments: [] } } },
+    });
+    await expect(other.svc.fetchShipmentStatus('777', 'acc')).resolves.toBeNull();
   });
 });

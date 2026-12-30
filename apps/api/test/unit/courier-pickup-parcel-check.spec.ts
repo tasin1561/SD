@@ -170,3 +170,43 @@ describe('CourierPickupService.checkWaitingParcels', () => {
     expect(live).not.toContain('CANCELLED');
   });
 });
+
+describe('CourierPickupService.checkUnpackedParcels', () => {
+  it('names each booked parcel that is not packed, and which are on no picking sheet', async () => {
+    const { svc, raise, findMany } = make({
+      autoOn: true,
+      waiting: [{ id: '2485', order: 'SD-2026-26-002485', awbDaysAgo: 3 }],
+      outcomes: {},
+    });
+    findMany.mockResolvedValueOnce([
+      {
+        awbNumber: '80221945882',
+        awbGeneratedAt: new Date(Date.now() - 3 * DAY),
+        pickBatchId: null,
+        originWarehouseId: WH,
+        orderShipments: [{ order: { orderNumber: 'SD-2026-26-002485' } }],
+      },
+    ] as never);
+    await svc.checkUnpackedParcels();
+    const where = (findMany.mock.calls[0]?.[0] as { where: AnyArgs }).where;
+    expect(where.packCompletedAt).toBeNull();
+    const issue = raise.mock.calls[0]?.[0] as { detail: string; dedupeKey: string };
+    expect(issue.dedupeKey).toBe(`pickup-unpacked:shiprocket:${WH}`);
+    expect(issue.detail).toContain(
+      'SD-2026-26-002485 — waybill made 3 days ago, on NO picking sheet',
+    );
+  });
+
+  it('clears the issue once everything booked is packed', async () => {
+    const key = `pickup-unpacked:shiprocket:${WH}`;
+    const { svc, raise, resolveByKey } = make({
+      autoOn: true,
+      waiting: [],
+      outcomes: {},
+      openKeys: [key],
+    });
+    await svc.checkUnpackedParcels();
+    expect(raise).not.toHaveBeenCalled();
+    expect(resolveByKey).toHaveBeenCalledWith(key, expect.any(String));
+  });
+});

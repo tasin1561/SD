@@ -174,6 +174,10 @@ export interface RaisePickupInput {
   readonly expectedPackageCount: number;
 }
 
+const UNPACKED_ISSUE_PREFIX = 'pickup-unpacked:';
+/** A booked parcel not packed after this long is told to a person. */
+const UNPACKED_ALERT_HOURS = 4;
+
 /**
  * Asking the courier to send a van.
  *
@@ -983,6 +987,98 @@ export class CourierPickupService {
       metadata: { checked, booked, warehousesWithRebook: toRebook },
     });
     return { checked, booked, toRebook };
+  }
+
+  /**
+   * A pickup is booked the moment the label is made, so the rider is
+   * already coming for a box nobody may have packed (2026-12-30). Two
+   * orders of 27 Dec got their waybill after that day's picking sheet was
+   * printed, were on no sheet, and stood unseen for three days while the
+   * rider came for nothing. Others were packed ten days late, and
+   * Shiprocket cancels a waybill by itself after about ten days of failed
+   * pickups.
+   *
+   * One issue per courier and warehouse names every parcel whose waybill is
+   * older than `UNPACKED_ALERT_HOURS` and is not packed, and says which are
+   * on no picking sheet. It clears itself. Never throws.
+   */
+  async checkUnpackedParcels(now: Date = new Date()): Promise<void> {
+    try {
+      const live = new Set<string>();
+      for (const courierCode of this.opsDispatch.pickupCourierCodes()) {
+        if (!this.opsDispatch.pickupSchedulesPerParcel(courierCode)) continue;
+        const rows = await this.prisma.client.shipment.findMany({
+          where: {
+            courierCode,
+            deletedAt: null,
+            supersededAt: null,
+            awbNumber: { not: null },
+            packCompletedAt: null,
+            status: { in: [ShipmentStatus.CREATED, ShipmentStatus.AWB_GENERATED] },
+            awbGeneratedAt: { lt: new Date(now.getTime() - UNPACKED_ALERT_HOURS * 3_600_000) },
+            orderShipments: {
+              some: {
+                order: {
+                  deletedAt: null,
+                  status: {
+                    in: [OrderStatus.CONFIRMED, OrderStatus.PENDING_PICK, OrderStatus.PICKED],
+                  },
+                },
+              },
+            },
+          },
+          select: {
+            awbNumber: true,
+            awbGeneratedAt: true,
+            pickBatchId: true,
+            originWarehouseId: true,
+            orderShipments: { select: { order: { select: { orderNumber: true } } }, take: 1 },
+          },
+          orderBy: { awbGeneratedAt: 'asc' },
+          take: 200,
+        });
+        const byWarehouse = new Map<string, string[]>();
+        for (const r of rows) {
+          const hours = Math.floor(
+            (now.getTime() - (r.awbGeneratedAt ?? now).getTime()) / 3_600_000,
+          );
+          const age = hours < 48 ? `${hours} hours` : `${Math.floor(hours / 24)} days`;
+          const list = byWarehouse.get(r.originWarehouseId) ?? [];
+          list.push(
+            `${r.orderShipments[0]?.order.orderNumber ?? r.awbNumber ?? 'parcel'} — waybill made ${age} ago, ` +
+              (r.pickBatchId === null ? 'on NO picking sheet' : 'on a sheet, not packed'),
+          );
+          byWarehouse.set(r.originWarehouseId, list);
+        }
+        for (const [warehouseId, lines] of byWarehouse) {
+          const key = `${UNPACKED_ISSUE_PREFIX}${courierCode}:${warehouseId}`;
+          live.add(key);
+          const where = await this.warehouseLabel(warehouseId);
+          await this.issues.raise({
+            kind: SystemIssueKind.INTEGRATION,
+            severity: SystemIssueSeverity.HIGH,
+            title: `${lines.length} ${courierCode} parcel${lines.length === 1 ? '' : 's'} at ${where} ${lines.length === 1 ? 'is' : 'are'} not packed, and the rider is already booked`,
+            detail:
+              `The pickup is booked when the label is made. If the box is not ready, the rider leaves without it, and after about ten days ${courierCode} cancels the waybill:\n` +
+              lines.map((l) => `• ${l}`).join('\n') +
+              `\nMake a picking sheet for the ones on no sheet (/warehouse/printing), then pick and pack all of them today. This list is rechecked every hour and clears itself.`,
+            source: 'courier-pickup.unpacked',
+            dedupeKey: key,
+            metadata: { courierCode, warehouseId, parcels: lines },
+          });
+        }
+      }
+      for (const key of await this.issues.openDedupeKeys(UNPACKED_ISSUE_PREFIX)) {
+        if (!live.has(key)) {
+          await this.issues.resolveByKey(key, 'Every booked parcel here is packed.');
+        }
+      }
+    } catch (err) {
+      this.logger.warn(
+        { err: errorMessage(err) },
+        'Unpacked-parcel check failed; next hour retries',
+      );
+    }
   }
 
   /**
