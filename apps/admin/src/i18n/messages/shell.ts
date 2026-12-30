@@ -20,6 +20,16 @@ export const shell = defineMessages({
 
   'nav.operations': ['Operations', 'অপারেশন্স', 'ऑपरेशंस'],
   'nav.money': ['Money', 'অর্থ', 'पैसा'],
+  // Smaller menu groups (owner, 2026-12-30)
+  'nav.today': ['Today', 'আজ', 'आज'],
+  'nav.groupOrders': ['Orders', 'অর্ডার', 'ऑर्डर'],
+  'nav.groupCallCentre': ['Call centre', 'কল সেন্টার', 'कॉल सेंटर'],
+  'nav.groupWarehouse': ['Warehouse', 'ওয়্যারহাউস', 'वेयरहाउस'],
+  'nav.groupStock': ['Stock', 'স্টক', 'स्टॉक'],
+  'nav.clientMoney': ['Client money', 'ক্লায়েন্টের টাকা', 'क्लाइंट का पैसा'],
+  'nav.companyMoney': ['Company money', 'কোম্পানির টাকা', 'कंपनी का पैसा'],
+  'nav.profitPrices': ['Profit & prices', 'লাভ ও দাম', 'मुनाफ़ा और दाम'],
+  'tabs.overview': ['Overview', 'সারসংক্ষেপ', 'सारांश'],
   'nav.network': ['Network', 'নেটওয়ার্ক', 'नेटवर्क'],
   'nav.system': ['System', 'সিস্টেম', 'सिस्टम'],
 

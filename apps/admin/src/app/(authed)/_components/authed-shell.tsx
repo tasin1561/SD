@@ -59,6 +59,7 @@ import { useT } from '@/i18n/client';
 import { PrefsControl } from '@/components/prefs-control';
 import { canSeePath } from '@/lib/page-access';
 import { PermissionBoundary } from './permission-boundary';
+import { SectionTabs, type SectionTab } from './section-tabs';
 import { LiveSupportSessions } from './live-support-sessions';
 import { OrderOmnisearch } from './order-omnisearch';
 
@@ -95,6 +96,13 @@ export function AuthedShell({
     }
   }
 
+  // Ten small groups, not four big ones (owner, 2026-12-30: "too messy,
+  // too much"). Operations had grown to 25 links and Money to 16, so each
+  // is split by the job: today's inbox, orders, the call centre, the
+  // warehouse, stock; client money, company money, profit and prices.
+  // Every group collapses and remembers it, and the pages inside one
+  // group share a tab bar (`SectionTabs`).
+  //
   // Grouped rather than flat: the list crossed ~12 items when the R-phase
   // and Delhivery surfaces landed, and a flat list that long stops being
   // scannable — you read it linearly instead of jumping to the section
@@ -112,7 +120,7 @@ export function AuthedShell({
   // you are not allowed to do.
   const allGroups: NavGroup[] = [
     {
-      heading: t('nav.operations'),
+      heading: t('nav.today'),
       items: [
         { href: '/dashboard', label: t('nav.dashboard'), icon: <LayoutDashboard size={15} /> },
         {
@@ -120,6 +128,13 @@ export function AuthedShell({
           label: t('nav.needsAPerson'),
           icon: <ShieldAlert size={15} />,
         },
+        { href: '/nsa', label: t('nav.needsAttention'), icon: <AlertTriangle size={15} /> },
+        { href: '/tickets', label: t('nav.tickets'), icon: <LifeBuoy size={15} /> },
+      ],
+    },
+    {
+      heading: t('nav.groupOrders'),
+      items: [
         { href: '/orders', label: t('nav.orders'), icon: <Package size={15} /> },
         // 2026-12-23 owner: every client's order CSV uploads, original file included.
         {
@@ -142,22 +157,33 @@ export function AuthedShell({
           label: t('nav.manualPlacement'),
           icon: <PackageSearch size={15} />,
         },
-        { href: '/nsa', label: t('nav.needsAttention'), icon: <AlertTriangle size={15} /> },
+      ],
+    },
+    {
+      heading: t('nav.groupCallCentre'),
+      items: [
         { href: '/call-center', label: t('nav.callCentre'), icon: <Headphones size={15} /> },
         { href: '/call-center/queue', label: t('nav.callQueue'), icon: <PhoneCall size={15} /> },
-        {
-          href: '/reattempt-requests',
-          label: t('nav.reattemptRequests'),
-          icon: <PhoneForwarded size={15} />,
-        },
         {
           href: '/call-center/awaiting-confirmation',
           label: t('nav.awaitingConfirmation'),
           icon: <Hourglass size={15} />,
         },
+        {
+          href: '/reattempt-requests',
+          label: t('nav.reattemptRequests'),
+          icon: <PhoneForwarded size={15} />,
+        },
         { href: '/call-center/agents', label: t('nav.callAgents'), icon: <Users size={15} /> },
-        { href: '/warehouse', label: t('nav.warehouse'), icon: <Warehouse size={15} /> },
-        { href: '/tickets', label: t('nav.tickets'), icon: <LifeBuoy size={15} /> },
+      ],
+    },
+    {
+      heading: t('nav.groupWarehouse'),
+      items: [{ href: '/warehouse', label: t('nav.warehouse'), icon: <Warehouse size={15} /> }],
+    },
+    {
+      heading: t('nav.groupStock'),
+      items: [
         { href: '/holds', label: t('nav.heldStock'), icon: <Lock size={15} /> },
         {
           href: '/inventory/adjustments',
@@ -183,35 +209,45 @@ export function AuthedShell({
       ],
     },
     {
-      heading: t('nav.money'),
+      heading: t('nav.clientMoney'),
       items: [
         { href: '/seller-wallets', label: t('nav.clientWallets'), icon: <Wallet size={15} /> },
-        { href: '/settlements', label: t('nav.settlements'), icon: <Banknote size={15} /> },
+        { href: '/topups', label: t('nav.topUps'), icon: <Wallet size={15} /> },
         { href: '/withdrawals', label: t('nav.withdrawals'), icon: <Wallet size={15} /> },
         {
           href: '/wallet-transfers',
           label: t('nav.walletTransfers'),
           icon: <ArrowLeftRight size={15} />,
         },
-        { href: '/topups', label: t('nav.topUps'), icon: <Wallet size={15} /> },
+        { href: '/settlements', label: t('nav.settlements'), icon: <Banknote size={15} /> },
         {
           href: '/reseller-store-wallets',
           label: t('nav.memberStoreWallets'),
           icon: <Wallet size={15} />,
         },
+      ],
+    },
+    {
+      heading: t('nav.companyMoney'),
+      items: [
         { href: '/treasury', label: t('nav.treasury'), icon: <Vault size={15} /> },
+        { href: '/bank-accounts', label: t('nav.bankAccounts'), icon: <Landmark size={15} /> },
+        { href: '/remittances', label: t('nav.remittances'), icon: <Send size={15} /> },
+        { href: '/bank-changes', label: t('nav.bankChanges'), icon: <Landmark size={15} /> },
         { href: '/courier-wallet', label: t('nav.courierWallets'), icon: <Wallet size={15} /> },
+        { href: '/expenses', label: t('nav.expenses'), icon: <ReceiptText size={15} /> },
+        { href: '/liabilities', label: t('nav.whatWeOwe'), icon: <Scale size={15} /> },
+      ],
+    },
+    {
+      heading: t('nav.profitPrices'),
+      items: [
         { href: '/pnl', label: t('nav.profitLoss'), icon: <TrendingUp size={15} /> },
         {
           href: '/pnl/carry-forward',
           label: t('nav.carryForward'),
           icon: <TrendingUp size={15} />,
         },
-        { href: '/expenses', label: t('nav.expenses'), icon: <ReceiptText size={15} /> },
-        { href: '/liabilities', label: t('nav.whatWeOwe'), icon: <Scale size={15} /> },
-        { href: '/bank-accounts', label: t('nav.bankAccounts'), icon: <Landmark size={15} /> },
-        { href: '/remittances', label: t('nav.remittances'), icon: <Send size={15} /> },
-        { href: '/bank-changes', label: t('nav.bankChanges'), icon: <Landmark size={15} /> },
         { href: '/freight', label: t('nav.inboundFreight'), icon: <Truck size={15} /> },
         { href: '/margin', label: t('nav.laneMargin'), icon: <BarChart3 size={15} /> },
         { href: '/pricing', label: t('nav.pricingPreview'), icon: <Receipt size={15} /> },
@@ -271,6 +307,28 @@ export function AuthedShell({
     },
   ];
 
+  // The warehouse sits behind ONE menu link (its hub), so its benches
+  // are listed here for the tab bar: one tap from Pack to Handover.
+  const warehouseTabs = [
+    {
+      heading: t('nav.groupWarehouse'),
+      tabs: (
+        [
+          { href: '/warehouse', label: t('tabs.overview') },
+          { href: '/warehouse/receive', label: t('warehousePage.receive') },
+          { href: '/warehouse/consignments', label: t('warehousePage.consignments') },
+          { href: '/warehouse/bins', label: t('warehousePage.bins') },
+          { href: '/warehouse/printing', label: t('warehousePage.printing') },
+          { href: '/warehouse/pack', label: t('warehousePage.pack') },
+          { href: '/warehouse/handover', label: t('warehousePage.handover') },
+          { href: '/warehouse/pickups', label: t('warehousePage.pickups') },
+          { href: '/warehouse/rto', label: t('ezWh.returns') },
+          { href: '/warehouse/holds', label: t('holds.title') },
+        ] satisfies SectionTab[]
+      ).filter((tab) => canSeePath(identity, tab.href)),
+    },
+  ];
+
   const navGroups: NavGroup[] = allGroups
     .map((g) => ({ ...g, items: g.items.filter((i) => canSeePath(identity, i.href)) }))
     .filter((g) => g.items.length > 0);
@@ -321,7 +379,10 @@ export function AuthedShell({
           signingOut={loggingOut}
           themeControl={<PrefsControl />}
         >
-          <PermissionBoundary permissions={identity.permissions}>{children}</PermissionBoundary>
+          <PermissionBoundary permissions={identity.permissions}>
+            <SectionTabs groups={navGroups} extra={warehouseTabs} />
+            {children}
+          </PermissionBoundary>
         </Shell>
         <AssistantWidget
           console="admin"

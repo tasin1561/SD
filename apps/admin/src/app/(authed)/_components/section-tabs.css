@@ -1,0 +1,54 @@
+/* Section tab bar — one row of pills, scrolls sideways on a phone. */
+.sec-tabs {
+  margin: 0 0 var(--sp-3);
+  border-bottom: 1px solid var(--line);
+}
+.sec-tabs__track {
+  display: flex;
+  gap: var(--sp-1);
+  padding: 2px 2px var(--sp-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.sec-tabs__track::-webkit-scrollbar {
+  display: none;
+}
+.sec-tabs__tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--sp-3);
+  border-radius: 999px;
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+.sec-tabs__tab:hover {
+  background: var(--accent-tint);
+  color: var(--fg-strong);
+}
+.sec-tabs__tab:active {
+  transform: scale(0.97);
+}
+.sec-tabs__tab:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+.sec-tabs__tab[data-active='1'] {
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+  box-shadow: var(--shadow-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sec-tabs__tab {
+    transition: none;
+  }
+}
