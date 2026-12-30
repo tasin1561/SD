@@ -130,6 +130,10 @@ export function NewAdjustmentPanel({
       const signed = type === 'DECREASE' ? -qtyNum : qtyNum;
       const result = await create.mutateAsync({
         sellerId: sellerId.trim(),
+        // The warehouse the shelf was picked from. Left out, the server
+        // assumes the default warehouse (Kolkata Main), so any Dhaka
+        // Intake stock was refused as "batch not found" (2026-12-30).
+        ...(pickWarehouseId !== '' ? { warehouseId: pickWarehouseId } : {}),
         type,
         reasonCode,
         ...(description.trim() ? { description: description.trim() } : {}),
