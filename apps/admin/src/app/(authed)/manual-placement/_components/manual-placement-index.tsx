@@ -17,6 +17,7 @@ import {
 } from '@/lib/api-hooks';
 import { ManualPlacementPanel } from '../../orders/_components/manual-placement-panel';
 import { InfoButton } from '@/components/easy/info-button';
+import { When } from '@/components/easy/when';
 import '@/components/easy/easy.css';
 import './manual-placement.css';
 import { useT } from '@/i18n/client';
@@ -104,6 +105,11 @@ function reasonLabel(
   }
 }
 
+/** An order 55 minutes old read "just now"; under an hour is said in minutes. */
+function waitedMinutes(iso: string): number {
+  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
+}
+
 function Row({ row }: { row: ManualPlacementQueueRow }): ReactElement {
   const t = useT();
 
@@ -144,10 +150,16 @@ function Row({ row }: { row: ManualPlacementQueueRow }): ReactElement {
       </Td>
       <Td>
         <AgeChip tone={waitTone(row.waitingHours)}>
-          {row.waitingHours < 1
-            ? t('manualPlacementManualPlacementIndex.justNow')
-            : t('easy.hours', { n: row.waitingHours })}
+          {row.waitingHours >= 1
+            ? t('easy.hours', { n: row.waitingHours })
+            : waitedMinutes(row.arrivedAt) < 1
+              ? t('manualPlacementManualPlacementIndex.justNow')
+              : t('manualPlacement.minutes', { n: waitedMinutes(row.arrivedAt) })}
         </AgeChip>
+        {/* The date and time it came here: "4h" alone made a person do the sum. */}
+        <span className="oo-sub sk-figure">
+          <When iso={row.arrivedAt} time />
+        </span>
       </Td>
       <Td>
         <ManualPlacementPanel

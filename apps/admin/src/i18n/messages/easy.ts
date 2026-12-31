@@ -158,6 +158,7 @@ export const easy = defineMessages({
   'ezHandover.dispatched': ['Dispatched', 'ডিসপ্যাচ হয়েছে', 'रवाना हुआ'],
 
   // ── Small shared labels ───────────────────────────────────────────────
+  'manualPlacement.minutes': ['{n} min', '{n} মিনিট', '{n} मिनट'],
   'easy.hours': ['{n}h', '{n} ঘণ্টা', '{n} घंटे'],
   'easy.cod': ['COD', 'সিওডি', 'सीओडी'],
   'easy.waitingCount': ['{n} waiting', '{n}টি অপেক্ষায়', '{n} प्रतीक्षा में'],
