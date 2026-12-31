@@ -724,6 +724,19 @@ describe('AwbGenerationService — courier failover (symmetric)', () => {
     const old = at(45);
     expect((await old.svc.generateForShipment(SHIP)).status).toBe('GENERATED');
     expect(old.generate.mock.calls[1]?.[0].courierCode).toBe('delhivery');
+    const alone = makeService({
+      shipment: shipmentRow({
+        courierCode: 'shiprocket',
+        createdAt: new Date(Date.now() - 45 * 60_000),
+      }),
+      dispatchByCourier: { shiprocket: refused, delhivery: REFUSED },
+      alternate: { courierCode: 'delhivery', courierAccountId: 'dl-acc-1' },
+    });
+    // Both said no: a rejection, which the job sends to manual placement.
+    expect(await alone.svc.generateForShipment(SHIP)).toMatchObject({
+      status: 'FAILED',
+      serviceable: false,
+    });
     const fresh = at(5);
     expect((await fresh.svc.generateForShipment(SHIP)).status).toBe('FAILED');
     expect(fresh.generate).toHaveBeenCalledTimes(1);

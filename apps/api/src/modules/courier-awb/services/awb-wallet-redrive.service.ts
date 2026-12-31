@@ -295,7 +295,7 @@ export class AwbWalletRedriveService {
           detail:
             `${l.shipment.courierCode ?? 'The courier'} would not give a waybill: "${why}". ` +
             `It is asked again every minute, then every five. Until it has a label it is on no picking sheet; ` +
-            `choose another courier on the order if it has to go today.`,
+            `if they keep refusing for half an hour, the other courier is tried and then it goes to Manual placement by itself.`,
           metadata: { orderId: l.orderId, courierCode: l.shipment.courierCode, reason: why },
         });
       } catch (err) {

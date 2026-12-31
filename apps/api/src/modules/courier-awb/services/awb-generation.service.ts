@@ -515,15 +515,26 @@ export class AwbGenerationService {
     // `walletFallbackMinutes` is offered to the alternate courier exactly
     // like a refusal. Younger parcels still wait: a top-up within the
     // window books them where they were meant to go.
+    const waitedOut = async (): Promise<boolean> => this.walletFallbackDue(shipment.createdAt);
     const walletStarved =
       !dispatched.ok &&
       dispatched.serviceable &&
-      // The same for a waybill they keep answering "no" to without calling
-      // the parcel unserviceable (owner, 2026-12-31: SD-2026-26-002773 was
-      // asked for 34 times and never offered to anybody else).
-      (isWalletEmpty(dispatched.errorMessage) ||
-        (dispatched.errorMessage ?? '').startsWith(SHIPROCKET_NOT_ASSIGNED)) &&
-      (await this.walletFallbackDue(shipment.createdAt));
+      isWalletEmpty(dispatched.errorMessage) &&
+      (await waitedOut());
+    // A waybill they keep answering "no" to, without calling the parcel
+    // unserviceable, IS a rejection once it has waited this long (owner,
+    // 2026-12-31: "if shiprocket rejects then it will go for manual
+    // placement"; SD-2026-26-002773 was asked for 43 times instead). So it
+    // gets what every rejection gets: the other courier, else a person. An
+    // empty wallet does not: that parcel is wanted, and a top-up books it.
+    if (
+      !dispatched.ok &&
+      dispatched.serviceable &&
+      (dispatched.errorMessage ?? '').startsWith(SHIPROCKET_NOT_ASSIGNED) &&
+      (await waitedOut())
+    ) {
+      dispatched = { ...dispatched, serviceable: false };
+    }
     if (
       !dispatched.ok &&
       (!dispatched.serviceable || walletStarved) &&

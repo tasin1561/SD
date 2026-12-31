@@ -268,14 +268,17 @@ export class ShiprocketClientService {
       if (assigned.awb_assign_status !== 1 || typeof awb !== 'string' || awb === '') {
         const said = assignRefusal(assigned);
         const message = walletNamed(said);
+        // Still invalid after the plain form: a rejection, and asking again
+        // cannot change it. The other courier, then a person (CUR-2b).
+        const failure = INVALID_ADDRESS.test(said) ? 'NON_SERVICEABLE' : this.classify(message);
         return {
           ok: false,
-          failure: this.classify(message),
-          // Named, because it is an ANSWER and not a wobble: a parcel
-          // still refused this way after a while goes to the alternate
-          // courier (AwbGenerationService), which a timeout never does.
+          failure,
+          // Named, because it is an ANSWER and not a wobble: a parcel still
+          // refused this way after a while is treated as rejected
+          // (AwbGenerationService), which a timeout never is.
           message:
-            message === said && this.classify(message) === 'TRANSIENT'
+            message === said && failure === 'TRANSIENT'
               ? `${SHIPROCKET_NOT_ASSIGNED}: ${said}`
               : message,
         };

@@ -258,7 +258,7 @@ describe('ShiprocketClientService.generateAwb — two calls, one waybill', () =>
     expect((r as { message: string }).message).toContain(expected);
   });
 
-  it('an "invalid address" is sent again plainly, once', async () => {
+  it('an "invalid address" is sent again plainly, once, and then it is a rejection', async () => {
     const sut = makeSut({
       responses: {
         'orders/create/adhoc': OK_CREATE,
@@ -277,7 +277,7 @@ describe('ShiprocketClientService.generateAwb — two calls, one waybill', () =>
       'assign/awb',
     ]);
     expect(sut.calls[2]?.body).toMatchObject({ order_id: '8811', shipping_pincode: '560001' });
-    expect(r).toMatchObject({ ok: false, failure: 'TRANSIENT' });
+    expect(r).toMatchObject({ ok: false, failure: 'NON_SERVICEABLE' });
   });
 
   it('treats an unrecognised refusal as TRANSIENT, not permanent', async () => {
