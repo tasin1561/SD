@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { NdrRequestStatus } from '@skydrop/db';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import {
   NDR_FINAL_STATUSES,
@@ -14,6 +15,11 @@ export interface NdrWatchRow {
   readonly orderId: string | null;
   readonly orderNumber: string | null;
   readonly recipientName: string | null;
+  /** To ring from the row. The order page shows it to the same readers. */
+  readonly recipientPhone: string | null;
+  /** The newest re-attempt asked of the courier for this parcel, if any. */
+  readonly retryAskedAt: Date | null;
+  readonly retryStatus: NdrRequestStatus | null;
   readonly conditions: readonly NdrAlertCondition[];
   readonly attemptsFailed: number | null;
   readonly attemptsMax: number | null;
@@ -86,13 +92,29 @@ export class NdrWatchService {
         shipmentNumber: true,
         awbNumber: true,
         orderShipments: {
-          select: { order: { select: { id: true, orderNumber: true, recipientName: true } } },
+          select: {
+            order: {
+              select: {
+                id: true,
+                orderNumber: true,
+                recipientName: true,
+                recipientPhoneE164: true,
+              },
+            },
+          },
           orderBy: { shipmentSequence: 'asc' },
           take: 1,
         },
       },
     });
     const byId = new Map(ships.map((s) => [s.id, s]));
+    const asked = await this.prisma.client.ndrActionRequest.findMany({
+      where: { shipmentId: { in: ships.map((s) => s.id) }, action: 'RE-ATTEMPT' },
+      orderBy: [{ shipmentId: 'asc' }, { submittedAt: 'desc' }],
+      distinct: ['shipmentId'],
+      select: { shipmentId: true, submittedAt: true, status: true },
+    });
+    const askedOf = new Map(asked.map((a) => [a.shipmentId, a]));
 
     const out: NdrWatchRow[] = [];
     for (const { s, conditions } of running) {
@@ -106,6 +128,9 @@ export class NdrWatchService {
         orderId: order?.id ?? null,
         orderNumber: order?.orderNumber ?? null,
         recipientName: order?.recipientName ?? null,
+        recipientPhone: order?.recipientPhoneE164 ?? null,
+        retryAskedAt: askedOf.get(ship.id)?.submittedAt ?? null,
+        retryStatus: askedOf.get(ship.id)?.status ?? null,
         conditions,
         attemptsFailed: s.attemptsFailed,
         attemptsMax: s.attemptsMax,

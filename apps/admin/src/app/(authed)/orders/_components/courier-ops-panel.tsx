@@ -44,7 +44,7 @@ const MIN_CANCEL_REASON = 10;
  * the app `Dialog` rather than let a click through that the old dialog
  * refused.
  */
-function ReasonConfirm({
+export function ReasonConfirm({
   open,
   onOpenChange,
   title,
@@ -621,7 +621,7 @@ function VoidedWaybill({
   );
 }
 
-function EditRecipientModal({
+export function EditRecipientModal({
   shipmentId,
   open,
   onOpenChange,

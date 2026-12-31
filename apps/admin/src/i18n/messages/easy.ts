@@ -190,6 +190,71 @@ export const easy = defineMessages({
     'Delhivery-তে সুযোগ শেষ হয়ে আসছে',
     'Delhivery पर मौके खत्म हो रहे हैं',
   ],
+  'ndrAct.whatToDo': ['What to do', 'কী করবেন', 'क्या करें'],
+  'ndrAct.adviceUnavailable': [
+    'Call the customer, agree a time, then ask for another try.',
+    'গ্রাহককে কল করে সময় ঠিক করুন, তারপর আবার চেষ্টা করতে বলুন।',
+    'ग्राहक को कॉल करके समय तय करें, फिर दोबारा कोशिश के लिए कहें।',
+  ],
+  'ndrAct.adviceRefused': [
+    'Call the customer. If they still want it, try again. If not, send it back.',
+    'গ্রাহককে কল করুন। চাইলে আবার চেষ্টা করুন, না চাইলে ফেরত আনুন।',
+    'ग्राहक को कॉल करें। अगर चाहिए तो दोबारा कोशिश करें, नहीं तो वापस मँगाएँ।',
+  ],
+  'ndrAct.adviceAddress': [
+    'Call the customer, correct the address, then ask for another try.',
+    'গ্রাহককে কল করে ঠিকানা ঠিক করুন, তারপর আবার চেষ্টা করতে বলুন।',
+    'ग्राहक को कॉल करके पता ठीक करें, फिर दोबारा कोशिश के लिए कहें।',
+  ],
+  'ndrAct.adviceNoTries': [
+    'All tries are used. Call the customer; if they want it, open the order and raise a ticket today.',
+    'সব চেষ্টা শেষ। গ্রাহককে কল করুন; তিনি চাইলে আজই অর্ডার খুলে টিকিট করুন।',
+    'सभी कोशिशें हो चुकीं। ग्राहक को कॉल करें; उन्हें चाहिए तो आज ही ऑर्डर खोलकर टिकट बनाएँ।',
+  ],
+  'ndrAct.callAria': ['Call {name}', '{name}-কে কল করুন', '{name} को कॉल करें'],
+  'ndrAct.tryAgain': ['Try delivery again', 'আবার ডেলিভারি চেষ্টা', 'दोबारा डिलीवरी कराएँ'],
+  'ndrAct.tryAgainTitle': [
+    'Ask the courier to deliver again?',
+    'কুরিয়ারকে আবার ডেলিভারি করতে বলবেন?',
+    'कूरियर से दोबारा डिलीवरी के लिए कहें?',
+  ],
+  'ndrAct.tryAgainText': [
+    'Call the customer first, so somebody is home. The courier confirms later. Delhivery takes these best after 9 PM India time and refuses once its tries are used up.',
+    'আগে গ্রাহককে কল করুন, যাতে কেউ বাড়িতে থাকেন। কুরিয়ার পরে নিশ্চিত করবে। Delhivery ভারতের রাত 9টার পর এগুলো ভালো নেয়, আর চেষ্টা শেষ হলে নেয় না।',
+    'पहले ग्राहक को कॉल करें, ताकि घर पर कोई हो। कूरियर बाद में पुष्टि करेगा। Delhivery इन्हें भारत के रात 9 बजे के बाद बेहतर लेता है, और कोशिशें खत्म होने पर मना कर देता है।',
+  ],
+  'ndrAct.retrySent': [
+    'Sent. The courier confirms later.',
+    'পাঠানো হয়েছে। কুরিয়ার পরে নিশ্চিত করবে।',
+    'भेज दिया गया। कूरियर बाद में पुष्टि करेगा।',
+  ],
+  'ndrAct.retryAsked': [
+    'Another try asked:',
+    'আবার চেষ্টা চাওয়া হয়েছে:',
+    'दोबारा कोशिश माँगी गई:',
+  ],
+  'ndrAct.retryFailed': [
+    'The courier did not accept the last ask:',
+    'কুরিয়ার শেষ অনুরোধ নেয়নি:',
+    'कूरियर ने पिछला अनुरोध नहीं माना:',
+  ],
+  'ndrAct.fix': ['Fix address or phone', 'ঠিকানা বা ফোন ঠিক করুন', 'पता या फ़ोन ठीक करें'],
+  'ndrAct.sendBack': ['Send it back', 'ফেরত আনুন', 'वापस मँगाएँ'],
+  'ndrAct.sendBackTitle': [
+    'Bring this parcel back?',
+    'এই পার্সেল ফেরত আনবেন?',
+    'यह पार्सल वापस मँगाएँ?',
+  ],
+  'ndrAct.sendBackText': [
+    'The courier stops trying and returns it to the warehouse. The client pays the return fee. Do this only when the customer does not want it.',
+    'কুরিয়ার আর চেষ্টা করবে না, পার্সেল গুদামে ফেরত আসবে। ক্লায়েন্টের রিটার্ন ফি লাগবে। গ্রাহক না চাইলে তবেই করুন।',
+    'कूरियर कोशिश बंद करके इसे गोदाम लौटा देगा। क्लाइंट को रिटर्न शुल्क लगेगा। तभी करें जब ग्राहक को यह नहीं चाहिए।',
+  ],
+  'ndrAct.backSent': [
+    'Asked. It comes back once the courier scans it.',
+    'বলা হয়েছে। কুরিয়ার স্ক্যান করলে ফেরত আসবে।',
+    'कह दिया गया। कूरियर के स्कैन के बाद यह लौटेगा।',
+  ],
   'ezDelivery.ndrInfo': [
     "Parcels on Delhivery's NDR panel with the last delivery attempt left, or the NDR deadline today or tomorrow. Act on them before the parcel goes back: call the customer, or approve a re-attempt in the list below.\n\nRead from Delhivery's panel, so it is as fresh as the last read shown on each row. Nothing here changes the parcel.",
     'Delhivery-র NDR প্যানেলে যে পার্সেলগুলোর শেষ ডেলিভারি চেষ্টা বাকি, বা NDR-এর শেষ সময় আজ বা কাল। পার্সেল ফেরত যাওয়ার আগে ব্যবস্থা নিন: গ্রাহককে কল করুন, বা নিচের তালিকায় আবার চেষ্টার অনুমোদন দিন।\n\nDelhivery-র প্যানেল থেকে পড়া, তাই প্রতিটি সারিতে দেখানো শেষ পড়ার সময় পর্যন্ত হালনাগাদ। এখানে কিছুই পার্সেল বদলায় না।',

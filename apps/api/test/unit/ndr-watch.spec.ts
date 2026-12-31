@@ -21,22 +21,48 @@ const ship = (id: string, n: number) => ({
   id,
   shipmentNumber: `SH-${n}`,
   awbNumber: `AWB${n}`,
-  orderShipments: [{ order: { id: `o${n}`, orderNumber: `SD-${n}`, recipientName: `R${n}` } }],
+  orderShipments: [
+    {
+      order: {
+        id: `o${n}`,
+        orderNumber: `SD-${n}`,
+        recipientName: `R${n}`,
+        recipientPhoneE164: `+91${n}`,
+      },
+    },
+  ],
 });
 
-function make(snaps: unknown[], ships: unknown[]) {
+function make(snaps: unknown[], ships: unknown[], asked: unknown[] = []) {
   const findSnaps = jest.fn(async () => snaps);
   const findShips = jest.fn(async () => ships);
   const prisma = {
     client: {
       courierNdrPanelSnapshot: { findMany: findSnaps },
       shipment: { findMany: findShips },
+      ndrActionRequest: { findMany: jest.fn(async () => asked) },
     },
   };
   return { svc: new NdrWatchService(prisma as never), findSnaps, findShips };
 }
 
 describe('NdrWatchService.list', () => {
+  it('carries the phone to ring and the last re-attempt asked for', async () => {
+    const at = new Date('2026-12-01T10:00:00.000Z');
+    const { svc } = make(
+      [snap('a', { attemptsFailed: 2 }), snap('c', { deadlineDays: 0 })],
+      [ship('a', 1), ship('c', 3)],
+      [{ shipmentId: 'a', submittedAt: at, status: 'SUBMITTED' }],
+    );
+    const rows = await svc.list(NOW);
+    expect(rows.find((r) => r.shipmentId === 'a')).toMatchObject({
+      recipientPhone: '+911',
+      retryAskedAt: at,
+      retryStatus: 'SUBMITTED',
+    });
+    expect(rows.find((r) => r.shipmentId === 'c')).toMatchObject({ retryAskedAt: null });
+  });
+
   it('returns only parcels running out, with the facts and the order, most urgent first', async () => {
     const { svc, findShips } = make(
       [

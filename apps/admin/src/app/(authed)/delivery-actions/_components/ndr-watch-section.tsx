@@ -14,14 +14,18 @@ import { InfoButton } from '@/components/easy/info-button';
 import { useLocale, useT } from '@/i18n/client';
 import { formatDateTime } from '@/i18n/format';
 import type { MessageKey } from '@/i18n/catalog';
+import { NdrRowActions } from './ndr-row-actions';
 import { AgeChip, OoSection, elapsedSince } from '../../orders/_components/order-ops-parts';
 
 /**
  * The parcels running out on Delhivery's NDR panel, on Failed deliveries
  * (2026-12-01, owner: "delivery NDR should be shown on Failed deliveries,
- * not here" — they used to be 73 system issues). Read only: the people
+ * not here" — they used to be 73 system issues). The people
  * deciding failed deliveries see which parcels are about to go back, and
  * the queue below carries the same facts on its own rows.
+ *
+ * Each row can be worked where it stands since 2026-12-31 (owner: "what
+ * action my admins will take here?") — see `NdrRowActions`.
  */
 export function NdrWatchSection({
   query,
@@ -71,6 +75,7 @@ export function NdrWatchSection({
               <Th>{t('ezDelivery.ndrColParcel')}</Th>
               <Th>{t('ezDelivery.ndrColState')}</Th>
               <Th>{t('ezDelivery.ndrColReason')}</Th>
+              <Th>{t('ndrAct.whatToDo')}</Th>
             </Tr>
           </THead>
           <TBody>
@@ -103,6 +108,9 @@ export function NdrWatchSection({
                   </div>
                 </Td>
                 <Td className="oo-muted oo-clip">{r.reasonText ?? '—'}</Td>
+                <Td>
+                  <NdrRowActions row={r} />
+                </Td>
               </Tr>
             ))}
           </TBody>

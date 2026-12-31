@@ -5,7 +5,7 @@
  * of a parcel that is in it.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
@@ -13,6 +13,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/delivery-actions',
 }));
 
+import { ToastProvider } from '@skydrop/ui/app/toast';
 import { DeliveryActionsIndex } from '@/app/(authed)/delivery-actions/_components/delivery-actions-index';
 import { makeStaff, renderWithProviders } from './helpers';
 
@@ -29,6 +30,9 @@ const ndrRow = (n: number, over: Record<string, unknown> = {}) => ({
   orderId: `0192f3a0-0000-7000-8000-00000000000${n}`,
   orderNumber: `SD-${n}`,
   recipientName: `Ravi ${n}`,
+  recipientPhone: `+91987654321${n}`,
+  retryAskedAt: null,
+  retryStatus: null,
   conditions: ['last-attempt'],
   attemptsFailed: 2,
   attemptsMax: 3,
@@ -61,10 +65,15 @@ function render(ndr: unknown[], queue: unknown[] = [queueRow]) {
     if (url.includes('/api/admin/delivery-actions')) return json(queue);
     return json({});
   });
-  renderWithProviders(<DeliveryActionsIndex />, {
-    identity: makeStaff(['OPS'], ['orders.view', 'courier.ops.write']),
-    fetchImpl,
-  });
+  renderWithProviders(
+    <ToastProvider>
+      <DeliveryActionsIndex />
+    </ToastProvider>,
+    {
+      identity: makeStaff(['OPS'], ['orders.view', 'courier.ops.write']),
+      fetchImpl,
+    },
+  );
   return fetchImpl;
 }
 
@@ -93,5 +102,37 @@ describe('Failed deliveries — running out on Delhivery', () => {
     const f = render([], []);
     expect(await screen.findByText('Nothing is running out on Delhivery.')).toBeTruthy();
     expect(f.mock.calls.some((c) => String(c[0]).includes('/ndr-watch'))).toBe(true);
+  });
+});
+
+describe('Failed deliveries — acting on the row', () => {
+  it('rings the customer, and asks for another try only after a confirm', async () => {
+    const fetchImpl = render([ndrRow(1)], []);
+    const table = await screen.findByRole('table', { name: 'Running out on Delhivery' });
+    expect(within(table).getByRole('link', { name: 'Call Ravi 1' }).getAttribute('href')).toBe(
+      'tel:+919876543211',
+    );
+    fireEvent.click(within(table).getByRole('button', { name: 'Try delivery again' }));
+    const sent = (): string[] =>
+      fetchImpl.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('ndr-action'));
+    expect(sent()).toEqual([]);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Try delivery again' }));
+    await waitFor(() =>
+      expect(sent()).toEqual([expect.stringContaining('/shipments/s1/ndr-action')]),
+    );
+  });
+
+  it('says what fits the reason, and when a try was already asked for', async () => {
+    render(
+      [
+        ndrRow(1, { reasonText: 'Consignee refused to accept/order cancelled' }),
+        ndrRow(2, { attemptsFailed: 3, retryAskedAt: '2026-12-31T10:00:00.000Z' }),
+      ],
+      [],
+    );
+    expect(await screen.findByText(/If not, send it back/)).toBeTruthy();
+    expect(screen.getByText(/All tries are used/)).toBeTruthy();
+    expect(screen.getByText(/Another try asked:/)).toBeTruthy();
   });
 });

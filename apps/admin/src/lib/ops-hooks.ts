@@ -2223,7 +2223,10 @@ export function useNdrAction(): UseMutationResult<
         method: 'POST',
         body: { action },
       }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['courier-ops', 'ndr-readiness'] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['courier-ops', 'ndr-readiness'] });
+      void qc.invalidateQueries({ queryKey: ['admin-ndr-watch'] });
+    },
   });
 }
 
@@ -3366,6 +3369,9 @@ export interface NdrWatchView {
   readonly orderId: string | null;
   readonly orderNumber: string | null;
   readonly recipientName: string | null;
+  readonly recipientPhone: string | null;
+  readonly retryAskedAt: string | null;
+  readonly retryStatus: string | null;
   readonly conditions: readonly ('last-attempt' | 'deadline')[];
   readonly attemptsFailed: number | null;
   readonly attemptsMax: number | null;

@@ -1,0 +1,54 @@
+.ndr-act {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 15rem;
+}
+.ndr-act__advice {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+.ndr-act__asked {
+  margin: 0;
+  color: var(--green-on-tint, var(--fg-muted));
+  font-size: var(--fs-xs);
+}
+.ndr-act__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.ndr-act__call {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 2rem;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+}
+.ndr-act__call:hover {
+  border-color: var(--accent);
+}
+.ndr-act__call:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 40rem) {
+  .ndr-act {
+    min-width: 0;
+  }
+  .ndr-act__call,
+  .ndr-act__buttons > .sk-btn {
+    flex: 1 1 45%;
+    justify-content: center;
+    min-height: 44px;
+  }
+}
