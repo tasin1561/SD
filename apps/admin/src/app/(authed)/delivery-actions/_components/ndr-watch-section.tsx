@@ -75,7 +75,20 @@ export function NdrWatchSection({
               <Th>{t('ezDelivery.ndrColParcel')}</Th>
               <Th>{t('ezDelivery.ndrColState')}</Th>
               <Th>{t('ezDelivery.ndrColReason')}</Th>
-              <Th>{t('ndrAct.whatToDo')}</Th>
+              <Th>
+                <span className="ez-titled">
+                  {t('ndrAct.whatToDo')}
+                  <InfoButton
+                    title={t('ndrAct.guideTitle')}
+                    facts={[
+                      { label: t('ndrAct.guidePhone'), value: t('ndrAct.guidePhoneText') },
+                      { label: t('ndrAct.tryAgain'), value: t('ndrAct.guideTryText') },
+                      { label: t('ndrAct.fix'), value: t('ndrAct.guideFixText') },
+                      { label: t('ndrAct.sendBack'), value: t('ndrAct.guideBackText') },
+                    ]}
+                  />
+                </span>
+              </Th>
             </Tr>
           </THead>
           <TBody>

@@ -191,6 +191,33 @@ export const easy = defineMessages({
     'Delhivery पर मौके खत्म हो रहे हैं',
   ],
   'ndrAct.whatToDo': ['What to do', 'কী করবেন', 'क्या करें'],
+  'ndrAct.guideTitle': ['What each button does', 'কোন বাটন কী করে', 'कौन सा बटन क्या करता है'],
+  'ndrAct.guidePhone': ['The phone number', 'ফোন নম্বর', 'फ़ोन नंबर'],
+  'ndrAct.guidePhoneText': [
+    'Opens a call to the customer on this device. Nothing is sent to the courier. Always do this first.',
+    'এই ডিভাইস থেকে গ্রাহককে কল করে। কুরিয়ারের কাছে কিছু যায় না। সবসময় আগে এটি করুন।',
+    'इस डिवाइस से ग्राहक को कॉल करता है। कूरियर को कुछ नहीं जाता। हमेशा पहले यही करें।',
+  ],
+  'ndrAct.guideTryText': [
+    'Asks the courier to bring the parcel to the customer once more. Works after the 1st or 2nd failed try; after the 3rd, Delhivery refuses. Best sent after 9 PM India time.',
+    'কুরিয়ারকে আরেকবার গ্রাহকের কাছে পার্সেল নিতে বলে। 1ম বা 2য় ব্যর্থ চেষ্টার পর কাজ করে; 3য়টির পর Delhivery নেয় না। ভারতের রাত 9টার পর পাঠানো ভালো।',
+    'कूरियर से पार्सल एक बार और ग्राहक तक ले जाने को कहता है। पहली या दूसरी असफल कोशिश के बाद काम करता है; तीसरी के बाद Delhivery मना कर देता है। भारत के रात 9 बजे के बाद भेजना बेहतर है।',
+  ],
+  'ndrAct.guideFixText': [
+    'Sends the corrected name, phone or address to the courier. It does not ask for another try, so press Try delivery again after it. Our own order keeps the old address.',
+    'সঠিক নাম, ফোন বা ঠিকানা কুরিয়ারকে পাঠায়। এতে আবার চেষ্টা চাওয়া হয় না, তাই এরপর "আবার ডেলিভারি চেষ্টা" চাপুন। আমাদের অর্ডারে পুরনো ঠিকানাই থাকে।',
+    'सही नाम, फ़ोन या पता कूरियर को भेजता है। इससे दोबारा कोशिश नहीं माँगी जाती, इसलिए इसके बाद "दोबारा डिलीवरी कराएँ" दबाएँ। हमारे ऑर्डर में पुराना पता ही रहता है।',
+  ],
+  'ndrAct.guideBackText': [
+    'Tells the courier to stop and return the parcel to our warehouse. The client pays the return fee, and it is hard to undo. Only when the customer does not want it.',
+    'কুরিয়ারকে থামতে ও পার্সেল আমাদের গুদামে ফেরত দিতে বলে। ক্লায়েন্টের রিটার্ন ফি লাগে, আর এটি ফেরানো কঠিন। শুধু গ্রাহক না চাইলে।',
+    'कूरियर से रुकने और पार्सल हमारे गोदाम लौटाने को कहता है। क्लाइंट को रिटर्न शुल्क लगता है, और इसे पलटना मुश्किल है। सिर्फ़ तब जब ग्राहक को नहीं चाहिए।',
+  ],
+  'ndrAct.notAccepted': [
+    'The courier did not accept this.',
+    'কুরিয়ার এটি গ্রহণ করেনি।',
+    'कूरियर ने इसे स्वीकार नहीं किया।',
+  ],
   'ndrAct.adviceUnavailable': [
     'Call the customer, agree a time, then ask for another try.',
     'গ্রাহককে কল করে সময় ঠিক করুন, তারপর আবার চেষ্টা করতে বলুন।',

@@ -58,11 +58,13 @@ const queueRow = {
   shipment: { shipmentNumber: 'SH-1', awbNumber: '38061110000001' },
 };
 
-function render(ndr: unknown[], queue: unknown[] = [queueRow]) {
+function render(ndr: unknown[], queue: unknown[] = [queueRow], ok = true) {
   const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/delivery-actions/ndr-watch')) return json(ndr);
     if (url.includes('/api/admin/delivery-actions')) return json(queue);
+    if (url.includes('ndr-action'))
+      return json({ success: ok, message: ok ? null : 'Attempt count 3' });
     return json({});
   });
   renderWithProviders(
@@ -134,5 +136,21 @@ describe('Failed deliveries — acting on the row', () => {
     expect(await screen.findByText(/If not, send it back/)).toBeTruthy();
     expect(screen.getByText(/All tries are used/)).toBeTruthy();
     expect(screen.getByText(/Another try asked:/)).toBeTruthy();
+  });
+
+  it("shows a refusal in the courier's words, never as sent", async () => {
+    render([ndrRow(1)], [], false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try delivery again' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Try delivery again' }));
+    expect((await screen.findAllByText(/Attempt count 3/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Sent. The courier confirms later/)).toBeNull();
+  });
+
+  it('explains all four actions behind one info button', async () => {
+    render([ndrRow(1)], []);
+    fireEvent.click(await screen.findByRole('button', { name: /What each button does/ }));
+    for (const words of [/Opens a call/, /once more/, /corrected name/, /return the parcel/])
+      expect(screen.getByText(words)).toBeTruthy();
   });
 });

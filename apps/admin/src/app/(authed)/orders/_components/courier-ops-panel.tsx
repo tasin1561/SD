@@ -246,6 +246,8 @@ function CourierOpsBody({
     setNdrError(null);
     try {
       const r = await ndr.mutateAsync({ shipmentId, action: 'RE-ATTEMPT' });
+      // A refusal is a normal answer with `success: false`, not an error.
+      if (!r.success) throw new Error(r.message ?? t('ndrAct.notAccepted'));
       // Delhivery answers asynchronously — saying "re-attempt booked"
       // here would claim more than we know.
       toast.success(
@@ -261,7 +263,8 @@ function CourierOpsBody({
 
   async function doCancel(): Promise<void> {
     try {
-      await cancel.mutateAsync({ shipmentId, reason: cancelReason.trim() });
+      const r = await cancel.mutateAsync({ shipmentId, reason: cancelReason.trim() });
+      if (!r.success) throw new Error(r.message ?? t('ndrAct.notAccepted'));
       toast.success(t('ordersCourierOpsPanel.cancellationSentAParcelAlready'));
       setConfirmCancel(false);
       setCancelReason('');
@@ -643,12 +646,13 @@ export function EditRecipientModal({
   async function submit(): Promise<void> {
     setError(null);
     try {
-      await edit.mutateAsync({
+      const r = await edit.mutateAsync({
         shipmentId,
         ...(name.trim() === '' ? {} : { name: name.trim() }),
         ...(phone.trim() === '' ? {} : { phone: phone.trim() }),
         ...(address.trim() === '' ? {} : { address: address.trim() }),
       });
+      if (!r.success) throw new Error(r.message ?? t('ndrAct.notAccepted'));
       toast.success(t('ordersCourierOpsPanel.correctionSentToTheCourier'));
       setName('');
       setPhone('');

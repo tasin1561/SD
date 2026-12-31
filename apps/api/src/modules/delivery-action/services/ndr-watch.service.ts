@@ -108,13 +108,10 @@ export class NdrWatchService {
       },
     });
     const byId = new Map(ships.map((s) => [s.id, s]));
-    const asked = await this.prisma.client.ndrActionRequest.findMany({
-      where: { shipmentId: { in: ships.map((s) => s.id) }, action: 'RE-ATTEMPT' },
-      orderBy: [{ shipmentId: 'asc' }, { submittedAt: 'desc' }],
-      distinct: ['shipmentId'],
-      select: { shipmentId: true, submittedAt: true, status: true },
-    });
-    const askedOf = new Map(asked.map((a) => [a.shipmentId, a]));
+    const askedOf = await this.lastRetry(
+      ships.map((s) => s.id),
+      since,
+    );
 
     const out: NdrWatchRow[] = [];
     for (const { s, conditions } of running) {
@@ -146,5 +143,43 @@ export class NdrWatchService {
         (a.deadlineDays ?? 99) - (b.deadlineDays ?? 99) ||
         (b.attemptsFailed ?? 0) - (a.attemptsFailed ?? 0),
     );
+  }
+
+  /**
+   * The newest re-attempt per parcel, whoever asked. The nightly runner
+   * keeps a request row; a person's press is on the audit trail only, so
+   * both are read, and a press the courier did not accept does not count.
+   */
+  private async lastRetry(
+    shipmentIds: string[],
+    since: Date,
+  ): Promise<Map<string, { submittedAt: Date; status: NdrRequestStatus | null }>> {
+    const [auto, byHand] = await Promise.all([
+      this.prisma.client.ndrActionRequest.findMany({
+        where: { shipmentId: { in: shipmentIds }, action: 'RE-ATTEMPT' },
+        orderBy: { submittedAt: 'asc' },
+        select: { shipmentId: true, submittedAt: true, status: true },
+      }),
+      this.prisma.client.auditLog.findMany({
+        where: {
+          action: 'courier.shipment.ndr_action',
+          entityType: 'shipment',
+          entityId: { in: shipmentIds },
+          createdAt: { gte: since },
+        },
+        orderBy: { createdAt: 'asc' },
+        select: { entityId: true, createdAt: true, metadata: true },
+      }),
+    ]);
+    const out = new Map<string, { submittedAt: Date; status: NdrRequestStatus | null }>();
+    for (const a of auto) out.set(a.shipmentId, { submittedAt: a.submittedAt, status: a.status });
+    for (const h of byHand) {
+      const m = h.metadata as { success?: unknown; ndrAction?: unknown } | null;
+      if (h.entityId === null || m?.success !== true || m.ndrAction !== 'RE-ATTEMPT') continue;
+      const known = out.get(h.entityId);
+      if (known === undefined || known.submittedAt < h.createdAt)
+        out.set(h.entityId, { submittedAt: h.createdAt, status: null });
+    }
+    return out;
   }
 }

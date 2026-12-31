@@ -53,7 +53,9 @@ export function NdrRowActions({ row }: { readonly row: NdrWatchView }): ReactEle
     setError(null);
     try {
       const r = await retry.mutateAsync({ shipmentId: row.shipmentId, action: 'RE-ATTEMPT' });
-      toast.success(r.message ?? t('ndrAct.retrySent'));
+      // A refusal is a normal answer with `success: false`, not an error.
+      if (!r.success) throw new Error(r.message ?? t('ndrAct.notAccepted'));
+      toast.success(t('ndrAct.retrySent'));
     } catch (e) {
       setError(serverVerdict(e));
       throw e;
@@ -62,7 +64,8 @@ export function NdrRowActions({ row }: { readonly row: NdrWatchView }): ReactEle
 
   async function sendBack(): Promise<void> {
     try {
-      await cancel.mutateAsync({ shipmentId: row.shipmentId, reason: reason.trim() });
+      const r = await cancel.mutateAsync({ shipmentId: row.shipmentId, reason: reason.trim() });
+      if (!r.success) throw new Error(r.message ?? t('ndrAct.notAccepted'));
       toast.success(t('ndrAct.backSent'));
       setReason('');
     } catch (e) {

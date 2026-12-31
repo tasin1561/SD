@@ -33,7 +33,7 @@ const ship = (id: string, n: number) => ({
   ],
 });
 
-function make(snaps: unknown[], ships: unknown[], asked: unknown[] = []) {
+function make(snaps: unknown[], ships: unknown[], asked: unknown[] = [], byHand: unknown[] = []) {
   const findSnaps = jest.fn(async () => snaps);
   const findShips = jest.fn(async () => ships);
   const prisma = {
@@ -41,12 +41,31 @@ function make(snaps: unknown[], ships: unknown[], asked: unknown[] = []) {
       courierNdrPanelSnapshot: { findMany: findSnaps },
       shipment: { findMany: findShips },
       ndrActionRequest: { findMany: jest.fn(async () => asked) },
+      auditLog: { findMany: jest.fn(async () => byHand) },
     },
   };
   return { svc: new NdrWatchService(prisma as never), findSnaps, findShips };
 }
 
 describe('NdrWatchService.list', () => {
+  it('counts a retry a person asked for, but not one the courier refused', async () => {
+    const at = new Date('2026-12-01T11:00:00.000Z');
+    const press = (entityId: string, success: boolean) => ({
+      entityId,
+      createdAt: at,
+      metadata: { ndrAction: 'RE-ATTEMPT', success },
+    });
+    const { svc } = make(
+      [snap('a', { attemptsFailed: 2 }), snap('c', { deadlineDays: 0 })],
+      [ship('a', 1), ship('c', 3)],
+      [],
+      [press('a', true), press('c', false)],
+    );
+    const rows = await svc.list(NOW);
+    expect(rows.find((r) => r.shipmentId === 'a')?.retryAskedAt).toEqual(at);
+    expect(rows.find((r) => r.shipmentId === 'c')?.retryAskedAt).toBeNull();
+  });
+
   it('carries the phone to ring and the last re-attempt asked for', async () => {
     const at = new Date('2026-12-01T10:00:00.000Z');
     const { svc } = make(
