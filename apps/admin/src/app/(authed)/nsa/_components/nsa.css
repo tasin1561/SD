@@ -20,3 +20,63 @@
     min-height: 44px;
   }
 }
+
+/* What to do about one parcel: buttons wrap on a desk, fill the row on a phone. */
+.nsa-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 14rem;
+}
+.nsa-act__ticket {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 2rem;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+}
+.nsa-act__ticket:hover {
+  border-color: var(--accent);
+}
+.nsa-act__ticket:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.nsa-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.nsa-scans {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nsa-scans li {
+  display: grid;
+  padding-left: var(--sp-3);
+  border-left: 3px solid var(--line);
+}
+.nsa-scans li[data-newest] {
+  border-left-color: var(--accent);
+}
+@media (max-width: 40rem) {
+  .nsa-act {
+    min-width: 0;
+  }
+  .nsa-act > * {
+    flex: 1 1 45%;
+    justify-content: center;
+    min-height: 44px;
+  }
+}

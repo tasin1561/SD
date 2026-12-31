@@ -215,6 +215,11 @@ export const AdvisoryLock = {
    * at once would open two. Keyed on the shipment id.
    */
   FAKE_ATTEMPT_TICKET: 0x04644,
+  /**
+   * 'NQ' — asking the courier about ONE order still out past the evening
+   * cutoff. The same two-statement check as above. Keyed on the order id.
+   */
+  NSA_COURIER_TICKET: 0x04e51,
 } as const;
 
 /**

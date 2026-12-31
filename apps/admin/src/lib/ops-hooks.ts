@@ -3645,6 +3645,10 @@ export interface NsaOrderView {
   readonly outForDeliveryAt: string | null;
   readonly acknowledgedAt: string | null;
   readonly note: string | null;
+  /** The staff email of whoever took it. */
+  readonly acknowledgedBy: string | null;
+  /** The open ticket asking the courier about it, if any. */
+  readonly courierTicket: { readonly id: string; readonly number: string } | null;
 }
 
 export interface NsaSweepSummary {
@@ -3678,6 +3682,29 @@ export function useAcknowledgeNsa(): UseMutationResult<
         `/api/admin/nsa/${orderId}/acknowledge`,
         { method: 'POST', body: note === undefined ? {} : { note } },
       ),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin-nsa'] }),
+  });
+}
+
+export interface AskCourierResult {
+  readonly created: boolean;
+  readonly ticket: { readonly id: string; readonly number: string };
+  readonly handling: 'NONE' | 'AUTO' | 'MANUAL';
+}
+
+export function useAskCourierNsa(): UseMutationResult<
+  AskCourierResult,
+  Error,
+  { orderId: string; message: string }
+> {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderId, message }) =>
+      client.request<AskCourierResult>(`/api/admin/nsa/${orderId}/ask-courier`, {
+        method: 'POST',
+        body: { message },
+      }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin-nsa'] }),
   });
 }

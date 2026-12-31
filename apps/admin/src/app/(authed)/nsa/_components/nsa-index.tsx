@@ -22,9 +22,19 @@ import { serverVerdict } from '@/lib/server-verdict';
 import { AgeChip, Notice, OoSection } from '../../orders/_components/order-ops-parts';
 import { InfoButton } from '@/components/easy/info-button';
 import '@/components/easy/easy.css';
+import { NsaRowActions } from './nsa-row-actions';
 import './nsa.css';
 import { useLocale, useT } from '@/i18n/client';
 import { formatDateTime } from '@/i18n/format';
+
+/** What a chase usually ends in, one tap each; the box still takes anything. */
+const PICKS = [
+  'ezNsa.pickTomorrow',
+  'ezNsa.pickNoAnswer',
+  'ezNsa.pickArrived',
+  'ezNsa.pickCustomerWaits',
+  'ezNsa.pickCustomerNo',
+] as const;
 
 /**
  * OUR side of the NSA worklist.
@@ -155,7 +165,22 @@ export function NsaIndex(): ReactElement {
       ) : (
         <OoSection
           title={t('nsaNsaIndex.stuckParcels')}
-          note={t('nsaNsaIndex.toChase', { length: rows.length })}
+          // Not in the table header: phones hide the header row.
+          note={
+            <span className="ez-titled">
+              {t('nsaNsaIndex.toChase', { length: rows.length })} · {t('ndrAct.guideTitle')}
+              <InfoButton
+                title={t('ndrAct.guideTitle')}
+                facts={[
+                  { label: t('ndrAct.guidePhone'), value: t('ezNsa.guidePhone') },
+                  { label: t('ezNsa.latest'), value: t('ezNsa.guideLatest') },
+                  { label: t('ezNsa.ask'), value: t('ezNsa.guideAsk') },
+                  { label: t('nsaNsaIndex.iMOnIt'), value: t('ezNsa.guideTake') },
+                  { label: t('ezNsa.guideNext'), value: t('ezNsa.guideNextText') },
+                ]}
+              />
+            </span>
+          }
           flush
         >
           <Table caption={t('nsaNsaIndex.parcelsStillOutForDelivery')}>
@@ -181,7 +206,7 @@ export function NsaIndex(): ReactElement {
                     />
                   </span>
                 </Th>
-                <Th align="right" />
+                <Th>{t('ndrAct.whatToDo')}</Th>
               </Tr>
             </THead>
             <TBody>
@@ -247,26 +272,22 @@ export function NsaIndex(): ReactElement {
                     ) : (
                       <div>
                         <span className="oo-muted">{formatDateTime(r.acknowledgedAt, locale)}</span>
+                        {r.acknowledgedBy !== null && (
+                          <span className="oo-sub">{r.acknowledgedBy}</span>
+                        )}
                         {r.note !== null && <span className="oo-sub">{r.note}</span>}
                       </div>
                     )}
                   </Td>
-                  <Td align="right">
-                    {mayAct && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          setAcking(r);
-                          setNote(r.note ?? '');
-                          setError(null);
-                        }}
-                      >
-                        {r.acknowledgedAt === null
-                          ? t('nsaNsaIndex.iMOnIt')
-                          : t('nsaNsaIndex.updateNote')}
-                      </Button>
-                    )}
+                  <Td>
+                    <NsaRowActions
+                      row={r}
+                      onTake={() => {
+                        setAcking(r);
+                        setNote(r.note ?? '');
+                        setError(null);
+                      }}
+                    />
                   </Td>
                 </Tr>
               ))}
@@ -335,6 +356,19 @@ export function NsaIndex(): ReactElement {
           <Notice icon={<AlertTriangle size={16} />}>
             <p>{t('nsaNsaIndex.theParcelStaysOnThis')}</p>
           </Notice>
+          <div className="nsa-picks" role="group" aria-label={t('ezNsa.picks')}>
+            {PICKS.map((k) => (
+              <Button
+                key={k}
+                variant="secondary"
+                size="sm"
+                aria-pressed={note === t(k)}
+                onClick={() => setNote(t(k))}
+              >
+                {t(k)}
+              </Button>
+            ))}
+          </div>
           <TextArea
             label={t('nsaNsaIndex.whatYouFound')}
             hint={t('nsaNsaIndex.optionalWhatTheCourierSaid')}

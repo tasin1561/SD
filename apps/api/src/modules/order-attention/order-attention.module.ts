@@ -7,11 +7,14 @@ import { TrackingEventsModule } from '../tracking-events/tracking-events.module'
 import { OrderModule } from '../order/order.module';
 import { StaffJwtGuard } from '../../common/guards/staff-jwt.guard';
 import { SellerJwtGuard } from '../../common/guards/seller-jwt.guard';
+import { CourierEscalationModule } from '../courier-escalation/courier-escalation.module';
+import { TicketModule } from '../ticket/ticket.module';
 import { AdminNsaController } from './controllers/admin-nsa.controller';
 import { SellerNsaController } from './controllers/seller-nsa.controller';
 import { NsaSweepWorker } from './queue/nsa-sweep.worker';
 import { IssueAutoCloseWorker } from './queue/issue-auto-close.worker';
 import { IssueAutoCloseService } from './services/issue-auto-close.service';
+import { NsaCourierService } from './services/nsa-courier.service';
 import { OrderAttentionService } from './services/order-attention.service';
 import { SellerFailedAttemptsService } from './services/seller-failed-attempts.service';
 
@@ -45,10 +48,14 @@ import { SellerFailedAttemptsService } from './services/seller-failed-attempts.s
     // status is terminal (a cancelled order stops following its parcel
     // on purpose). Leaf module — nothing imports this one, so no cycle.
     OrderModule,
+    // "Ask the courier" on a stuck parcel: a ticket, then the courier desk.
+    TicketModule,
+    CourierEscalationModule,
   ],
   controllers: [AdminNsaController, SellerNsaController],
   providers: [
     OrderAttentionService,
+    NsaCourierService,
     SellerFailedAttemptsService,
     NsaSweepWorker,
     IssueAutoCloseService,

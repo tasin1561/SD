@@ -84,6 +84,8 @@ export class SellerIssueEscalationService implements OnModuleDestroy {
   escalate(input: {
     ticketId: string;
     sellerId: string;
+    /** Set when OUR staff wrote it (a stuck parcel), so the audit says so. */
+    staffId?: string;
     description: string | null;
   }): Promise<void> {
     // Registered before it is returned, so a caller that fires and
@@ -99,6 +101,8 @@ export class SellerIssueEscalationService implements OnModuleDestroy {
   private async escalateInner(input: {
     ticketId: string;
     sellerId: string;
+    /** Set when OUR staff wrote it (a stuck parcel), so the audit says so. */
+    staffId?: string;
     description: string | null;
   }): Promise<void> {
     try {
@@ -176,7 +180,9 @@ export class SellerIssueEscalationService implements OnModuleDestroy {
       await this.escalations.postReply({
         escalationId: escalation.id,
         body,
-        sellerId: input.sellerId,
+        ...(input.staffId === undefined
+          ? { sellerId: input.sellerId }
+          : { staffId: input.staffId }),
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

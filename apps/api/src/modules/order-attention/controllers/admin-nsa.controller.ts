@@ -9,12 +9,17 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { ParseUUIDPipe } from '@nestjs/common';
 import { CurrentStaff } from '../../../common/decorators/current-staff.decorator';
 import { StaffJwtGuard } from '../../../common/guards/staff-jwt.guard';
 import { RequirePermissions } from '../../../common/auth/require-permissions.decorator';
 import type { AuthenticatedStaff } from '../../../common/types/request';
+import {
+  NsaCourierService,
+  type AskCourierResult,
+  type StaffNsaOrderView,
+} from '../services/nsa-courier.service';
 import { OrderAttentionService } from '../services/order-attention.service';
 
 export class AcknowledgeNsaDto {
@@ -22,6 +27,14 @@ export class AcknowledgeNsaDto {
   @IsString()
   @MaxLength(2000)
   note?: string;
+}
+
+export class AskCourierDto {
+  /** 300 is what Delhivery's own ticket box takes; longer would be cut. */
+  @IsString()
+  @MinLength(10)
+  @MaxLength(300)
+  message!: string;
 }
 
 /**
@@ -38,7 +51,10 @@ export class AcknowledgeNsaDto {
 @Controller('admin/nsa')
 @UseGuards(StaffJwtGuard)
 export class AdminNsaController {
-  constructor(private readonly attention: OrderAttentionService) {}
+  constructor(
+    private readonly attention: OrderAttentionService,
+    private readonly courier: NsaCourierService,
+  ) {}
 
   @Get()
   @RequirePermissions('orders.view')
@@ -46,8 +62,23 @@ export class AdminNsaController {
     summary:
       'Orders still out for delivery past the evening cutoff, across every seller — worst first',
   })
-  list(): ReturnType<OrderAttentionService['list']> {
-    return this.attention.list();
+  list(): Promise<StaffNsaOrderView[]> {
+    return this.courier.list();
+  }
+
+  @Post(':orderId/ask-courier')
+  @RequirePermissions('courier.ops.write')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Open (once) a courier ticket asking where this parcel is, and record who asked. Moves no parcel.',
+  })
+  askCourier(
+    @Param('orderId', new ParseUUIDPipe({ version: '7' })) orderId: string,
+    @Body() body: AskCourierDto,
+    @CurrentStaff() staff: AuthenticatedStaff,
+  ): Promise<AskCourierResult> {
+    return this.courier.ask(orderId, staff.id, body.message.trim());
   }
 
   @Post(':orderId/acknowledge')
