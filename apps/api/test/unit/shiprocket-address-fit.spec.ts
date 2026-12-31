@@ -1,6 +1,7 @@
 import {
   SHIPROCKET_ADDRESS_MAX,
   fitShiprocketAddress,
+  plainShiprocketAddress,
 } from '../../src/modules/courier-shiprocket/services/shiprocket-address';
 
 /**
@@ -65,5 +66,34 @@ describe('fitShiprocketAddress', () => {
 
   it('a missing line 2 is an empty string', () => {
     expect(fitShiprocketAddress('House 1', null)).toEqual({ line1: 'House 1', line2: '' });
+  });
+});
+
+describe('an address refused as invalid', () => {
+  const real =
+    'Village/Area - Hijli Sharif, Hijli Road, Post Office - Nijkasba (Via Janka S.O.), Police Station - Khejuri, District - Purba Medinipur, State - West Bengal, Near By - Hijli Sharif Dargah,';
+
+  it('a landmark of only punctuation is not sent', () => {
+    expect(fitShiprocketAddress('12 MG Road', '.')).toEqual({ line1: '12 MG Road', line2: '' });
+    expect(fitShiprocketAddress('12 MG Road', 'মন্দির').line2).toBe('মন্দির');
+  });
+
+  it('is rewritten plainly over two lines, keeping every place name', () => {
+    const r = plainShiprocketAddress(real, '.');
+    const all = `${r.line1} ${r.line2}`;
+    for (const w of [
+      'Hijli Sharif',
+      'Hijli Road',
+      'Nijkasba',
+      'Janka',
+      'Khejuri',
+      'Purba Medinipur',
+      'Dargah',
+    ])
+      expect(all).toContain(w);
+    expect(all).not.toMatch(/[().]/);
+    expect(all).not.toContain('West Bengal');
+    expect(r.line1.length).toBeLessThanOrEqual(90);
+    expect(r.line2).not.toBe('');
   });
 });

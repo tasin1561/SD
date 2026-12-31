@@ -69,7 +69,9 @@ export function fitShiprocketAddress(
   max: number = SHIPROCKET_ADDRESS_MAX,
 ): { readonly line1: string; readonly line2: string } {
   let a = tidy(line1);
-  let b = tidy(line2 ?? '');
+  // A landmark box filled with "." or "-" says nothing, and a courier may
+  // read it as a broken address (SD-2026-26-002773).
+  let b = /[\p{L}\p{N}]/u.test(line2 ?? '') ? tidy(line2 ?? '') : '';
   if (total(a, b) <= max) return { line1: a, line2: b };
 
   if (b !== '' && a.toLowerCase().includes(b.toLowerCase())) b = '';
@@ -83,4 +85,40 @@ export function fitShiprocketAddress(
   if (total(a, b) <= max) return { line1: a, line2: b };
 
   return { line1: cut(a, max), line2: '' };
+}
+
+/** Longest first line sent when an address was refused as invalid. */
+const PLAIN_LINE_MAX = 90;
+
+/**
+ * The same address in the plainest form, for when a carrier behind
+ * Shiprocket calls it invalid: no brackets or symbols, short labels, no
+ * state (it travels in its own field), and shared over BOTH lines rather
+ * than one long line and an empty one. Every other word is kept.
+ */
+export function plainShiprocketAddress(
+  line1: string,
+  line2: string | null | undefined,
+): { readonly line1: string; readonly line2: string } {
+  const fitted = fitShiprocketAddress(line1, line2);
+  const plain = (v: string): string =>
+    tidy(
+      abbreviate(v.replace(/[^\p{L}\p{M}\p{N}\s,/]+|(?<!\d)\/|\/(?!\d)/gu, ' ')).replace(
+        /(^|,)\s*state\b[^,]*(?=,|$)/gi,
+        '$1',
+      ),
+    );
+  const words = [plain(fitted.line1), plain(fitted.line2)].filter((v) => v !== '').join(', ');
+  if (words.length <= PLAIN_LINE_MAX) {
+    // One short line: the last part moves down, so neither line is empty.
+    const at = words.lastIndexOf(', ');
+    return at > 0
+      ? { line1: words.slice(0, at), line2: words.slice(at + 2) }
+      : { line1: words, line2: '' };
+  }
+  const head = words.slice(0, PLAIN_LINE_MAX);
+  const comma = head.lastIndexOf(', ');
+  const at = comma > 0 ? comma : head.lastIndexOf(' ');
+  if (at <= 0) return { line1: head, line2: words.slice(PLAIN_LINE_MAX).trim() };
+  return { line1: words.slice(0, at), line2: tidy(words.slice(at + 1)) };
 }

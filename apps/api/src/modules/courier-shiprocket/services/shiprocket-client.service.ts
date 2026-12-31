@@ -1,4 +1,4 @@
-import { fitShiprocketAddress } from './shiprocket-address';
+import { fitShiprocketAddress, plainShiprocketAddress } from './shiprocket-address';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { ActorType } from '@skydrop/db';
@@ -71,6 +71,9 @@ export function assignRefusal(reply: unknown): string {
   if (said !== undefined) return said.trim();
   return `Shiprocket assigned no waybill. Its reply: ${JSON.stringify(reply ?? null).slice(0, 300)}`;
 }
+
+/** They dislike how the address is written, not where it is. */
+const INVALID_ADDRESS = /invalid[\w ]*address|address[\w ]*invalid/i;
 
 const NON_SERVICEABLE_HINTS = [
   'not serviceable',
@@ -239,16 +242,27 @@ export class ShiprocketClientService {
     if (!created.ok) return created;
 
     try {
-      const assigned = await this.http.request<ShiprocketAssignAwbResponse>({
-        method: 'POST',
-        path: '/v1/external/courier/assign/awb',
-        body:
-          courierCompanyId === undefined
-            ? { shipment_id: created.shipmentId }
-            : { shipment_id: created.shipmentId, courier_id: courierCompanyId },
-        actor: this.actor(),
-        courierAccountId,
-      });
+      const ask = (): Promise<ShiprocketAssignAwbResponse> =>
+        this.http.request<ShiprocketAssignAwbResponse>({
+          method: 'POST',
+          path: '/v1/external/courier/assign/awb',
+          body:
+            courierCompanyId === undefined
+              ? { shipment_id: created.shipmentId }
+              : { shipment_id: created.shipmentId, courier_id: courierCompanyId },
+          actor: this.actor(),
+          courierAccountId,
+        });
+      let assigned = await ask();
+      // "Invalid Customer Address" is about how it is WRITTEN: the same
+      // address in plain form is sent and asked about once more.
+      if (
+        assigned.awb_assign_status !== 1 &&
+        INVALID_ADDRESS.test(assignRefusal(assigned)) &&
+        (await this.sendPlainAddress(req, created.orderId, courierAccountId))
+      ) {
+        assigned = await ask();
+      }
 
       const awb = assigned.response?.data?.awb_code;
       if (assigned.awb_assign_status !== 1 || typeof awb !== 'string' || awb === '') {
@@ -281,6 +295,44 @@ export class ShiprocketClientService {
         'Shiprocket created the order but would not assign an AWB',
       );
       return { ok: false, failure: this.classify(message), message: walletNamed(message) };
+    }
+  }
+
+  /** Rewrites the delivery address on THEIR order, before a waybill. Never throws. */
+  private async sendPlainAddress(
+    req: ShiprocketAwbRequest,
+    courierOrderId: number,
+    courierAccountId: string,
+  ): Promise<boolean> {
+    const plain = plainShiprocketAddress(req.recipient.addressLine1, req.recipient.addressLine2);
+    try {
+      const r = await this.editShipment(
+        {
+          courierOrderId: String(courierOrderId),
+          current: {
+            name: req.recipient.name,
+            addressLine1: plain.line1,
+            addressLine2: plain.line2,
+            city: req.recipient.city,
+            stateProvince: req.recipient.state,
+            postalCode: req.recipient.pincode,
+            phoneE164: req.recipient.phoneE164,
+            email: req.recipient.email ?? null,
+          },
+        },
+        courierAccountId,
+      );
+      this.logger.log(
+        { orderNumber: req.orderNumber, ok: r.ok },
+        'Shiprocket: sent a plain address',
+      );
+      return r.ok;
+    } catch (err) {
+      this.logger.warn(
+        { orderNumber: req.orderNumber, err: err instanceof Error ? err.message : String(err) },
+        'Shiprocket: the plain address was not accepted',
+      );
+      return false;
     }
   }
 

@@ -258,6 +258,28 @@ describe('ShiprocketClientService.generateAwb — two calls, one waybill', () =>
     expect((r as { message: string }).message).toContain(expected);
   });
 
+  it('an "invalid address" is sent again plainly, once', async () => {
+    const sut = makeSut({
+      responses: {
+        'orders/create/adhoc': OK_CREATE,
+        'orders/address/update': {},
+        'courier/assign/awb': {
+          awb_assign_status: 0,
+          response: { data: { awb_assign_error: 'Invalid Customer Address' } },
+        },
+      },
+    });
+    const r = await sut.svc.generateAwb(REQ, 'acct-1');
+    expect(sut.calls.map((c) => c.path.split('/').slice(-2).join('/'))).toEqual([
+      'create/adhoc',
+      'assign/awb',
+      'address/update',
+      'assign/awb',
+    ]);
+    expect(sut.calls[2]?.body).toMatchObject({ order_id: '8811', shipping_pincode: '560001' });
+    expect(r).toMatchObject({ ok: false, failure: 'TRANSIENT' });
+  });
+
   it('treats an unrecognised refusal as TRANSIENT, not permanent', async () => {
     // Biased on purpose: retrying a parcel that could never ship wastes
     // a job; superseding one that would have shipped costs an operator
