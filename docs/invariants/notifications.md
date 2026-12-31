@@ -96,3 +96,13 @@ When adding ANY future post-commit fire-and-forget side-effect that writes via a
     **The SCREENS merged; the two data models did NOT, and must not.** The question this doc asked before merging — what does a per-company mute mean for a person who did not set it? — is answered in `SellerNotificationPreferenceResolver`: both grains can only ever REMOVE a delivery, never add one, and they compose by intersection. The company decides whether a category leaves the building at all; a person decides what reaches their own inbox. One table holding both would have to answer "whose choice was this?" per row, and cannot. So: one page, two sections, each stating whose decision it is.
 
     **The url is the UNGATED one, and that is load-bearing.** `/settings/notifications` sat behind `notifications.manage` — correct for an administrative act — but a person's own inbox is self-service and must never be behind a grantable permission (NOTIF-11): no existing role holds that key, so most of the estate would have been bounced off their own settings. The merged page is ungated and the COMPANY half is gated cosmetically inside it (FE-2 — the API refuses the PATCH regardless). `/settings/notifications` survives as a redirect for old bookmarks, its `page-access.ts` entry deliberately removed so an old link lands somebody on their own settings rather than bouncing them to the dashboard; it is listed in `pages-are-reachable.test.ts`'s `EXPECTED_UNLINKED` with that reason.
+
+## ISSUES CLOSE THEMSELVES (owner, 2026-12-31)
+
+"The issues should be removed automatically when solved." Every issue on Needs a person and System issues has to leave the board when its problem is over, without anybody pressing Close.
+
+1. **The raiser closes its own** on the success path (`SystemIssueService.resolveByKey`) wherever it looks again.
+2. **Where the raiser never looks back** (it fires once, from a request or a refusal), `IssueAutoCloseService` asks again every ten minutes from what the database says now: returns, twice-scanned boxes, catch-ups, courier choices, tickets, refused returns, collections, withdrawals, return fees, past budget months. Close only on EVIDENCE; anything unclear stays open. It writes nothing but the issue.
+3. **An alert about an event** (a worker error, an API error, an email failover) closes after a quiet period (`QUIET_AFTER_MS`).
+4. `issue-auto-close.service.spec.ts` reads the sources: a new inline key with no closer fails the test unless it is listed there under `A_PERSON_DECIDES` with the reason.
+5. Receiving a return closes its alert at once. The alert follows the RTO station's own rule for `SD-TEST-` orders, and the station lists up to 2,000 parcels (200 hid the rest).

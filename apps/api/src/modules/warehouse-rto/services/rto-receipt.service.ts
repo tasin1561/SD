@@ -132,6 +132,13 @@ const NOT_A_TEST_ORDER = {
   },
 } as const;
 
+/**
+ * Was 200, returned and on-the-way together, and the rest were cut without
+ * a word: on 2026-12-31 the board said 241 returns were waiting while the
+ * station could show 182. High enough to be a guard, not a page size.
+ */
+const RETURN_LIST_LIMIT = 2000;
+
 @Injectable()
 export class RtoReceiptService {
   private readonly logger = new Logger(RtoReceiptService.name);
@@ -315,6 +322,14 @@ export class RtoReceiptService {
       reason: `RTO parcel ${awbNumber} received at warehouse`,
       ...(ctx !== undefined ? { ctx } : {}),
     });
+
+    // Received: its "nobody has received it" alert goes now, not at the
+    // next sweep, so the board shrinks as the bench works. Never throws.
+    await this.issues.resolveByKey(
+      `rto-unreceived:${shipment.id}`,
+      'The return was received at the warehouse.',
+      staffId,
+    );
 
     // R6: a cross-warehouse return is audited at MEDIUM, not LOW — it
     // means stock came back somewhere other than where it left, which
@@ -723,7 +738,7 @@ export class RtoReceiptService {
         ...NOT_A_TEST_ORDER,
       },
       orderBy: { updatedAt: 'asc' },
-      take: 200,
+      take: RETURN_LIST_LIMIT,
       select: {
         id: true,
         shipmentNumber: true,
@@ -818,7 +833,7 @@ export class RtoReceiptService {
         ...NOT_A_TEST_ORDER,
       },
       orderBy: { rtoReceivedAt: 'asc' },
-      take: 200,
+      take: RETURN_LIST_LIMIT,
       select: {
         id: true,
         shipmentNumber: true,

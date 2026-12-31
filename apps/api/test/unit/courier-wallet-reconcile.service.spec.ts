@@ -118,6 +118,7 @@ function make(opts: { accounts?: number; ourEntryInr?: string } = {}): Ctx {
     {
       raise,
       resolveByKey,
+      openDedupeKeys: jest.fn(async () => []),
     } as never,
   );
   return { svc, raise, bankFindFirst, bankFindMany, rechargeUpdate, resolveByKey, settingFind };

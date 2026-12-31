@@ -26,6 +26,7 @@ import { NotificationDispatchService } from '../../notification-audience/service
  * who can open the order it is about.
  */
 export const ORDER_NEEDS_ATTENTION_TOPIC = 'seller.order_needs_attention';
+import { TEST_ORDER_NUMBER_PREFIX } from '../../warehouse-rto/services/rto-receipt.service';
 import { SystemIssueService } from '../../system-issues/services/system-issue.service';
 import { TrackingStatusMappingService } from '../../tracking-events/services/tracking-status-mapping.service';
 import { OrderReadService } from '../../order/services/order-read.service';
@@ -1224,6 +1225,9 @@ export class OrderAttentionService {
     for (const ship of landed) {
       const order = ship.orderShipments[0]?.order;
       if (order === undefined) continue;
+      // Same rule as the RTO station, which hides these: an alert for a
+      // parcel no screen lists can never be worked.
+      if (order.orderNumber.startsWith(TEST_ORDER_NUMBER_PREFIX)) continue;
       const key = `rto-unreceived:${ship.id}`;
 
       if (ship.rtoReceivedAt !== null) {

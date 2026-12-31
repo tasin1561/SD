@@ -10,6 +10,8 @@ import { SellerJwtGuard } from '../../common/guards/seller-jwt.guard';
 import { AdminNsaController } from './controllers/admin-nsa.controller';
 import { SellerNsaController } from './controllers/seller-nsa.controller';
 import { NsaSweepWorker } from './queue/nsa-sweep.worker';
+import { IssueAutoCloseWorker } from './queue/issue-auto-close.worker';
+import { IssueAutoCloseService } from './services/issue-auto-close.service';
 import { OrderAttentionService } from './services/order-attention.service';
 import { SellerFailedAttemptsService } from './services/seller-failed-attempts.service';
 
@@ -49,6 +51,8 @@ import { SellerFailedAttemptsService } from './services/seller-failed-attempts.s
     OrderAttentionService,
     SellerFailedAttemptsService,
     NsaSweepWorker,
+    IssueAutoCloseService,
+    IssueAutoCloseWorker,
     StaffJwtGuard,
     SellerJwtGuard,
   ],

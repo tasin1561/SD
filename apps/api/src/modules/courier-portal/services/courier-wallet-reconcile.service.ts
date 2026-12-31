@@ -160,6 +160,13 @@ export class CourierWalletReconcileService {
         result.unrecorded += one.unrecorded;
         result.amountMismatched += one.amountMismatched;
         result.lowBalance += one.lowBalance;
+        // Read end to end, so whatever stopped the last run is over.
+        await this.issues
+          .resolveByKey(
+            `courier-wallet-reconcile-down:${account.id}`,
+            'The wallet and its recharge list were read again.',
+          )
+          .catch(() => 0);
       } catch (err) {
         // One account's failure must not cost the others their check —
         // the same per-item isolation as the AWB fan-out.
@@ -442,6 +449,17 @@ export class CourierWalletReconcileService {
       },
     });
 
+    // It has a bank entry now, however that came about.
+    await this.issues.resolveByKey(
+      `courier-recharge-unrecorded:${accountId}:${r.externalTxnId}`,
+      'The recharge is matched to a bank entry.',
+    );
+    if (agree) {
+      await this.issues.resolveByKey(
+        `courier-recharge-mismatch:${accountId}:${r.externalTxnId}`,
+        'The recharge and the bank entry are the same amount again.',
+      );
+    }
     if (!agree) {
       await this.issues.raise({
         kind: SystemIssueKind.MONEY,
@@ -485,6 +503,19 @@ export class CourierWalletReconcileService {
       select: { id: true, signedAmount: true, reference: true, occurredAt: true },
       take: 50,
     });
+    // An entry that found its recharge drops out of that query, so its
+    // alert is closed from the open ones, asked again by id.
+    const prefix = 'courier-recharge-never-arrived:';
+    const openIds = (await this.issues.openDedupeKeys(prefix)).map((k) => k.slice(prefix.length));
+    if (openIds.length > 0) {
+      const arrived = await this.prisma.client.bankEntry.findMany({
+        where: { id: { in: openIds }, courierRecharge: { isNot: null } },
+        select: { id: true },
+      });
+      for (const e of arrived) {
+        await this.issues.resolveByKey(`${prefix}${e.id}`, 'The recharge reached the wallet.');
+      }
+    }
     for (const o of orphans) {
       await this.issues.raise({
         kind: SystemIssueKind.MONEY,

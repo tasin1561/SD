@@ -260,8 +260,17 @@ export class PortalTicketSyncService {
               errors: scan.errors,
             },
           });
+        } else {
+          await this.issues.resolveByKey(
+            `portal-ticket-scan-partial:${accountId ?? 'default'}`,
+            'The whole ticket list was read again.',
+          );
         }
       }
+      await this.issues.resolveByKey(
+        'portal-ticket-sync-down',
+        'Courier replies are being collected again.',
+      );
     } catch (err) {
       const message = this.msg(err);
       this.logger.error({ err: message }, 'Courier ticket sync could not run');
