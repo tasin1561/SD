@@ -418,6 +418,7 @@ export class DelhiveryInvoiceCheckService {
           // de-escalation is the answer rather than two diagnoses
           // sharing a key.
           severityMayFall: true,
+          staysClosedByHand: true,
           title:
             `Delhivery invoice ${row.invoiceId} (${row.serviceType}, ${row.invoiceDate}, ` +
             `₹${row.totalInr}) does not match what their wallet charged`,

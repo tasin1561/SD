@@ -22,6 +22,7 @@ import { useToast } from '@skydrop/ui/app/toast';
 import {
   useAcknowledgeIssue,
   useAnnounceUnnotifiedIssues,
+  useForceCloseIssue,
   useResolveIssue,
   useSystemIssues,
   type SystemIssueView,
@@ -112,6 +113,8 @@ function groupIssues(rows: readonly SystemIssueView[]): IssueGroup[] {
     const title = r.title
       .replace(/^S[DH]-[\d-]+:\s*/, '')
       .replace(/\bS[DH]-[\d-]+/g, '…')
+      .replace(/\b[A-Z]{2,4}\d{6,}\b/g, '…')
+      .replace(/\b\d{4}-\d{2}-\d{2}\b/g, '…')
       .replace(/₹?\d[\d,.]*/g, '…');
     const key = `${r.resolvedAt === null ? 'open' : 'closed'}:${r.source}:${title}`;
     const g = out.get(key);
@@ -197,14 +200,17 @@ export function SystemIssuesIndex({
   // people across both lists, so it keeps the settings-manage gate the
   // endpoint carries.
   const mayAnnounce = usePermission('system.settings.manage');
+  const mayForce = usePermission('issues.force_close');
   const canManagePickups = usePermission('courier.pickups.manage');
   const [includeResolved, setIncludeResolved] = useState(false);
   const list = useSystemIssues(includeResolved, usePermission(keys.view), audience);
   const ack = useAcknowledgeIssue();
   const resolve = useResolveIssue();
+  const force = useForceCloseIssue();
   const announce = useAnnounceUnnotifiedIssues();
   const toast = useToast();
   const [resolving, setResolving] = useState<SystemIssueView | null>(null);
+  const [forcing, setForcing] = useState<SystemIssueView | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   // Announcing tells people about issues they were never told of, so it
@@ -417,11 +423,35 @@ export function SystemIssuesIndex({
                   {t('systemIssuesSystemIssuesIndex.close')}
                 </Button>
               )}
+              {mayForce && (
+                <Button variant="ghost" size="md" onClick={() => askForce(r)}>
+                  {t('forceClose.one')}
+                </Button>
+              )}
             </>
           )}
         </div>
       </li>
     );
+  }
+
+  function askForce(issue: SystemIssueView): void {
+    setForcing(issue);
+    setNote('');
+    setError(null);
+  }
+
+  async function submitForce(): Promise<void> {
+    if (forcing === null) return;
+    setError(null);
+    try {
+      await force.mutateAsync({ id: forcing.id, note: note.trim() });
+      toast.success(t('systemIssuesSystemIssuesIndex.closed'));
+      setForcing(null);
+      setNote('');
+    } catch (err) {
+      setError(serverVerdict(err));
+    }
   }
 
   async function submitResolve(): Promise<void> {
@@ -632,6 +662,46 @@ export function SystemIssuesIndex({
           {resolving !== null && <p className="af-title">{resolving.title}</p>}
           <TextArea
             label={t('systemIssuesSystemIssuesIndex.whatWasDone')}
+            requiredMark
+            hint={t('systemIssuesSystemIssuesIndex.atLeastAFewWords')}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={3}
+          />
+          {error !== null && (
+            <ErrorState title={t('systemIssuesSystemIssuesIndex.notClosed')} message={error} />
+          )}
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={forcing !== null}
+        onOpenChange={(o) => {
+          if (!o) setForcing(null);
+        }}
+        title={t('forceClose.title')}
+        description={t('forceClose.text')}
+        footer={
+          <DialogFooter>
+            <Button variant="secondary" size="sm" onClick={() => setForcing(null)}>
+              {t('systemIssuesSystemIssuesIndex.cancel')}
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              loading={force.isPending}
+              disabled={note.trim().length < 5 || force.isPending}
+              onClick={() => void submitForce()}
+            >
+              {t('forceClose.one')}
+            </Button>
+          </DialogFooter>
+        }
+      >
+        <div className="af-form">
+          {forcing !== null && <p className="af-title">{forcing.title}</p>}
+          <TextArea
+            label={t('forceClose.why')}
             requiredMark
             hint={t('systemIssuesSystemIssuesIndex.atLeastAFewWords')}
             value={note}

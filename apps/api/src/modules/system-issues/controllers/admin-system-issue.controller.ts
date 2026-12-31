@@ -129,6 +129,31 @@ export class AdminSystemIssueController {
     return result;
   }
 
+  @Post(':id/force-close')
+  @RequirePermissions('issues.force_close')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Super admin: close this one issue without solving it. Other issues, a changed figure or a later recurrence open as usual.',
+  })
+  async forceClose(
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Body() body: ResolveIssueDto,
+    @CurrentStaff() staff: AuthenticatedStaff,
+  ): Promise<{ closed: true }> {
+    const { title } = await this.svc.forceClose(id, staff.id, body.note);
+    await this.audit.log({
+      actorType: ActorType.STAFF,
+      actorId: staff.id,
+      action: 'system_issue.force_closed',
+      entityType: 'system_issue',
+      entityId: id,
+      severity: 'HIGH',
+      metadata: { note: body.note, title },
+    });
+    return { closed: true };
+  }
+
   @Post(':id/acknowledge')
   @RequirePermissions('issues.operations.view', 'issues.system.view')
   @HttpCode(HttpStatus.OK)

@@ -107,3 +107,33 @@ describe('the issue board, split', () => {
     expect(screen.getByText(many[24]!.title)).toBeTruthy();
   });
 });
+
+describe('force close', () => {
+  const three = ['a', 'b', 'c'].map((id, i) => ({
+    ...row,
+    id,
+    source: 'DelhiveryInvoiceCheckService',
+    title: `Delhivery invoice EP${'KJI'[i]}26440808 (Domestic, 2026-1${i}-15, ₹18288${i}.63) does not match what their wallet charged`,
+  }));
+
+  it('is not offered without its own key', async () => {
+    render('OPERATIONS', ['issues.operations.view', 'issues.operations.resolve'], three);
+    expect((await screen.findAllByText('3')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /Force close/ })).toBeNull();
+  });
+
+  it('closes one issue, never the group', async () => {
+    const urls = render('OPERATIONS', ['issues.operations.view', 'issues.force_close'], three);
+    fireEvent.click(await screen.findByRole('button', { name: /does not match/ }));
+    const buttons = screen.getAllByRole('button', { name: 'Force close' });
+    expect(buttons).toHaveLength(3);
+    fireEvent.click(buttons[1] as HTMLElement);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Accepted as it is' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Force close' }).at(-1) as HTMLElement);
+    await waitFor(() =>
+      expect(urls.filter((u) => u.endsWith('/force-close'))).toEqual([
+        expect.stringContaining('/system-issues/b/force-close'),
+      ]),
+    );
+  });
+});

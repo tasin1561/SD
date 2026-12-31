@@ -48,6 +48,18 @@ export const easy = defineMessages({
     'अभी ऐसी कोई नहीं है।',
   ],
   'ezIssues.showAllOpen': ['Show all open', 'সব খোলা দেখান', 'सभी खुली दिखाएँ'],
+  'forceClose.one': ['Force close', 'জোর করে বন্ধ করুন', 'ज़बरदस्ती बंद करें'],
+  'forceClose.title': [
+    'Force close this issue?',
+    'এই ইস্যু জোর করে বন্ধ করবেন?',
+    'यह मुद्दा ज़बरदस्ती बंद करें?',
+  ],
+  'forceClose.text': [
+    'Only this one is closed, without solving it. Others like it stay open, and new ones still appear.',
+    'শুধু এটিই বন্ধ হবে, সমাধান ছাড়া। একই ধরনের অন্যগুলো খোলা থাকবে, নতুনগুলোও আসবে।',
+    'सिर्फ़ यही बंद होगा, बिना हल हुए। इस जैसे बाकी खुले रहेंगे, और नए भी आते रहेंगे।',
+  ],
+  'forceClose.why': ['Why are you closing it?', 'কেন বন্ধ করছেন?', 'क्यों बंद कर रहे हैं?'],
   'ezIssues.showMore': [
     'Show more ({count} left)',
     'আরও দেখান ({count}টি বাকি)',

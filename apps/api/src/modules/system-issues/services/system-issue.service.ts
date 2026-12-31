@@ -55,6 +55,21 @@ function notifies(severity: SystemIssueSeverity): boolean {
   return severity === SystemIssueSeverity.HIGH || severity === SystemIssueSeverity.CRITICAL;
 }
 
+/**
+ * A force-closed finding not reported for this long had stopped; the next
+ * report is a new occurrence and opens. Two nights, so a nightly check that
+ * misses one run does not reopen what a person put away.
+ */
+const STILL_GOING_ON_MS = 49 * 3_600_000;
+
+function wasForceClosed(metadata: unknown): boolean {
+  return (
+    metadata !== null &&
+    typeof metadata === 'object' &&
+    (metadata as { forceClosed?: unknown }).forceClosed === true
+  );
+}
+
 export interface RaiseIssueInput {
   readonly kind: SystemIssueKind;
   readonly severity: SystemIssueSeverity;
@@ -89,6 +104,17 @@ export interface RaiseIssueInput {
    * one key, and the right fix is a second key.
    */
   readonly severityMayFall?: boolean;
+  /**
+   * A person who closed this has ANSWERED it, so the same finding does not
+   * come back (owner, 2026-12-31: "mark them as done").
+   *
+   * For a sweep that re-reads a settled fact every night — an old invoice,
+   * a recharge from two months ago. Without it, closing one by hand lasted
+   * until the next run. It stays closed only while title and detail are
+   * word for word what the person read: a changed figure is a new question
+   * and opens again. A close by the system itself never counts.
+   */
+  readonly staysClosedByHand?: boolean;
   /**
    * Stop this staff member scanning until the issue is resolved.
    *
@@ -257,6 +283,39 @@ export class SystemIssueService implements OnModuleDestroy {
         if (existing === null) return null;
         await this.applySeverityOnRecurrence(input, existing);
         return { id: existing.id, isNew: false };
+      }
+
+      // A scan hold is never silenced this way: the next duplicate is a
+      // new box in somebody's hand, whatever was decided about the last.
+      if (input.kind !== SystemIssueKind.WAREHOUSE_SCAN) {
+        const last = await this.prisma.client.systemIssue.findFirst({
+          where: { dedupeKey: input.dedupeKey, resolvedAt: { not: null } },
+          orderBy: { resolvedAt: 'desc' },
+          select: {
+            id: true,
+            title: true,
+            detail: true,
+            resolvedByStaffId: true,
+            lastSeenAt: true,
+            metadata: true,
+          },
+        });
+        if (
+          last !== null &&
+          last.resolvedByStaffId !== null &&
+          (input.staysClosedByHand === true ||
+            (wasForceClosed(last.metadata) &&
+              now.getTime() - last.lastSeenAt.getTime() <= STILL_GOING_ON_MS)) &&
+          last.title === input.title &&
+          last.detail === input.detail
+        ) {
+          // Reported again and left closed: keeps the continuity clock.
+          await this.prisma.client.systemIssue.updateMany({
+            where: { id: last.id },
+            data: { lastSeenAt: now },
+          });
+          return { id: last.id, isNew: false };
+        }
       }
 
       const created = await this.prisma.client.systemIssue.create({
@@ -762,6 +821,46 @@ export class SystemIssueService implements OnModuleDestroy {
   }
 
   /** A person says it is dealt with. */
+  /**
+   * Force close (owner, 2026-12-31: super admin only, "just that particular
+   * issue"): put ONE issue away without solving it. The row is marked, and
+   * `raise` leaves that same finding closed while it is still being
+   * reported. Any other issue, a changed figure, or the same problem
+   * starting again later opens normally.
+   */
+  async forceClose(id: string, staffId: string, note: string): Promise<{ title: string }> {
+    const row = await this.prisma.client.systemIssue.findUnique({
+      where: { id },
+      select: { title: true, metadata: true },
+    });
+    const meta =
+      row !== null &&
+      row.metadata !== null &&
+      typeof row.metadata === 'object' &&
+      !Array.isArray(row.metadata)
+        ? row.metadata
+        : {};
+    const now = new Date();
+    const res = await this.prisma.client.systemIssue.updateMany({
+      where: { id, resolvedAt: null },
+      data: {
+        resolvedAt: now,
+        // The continuity clock `raise` reads: still being reported or not.
+        lastSeenAt: now,
+        resolvedByStaffId: staffId,
+        resolutionNote: note,
+        metadata: { ...meta, forceClosed: true },
+      },
+    });
+    if (row === null || res.count === 0) {
+      throw new NotFoundException({
+        code: 'ISSUE_NOT_OPEN',
+        message: 'That issue is not open — somebody may have closed it already.',
+      });
+    }
+    return { title: row.title };
+  }
+
   async resolve(id: string, staffId: string, note: string): Promise<{ resolvedAt: Date }> {
     const now = new Date();
     const res = await this.prisma.client.systemIssue.updateMany({

@@ -3793,6 +3793,24 @@ export function useAcknowledgeIssue(): UseMutationResult<
   });
 }
 
+/** Super admin: close ONE issue without solving it. */
+export function useForceCloseIssue(): UseMutationResult<
+  { closed: true },
+  Error,
+  { id: string; note: string }
+> {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note }) =>
+      client.request<{ closed: true }>(`/api/admin/system-issues/${id}/force-close`, {
+        method: 'POST',
+        body: { note },
+      }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin-system-issues'] }),
+  });
+}
+
 export function useResolveIssue(): UseMutationResult<
   { resolvedAt: string },
   Error,

@@ -426,6 +426,7 @@ export class CourierWalletReconcileService {
           'account it came from on /courier-wallet — that writes the bank entry and links it.',
         source: 'CourierWalletReconcileService',
         dedupeKey: `courier-recharge-unrecorded:${accountId}:${r.externalTxnId}`,
+        staysClosedByHand: true,
         metadata: { courierAccountId: accountId, ...r },
       });
       return CourierRechargeMatch.UNRECORDED;

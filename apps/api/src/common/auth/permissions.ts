@@ -736,6 +736,14 @@ export const PERMISSIONS = [
     group: 'Support',
   },
   {
+    key: 'issues.force_close',
+    label: 'Force close an issue',
+    description:
+      'Close one issue on either list without solving it. Only that issue: others like it, a changed figure or a later recurrence still open. Super admin only by default.',
+    group: 'Support',
+    dangerous: true,
+  },
+  {
     key: 'issues.system.view',
     label: 'See System issues',
     description:
