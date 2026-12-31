@@ -46,7 +46,25 @@ export function NdrWatchSection({
           <InfoButton title={t('ezDelivery.ndrTitle')} text={t('ezDelivery.ndrInfo')} />
         </span>
       }
-      note={query.data === undefined ? undefined : t('ezDelivery.shown', { n: rows.length })}
+      // Not in the table header: phones hide the header row.
+      note={
+        query.data === undefined ? undefined : rows.length === 0 ? (
+          t('ezDelivery.shown', { n: 0 })
+        ) : (
+          <span className="ez-titled">
+            {t('ezDelivery.shown', { n: rows.length })} · {t('ndrAct.guideTitle')}
+            <InfoButton
+              title={t('ndrAct.guideTitle')}
+              facts={[
+                { label: t('ndrAct.guidePhone'), value: t('ndrAct.guidePhoneText') },
+                { label: t('ndrAct.tryAgain'), value: t('ndrAct.guideTryText') },
+                { label: t('ndrAct.fix'), value: t('ndrAct.guideFixText') },
+                { label: t('ndrAct.sendBack'), value: t('ndrAct.guideBackText') },
+              ]}
+            />
+          </span>
+        )
+      }
       tone={rows.length > 0 ? 'warn' : undefined}
       flush
     >
@@ -75,20 +93,7 @@ export function NdrWatchSection({
               <Th>{t('ezDelivery.ndrColParcel')}</Th>
               <Th>{t('ezDelivery.ndrColState')}</Th>
               <Th>{t('ezDelivery.ndrColReason')}</Th>
-              <Th>
-                <span className="ez-titled">
-                  {t('ndrAct.whatToDo')}
-                  <InfoButton
-                    title={t('ndrAct.guideTitle')}
-                    facts={[
-                      { label: t('ndrAct.guidePhone'), value: t('ndrAct.guidePhoneText') },
-                      { label: t('ndrAct.tryAgain'), value: t('ndrAct.guideTryText') },
-                      { label: t('ndrAct.fix'), value: t('ndrAct.guideFixText') },
-                      { label: t('ndrAct.sendBack'), value: t('ndrAct.guideBackText') },
-                    ]}
-                  />
-                </span>
-              </Th>
+              <Th>{t('ndrAct.whatToDo')}</Th>
             </Tr>
           </THead>
           <TBody>

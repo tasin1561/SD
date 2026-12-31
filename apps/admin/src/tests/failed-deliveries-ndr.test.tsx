@@ -149,7 +149,10 @@ describe('Failed deliveries — acting on the row', () => {
 
   it('explains all four actions behind one info button', async () => {
     render([ndrRow(1)], []);
-    fireEvent.click(await screen.findByRole('button', { name: /What each button does/ }));
+    const guide = await screen.findByRole('button', { name: /What each button does/ });
+    // Phones hide the table header, so the guide must live outside the table.
+    expect(guide.closest('table')).toBeNull();
+    fireEvent.click(guide);
     for (const words of [/Opens a call/, /once more/, /corrected name/, /return the parcel/])
       expect(screen.getByText(words)).toBeTruthy();
   });
