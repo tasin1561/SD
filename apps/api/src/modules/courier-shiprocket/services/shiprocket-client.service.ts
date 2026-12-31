@@ -41,6 +41,37 @@ const WALLET_HINTS = ['wallet', 'insufficient', 'recharge', 'low balance', 'bala
 export const SHIPROCKET_WALLET_EMPTY = 'WALLET_EMPTY';
 
 /** Their refusals that mean "not this address", as opposed to "not now". */
+/** Prefix on a refusal Shiprocket gave as its answer, not as an error. */
+export const SHIPROCKET_NOT_ASSIGNED = 'SHIPROCKET_NOT_ASSIGNED';
+
+/**
+ * Why they would not assign a waybill, in their words.
+ *
+ * They put it in different places: `message` at the top, or
+ * `response.data.awb_assign_error`, or a plain string where the object
+ * should be. Only the first was read until 31 Dec 2026, so SD-2026-26-002773
+ * was asked for 34 times against "gave no reason". When none of them holds
+ * a sentence the reply itself is kept, so nobody has to guess again.
+ */
+export function assignRefusal(reply: unknown): string {
+  const obj = (v: unknown): Record<string, unknown> =>
+    v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  const top = obj(reply);
+  const response = obj(top.response);
+  const data = obj(response.data);
+  const said = [
+    data.awb_assign_error,
+    top.awb_assign_error,
+    top.message,
+    data.message,
+    response.message,
+    response.data,
+    top.response,
+  ].find((v): v is string => typeof v === 'string' && v.trim() !== '');
+  if (said !== undefined) return said.trim();
+  return `Shiprocket assigned no waybill. Its reply: ${JSON.stringify(reply ?? null).slice(0, 300)}`;
+}
+
 const NON_SERVICEABLE_HINTS = [
   'not serviceable',
   'no courier',
@@ -221,13 +252,18 @@ export class ShiprocketClientService {
 
       const awb = assigned.response?.data?.awb_code;
       if (assigned.awb_assign_status !== 1 || typeof awb !== 'string' || awb === '') {
-        const message = walletNamed(
-          assigned.message ?? 'Shiprocket assigned no AWB and gave no reason',
-        );
+        const said = assignRefusal(assigned);
+        const message = walletNamed(said);
         return {
           ok: false,
           failure: this.classify(message),
-          message,
+          // Named, because it is an ANSWER and not a wobble: a parcel
+          // still refused this way after a while goes to the alternate
+          // courier (AwbGenerationService), which a timeout never does.
+          message:
+            message === said && this.classify(message) === 'TRANSIENT'
+              ? `${SHIPROCKET_NOT_ASSIGNED}: ${said}`
+              : message,
         };
       }
 
@@ -465,8 +501,7 @@ export class ShiprocketClientService {
 
       const awb = assigned.response?.data?.awb_code;
       if (assigned.awb_assign_status !== 1 || typeof awb !== 'string' || awb === '') {
-        const message =
-          assigned.message ?? 'Shiprocket assigned no AWB to the return and gave no reason';
+        const message = assignRefusal(assigned);
         return { ok: false, failure: this.classify(message), message };
       }
       return {

@@ -18,8 +18,8 @@ import { CourierDistributionService } from '../../courier-shared/services/courie
 import type { DelhiveryAwbRequest } from '../../courier-delhivery/types/delhivery.types';
 import { courierActor } from '../../courier-shared/services/courier-credential.service';
 import { renderShippingLabel } from './skydrop-label-pdf.service';
-import { SHIPROCKET_WALLET_EMPTY } from '../../courier-shiprocket/services/shiprocket-client.service';
-import { walletFallbackMinutes } from './wallet-fallback';
+import { SHIPROCKET_NOT_ASSIGNED } from '../../courier-shiprocket/services/shiprocket-client.service';
+import { isWalletEmpty, walletFallbackMinutes } from './wallet-fallback';
 import {
   CUSTOMER_BRAND_ORDER_SELECT,
   customerFacingBrand,
@@ -518,7 +518,11 @@ export class AwbGenerationService {
     const walletStarved =
       !dispatched.ok &&
       dispatched.serviceable &&
-      (dispatched.errorMessage ?? '').startsWith(SHIPROCKET_WALLET_EMPTY) &&
+      // The same for a waybill they keep answering "no" to without calling
+      // the parcel unserviceable (owner, 2026-12-31: SD-2026-26-002773 was
+      // asked for 34 times and never offered to anybody else).
+      (isWalletEmpty(dispatched.errorMessage) ||
+        (dispatched.errorMessage ?? '').startsWith(SHIPROCKET_NOT_ASSIGNED)) &&
       (await this.walletFallbackDue(shipment.createdAt));
     if (
       !dispatched.ok &&

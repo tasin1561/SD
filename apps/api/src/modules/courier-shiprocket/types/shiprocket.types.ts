@@ -230,9 +230,11 @@ export interface ShiprocketAssignAwbResponse {
       readonly courier_name?: string;
       readonly shipment_id?: number;
       readonly applied_weight?: number;
+      /** Why no waybill came. Read through `assignRefusal`. */
+      readonly awb_assign_error?: string;
     };
   };
-  /** Present when they refuse. Their message is the only explanation. */
+  /** Sometimes present when they refuse; see `assignRefusal`. */
   readonly message?: string;
 }
 

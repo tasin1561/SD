@@ -240,6 +240,24 @@ describe('ShiprocketClientService.generateAwb — two calls, one waybill', () =>
     expect(r).toMatchObject({ ok: false, failure: 'NON_SERVICEABLE' });
   });
 
+  it.each([
+    [
+      'inside the data',
+      { awb_assign_status: 0, response: { data: { awb_assign_error: 'Courier is down' } } },
+      'Courier is down',
+    ],
+    ['as a plain string', { awb_assign_status: 0, response: 'Try later' }, 'Try later'],
+    ['nowhere: the reply is kept', { awb_assign_status: 0, code: 77 }, '"code":77'],
+  ])('says why they refused — %s', async (_where, reply, expected) => {
+    const sut = makeSut({
+      responses: { 'orders/create/adhoc': OK_CREATE, 'courier/assign/awb': reply },
+    });
+    const r = await sut.svc.generateAwb(REQ, 'acct-1');
+    expect(r).toMatchObject({ ok: false, failure: 'TRANSIENT' });
+    expect((r as { message: string }).message).toMatch(/^SHIPROCKET_NOT_ASSIGNED: /);
+    expect((r as { message: string }).message).toContain(expected);
+  });
+
   it('treats an unrecognised refusal as TRANSIENT, not permanent', async () => {
     // Biased on purpose: retrying a parcel that could never ship wastes
     // a job; superseding one that would have shipped costs an operator

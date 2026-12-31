@@ -707,6 +707,28 @@ describe('AwbGenerationService — courier failover (symmetric)', () => {
     expect(generate.mock.calls[1]?.[0].courierCode).toBe('delhivery');
   });
 
+  it('a waybill refused for 30+ minutes → booked with Delhivery', async () => {
+    const refused = {
+      ...WALLET_REFUSED,
+      errorMessage: 'SHIPROCKET_NOT_ASSIGNED: Oops! something is not right here',
+    };
+    const at = (minutes: number) =>
+      makeService({
+        shipment: shipmentRow({
+          courierCode: 'shiprocket',
+          createdAt: new Date(Date.now() - minutes * 60_000),
+        }),
+        dispatchByCourier: { shiprocket: refused, delhivery: DELHIVERY_OK },
+        alternate: { courierCode: 'delhivery', courierAccountId: 'dl-acc-1' },
+      });
+    const old = at(45);
+    expect((await old.svc.generateForShipment(SHIP)).status).toBe('GENERATED');
+    expect(old.generate.mock.calls[1]?.[0].courierCode).toBe('delhivery');
+    const fresh = at(5);
+    expect((await fresh.svc.generateForShipment(SHIP)).status).toBe('FAILED');
+    expect(fresh.generate).toHaveBeenCalledTimes(1);
+  });
+
   it('an empty Shiprocket wallet on a fresh parcel waits for the top-up — no failover yet', async () => {
     const { svc, generate } = makeService({
       shipment: shipmentRow({ courierCode: 'shiprocket', createdAt: new Date() }),
