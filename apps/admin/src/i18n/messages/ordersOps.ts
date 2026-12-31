@@ -137,10 +137,6 @@ export const ordersOps = defineMessages({
     'Correct the recipient',
     'প্রাপকের তথ্য সংশোধন করুন',
   ],
-  'ordersCourierOpsPanel.onlyTheFieldsYouFill': [
-    'Only the fields you fill are changed. Delhivery refuses edits on parcels already dispatched or in a terminal state.',
-    'শুধু আপনার পূরণ করা ঘরগুলোই বদলাবে। যে পার্সেল ইতিমধ্যে ডিসপ্যাচ হয়েছে বা চূড়ান্ত অবস্থায় আছে, তাতে Delhivery এডিট গ্রহণ করে না।',
-  ],
   'ordersCourierOpsPanel.sendCorrection': ['Send correction', 'সংশোধন পাঠান'],
   'ordersCourierOpsPanel.sending': ['Sending…', 'পাঠানো হচ্ছে…'],
   'ordersCourierOpsPanel.name': ['Name', 'নাম'],

@@ -35,6 +35,7 @@ import {
   CourierShipmentActionService,
   type ActionOutcome,
   type NdrOutcome,
+  type CourierRecipient,
   type NdrReadiness,
 } from '../services/courier-shipment-action.service';
 import { RequirePermissions } from '../../../common/auth/require-permissions.decorator';
@@ -126,6 +127,19 @@ export class AdminCourierOpsController {
     @Query() query: NdrActionDto,
   ): Promise<NdrReadiness> {
     return this.actions.ndrReadiness(shipmentId, query.action);
+  }
+
+  @Get('recipient')
+  @RequirePermissions('courier.ops.write')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'The recipient details the courier was given, to fill the correction form. Read from our records; no courier call is made.',
+  })
+  recipient(
+    @Param('shipmentId', new ParseUUIDPipe({ version: '7' })) shipmentId: string,
+  ): Promise<CourierRecipient> {
+    return this.actions.currentRecipient(shipmentId);
   }
 
   @Post('edit')

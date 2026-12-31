@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { sanitiseForDelhivery } from '../../courier-delhivery/services/delhivery-awb.service';
 import { DelhiveryShipmentEditService } from '../../courier-delhivery/services/delhivery-shipment-edit.service';
 import {
   DelhiveryEwaybillService,
@@ -161,6 +162,33 @@ export class CourierOpsDispatchService {
       default:
         return manualCourier(courierCode, 'cancel it');
     }
+  }
+
+  /**
+   * The name and address a correction at this courier would REPLACE, so a
+   * form can open filled with exactly that text.
+   *
+   * Shiprocket's edit replaces line 1 and re-sends line 2 as it stands, so
+   * joining them would print line 2 twice. Delhivery holds ONE string,
+   * without the characters it refuses.
+   */
+  editableRecipient(
+    courierCode: string,
+    d: {
+      readonly name: string;
+      readonly addressLine1: string;
+      readonly addressLine2: string | null;
+    },
+  ): { name: string; address: string; addressLine2: string | null } {
+    const line2 = (d.addressLine2 ?? '').trim();
+    if (courierCode === 'shiprocket') {
+      return { name: d.name, address: d.addressLine1, addressLine2: line2 === '' ? null : line2 };
+    }
+    return {
+      name: sanitiseForDelhivery(d.name),
+      address: sanitiseForDelhivery([d.addressLine1, line2].filter(Boolean).join(', ')),
+      addressLine2: null,
+    };
   }
 
   /**

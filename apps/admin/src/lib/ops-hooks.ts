@@ -2122,6 +2122,30 @@ export function useNdrReadiness(
   });
 }
 
+/** What the courier was given for this parcel (GET …/recipient). */
+export interface CourierRecipientView {
+  readonly name: string;
+  readonly phone: string;
+  readonly address: string;
+  readonly addressLine2: string | null;
+  readonly city: string;
+  readonly state: string;
+  readonly pincode: string;
+  readonly corrected: { readonly at: string; readonly fields: readonly string[] } | null;
+}
+
+export function useCourierRecipient(
+  shipmentId: string,
+  enabled: boolean,
+): UseQueryResult<CourierRecipientView> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ['courier-ops', 'recipient', shipmentId],
+    enabled,
+    queryFn: () => client.request<CourierRecipientView>(`${opsBase(shipmentId)}/recipient`),
+  });
+}
+
 export function useFetchDocument(): UseMutationResult<
   { url: string | null; message: string | null; docType: string },
   Error,
@@ -2155,7 +2179,10 @@ export function useEditShipment(): UseMutationResult<
         method: 'POST',
         body,
       }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin-orders'] }),
+    onSuccess: (_r, { shipmentId }) => {
+      void qc.invalidateQueries({ queryKey: ['admin-orders'] });
+      void qc.invalidateQueries({ queryKey: ['courier-ops', 'recipient', shipmentId] });
+    },
   });
 }
 

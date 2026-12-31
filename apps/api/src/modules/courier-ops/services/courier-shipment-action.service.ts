@@ -44,6 +44,25 @@ export interface NdrOutcome extends ActionOutcome {
   readonly attemptCount: number;
 }
 
+/** What the courier was given for this parcel, to correct rather than retype. */
+export interface CourierRecipient {
+  readonly name: string;
+  readonly phone: string;
+  /** Exactly the text an address correction REPLACES at this courier. */
+  readonly address: string;
+  /** Sent beside the address and not replaced by a correction, if any. */
+  readonly addressLine2: string | null;
+  readonly city: string;
+  readonly state: string;
+  readonly pincode: string;
+  /**
+   * The newest correction the courier accepted. Its VALUES are not kept
+   * (customer PII stays out of the audit trail), so the fields named here
+   * may be newer at the courier than what this returns.
+   */
+  readonly corrected: { readonly at: Date; readonly fields: readonly string[] } | null;
+}
+
 export interface NdrReadiness {
   readonly eligible: boolean;
   readonly reason: string | null;
@@ -89,6 +108,46 @@ export class CourierShipmentActionService {
     private readonly ewaybill: DelhiveryEwaybillService,
     private readonly ndr: CourierNdrDispatchService,
   ) {}
+
+  /**
+   * The recipient as the courier was given it, for the correction form.
+   *
+   * `address` follows the edit, not the order — which lines a correction
+   * replaces is the courier's rule, so the dispatcher answers it (CUR-12).
+   */
+  async currentRecipient(shipmentId: string): Promise<CourierRecipient> {
+    const { destination: d, courierCode } = await this.requireAwb(shipmentId);
+    const edits = await this.prisma.client.auditLog.findMany({
+      where: {
+        action: 'courier.shipment.edited',
+        entityType: 'shipment',
+        entityId: shipmentId,
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true, metadata: true },
+    });
+    const accepted = edits
+      .map((e) => ({
+        at: e.createdAt,
+        meta: e.metadata as { success?: unknown; fieldsChanged?: unknown } | null,
+      }))
+      .filter((e) => e.meta?.success === true);
+    // Every accepted correction counts: a later phone fix does not undo an
+    // earlier address one.
+    const fields = new Set(
+      accepted.flatMap((e) =>
+        Array.isArray(e.meta?.fieldsChanged) ? e.meta.fieldsChanged.map(String) : [],
+      ),
+    );
+    return {
+      ...this.opsDispatch.editableRecipient(courierCode, d),
+      phone: d.phoneE164,
+      city: d.city,
+      state: d.stateProvince,
+      pincode: d.postalCode,
+      corrected: accepted[0] === undefined ? null : { at: accepted[0].at, fields: [...fields] },
+    };
+  }
 
   /**
    * Correct the destination on a live consignment.

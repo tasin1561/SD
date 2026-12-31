@@ -20,6 +20,7 @@ import { TextArea, TextField } from '@skydrop/ui/app/text-field';
 import { useToast } from '@skydrop/ui/app/toast';
 import {
   useAttachEwaybill,
+  useCourierRecipient,
   useCancelWithCourier,
   useRecordCancelledOutside,
   useEditShipment,
@@ -29,6 +30,7 @@ import {
   useShipmentInsight,
 } from '@/lib/ops-hooks';
 import { serverVerdict } from '@/lib/server-verdict';
+import { When } from '@/components/easy/when';
 import { Facts } from './order-ops-parts';
 import './order-shipping.css';
 import { useT } from '@/i18n/client';
@@ -624,6 +626,14 @@ function VoidedWaybill({
   );
 }
 
+type RecipientDraft = { name?: string; phone?: string; address?: string };
+
+/**
+ * Correct what the courier was given. The boxes open already filled with
+ * it, and only what the person really changed is sent: the courier keeps
+ * the rest. If the details cannot be read the boxes open empty and the
+ * form still works.
+ */
 export function EditRecipientModal({
   shipmentId,
   open,
@@ -636,44 +646,62 @@ export function EditRecipientModal({
   const t = useT();
   const toast = useToast();
   const edit = useEditShipment();
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [address, setAddress] = useState('');
+  const current = useCourierRecipient(shipmentId, open);
+  // Only what was typed. An untouched box shows the courier's own value.
+  const [draft, setDraft] = useState<RecipientDraft>({});
   const [error, setError] = useState<string | null>(null);
+  const was = current.data;
 
-  const anything = name.trim() !== '' || phone.trim() !== '' || address.trim() !== '';
+  function changed(field: keyof RecipientDraft): string | null {
+    const next = draft[field]?.trim() ?? '';
+    return next === '' || next === was?.[field].trim() ? null : next;
+  }
+  const name = changed('name');
+  const phone = changed('phone');
+  const address = changed('address');
+  const anything = name !== null || phone !== null || address !== null;
+
+  function close(next: boolean): void {
+    if (!next) {
+      setDraft({});
+      setError(null);
+    }
+    onOpenChange(next);
+  }
 
   async function submit(): Promise<void> {
     setError(null);
     try {
       const r = await edit.mutateAsync({
         shipmentId,
-        ...(name.trim() === '' ? {} : { name: name.trim() }),
-        ...(phone.trim() === '' ? {} : { phone: phone.trim() }),
-        ...(address.trim() === '' ? {} : { address: address.trim() }),
+        ...(name === null ? {} : { name }),
+        ...(phone === null ? {} : { phone }),
+        ...(address === null ? {} : { address }),
       });
       if (!r.success) throw new Error(r.message ?? t('ndrAct.notAccepted'));
       toast.success(t('ordersCourierOpsPanel.correctionSentToTheCourier'));
-      setName('');
-      setPhone('');
-      setAddress('');
-      onOpenChange(false);
+      close(false);
     } catch (err) {
       setError(serverVerdict(err));
     }
   }
 
+  const before = (field: keyof RecipientDraft): { hint?: string } =>
+    was !== undefined && draft[field] !== undefined && draft[field].trim() !== was[field].trim()
+      ? { hint: t('ndrAct.fixBefore', { value: was[field] }) }
+      : {};
+
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={close}
       size="md"
       icon={<PenLine size={18} />}
       title={t('ordersCourierOpsPanel.correctTheRecipient')}
-      description={t('ordersCourierOpsPanel.onlyTheFieldsYouFill')}
+      description={t('ndrAct.fixIntro')}
       footer={
         <DialogFooter>
-          <Button variant="secondary" size="md" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" size="md" onClick={() => close(false)}>
             {t('ordersCourierOpsPanel.cancel')}
           </Button>
           <AsyncButton
@@ -690,33 +718,65 @@ export function EditRecipientModal({
         </DialogFooter>
       }
     >
-      <div className="os-fields">
-        <TextField
-          id="edit-name"
-          label={t('ordersCourierOpsPanel.name')}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <TextField
-          id="edit-phone"
-          label={t('ordersCourierOpsPanel.phone')}
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="+919812345678"
-        />
-        <TextArea
-          id="edit-address"
-          label={t('ordersCourierOpsPanel.address')}
-          rows={3}
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-        />
-        {error !== null && (
-          <p className="oo-error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
+      {current.isLoading ? (
+        <Skeleton height="14rem" />
+      ) : (
+        <div className="os-fields">
+          {current.isError && <p className="os-note">{t('ndrAct.fixUnread')}</p>}
+          {was?.corrected != null && (
+            <p className="os-note">
+              {t('ndrAct.fixCorrected', {
+                fields: was.corrected.fields
+                  .map((f) =>
+                    f === 'name' || f === 'phone' || f === 'address'
+                      ? t(`ordersCourierOpsPanel.${f}`)
+                      : f,
+                  )
+                  .join(', '),
+              })}{' '}
+              <When iso={was.corrected.at} time />
+            </p>
+          )}
+          <TextField
+            id="edit-name"
+            label={t('ordersCourierOpsPanel.name')}
+            value={draft.name ?? was?.name ?? ''}
+            onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+            {...before('name')}
+          />
+          <TextField
+            id="edit-phone"
+            label={t('ordersCourierOpsPanel.phone')}
+            inputMode="tel"
+            value={draft.phone ?? was?.phone ?? ''}
+            onChange={(e) => setDraft((d) => ({ ...d, phone: e.target.value }))}
+            placeholder="+919812345678"
+            {...before('phone')}
+          />
+          <TextArea
+            id="edit-address"
+            label={t('ordersCourierOpsPanel.address')}
+            rows={4}
+            value={draft.address ?? was?.address ?? ''}
+            onChange={(e) => setDraft((d) => ({ ...d, address: e.target.value }))}
+            {...before('address')}
+          />
+          {was !== undefined && (
+            <p className="os-note">
+              {t('ndrAct.fixFixed', {
+                place: [was.addressLine2, was.city, was.state, was.pincode]
+                  .filter((x) => x !== null && x !== '')
+                  .join(', '),
+              })}
+            </p>
+          )}
+          {error !== null && (
+            <p className="oo-error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
     </Dialog>
   );
 }

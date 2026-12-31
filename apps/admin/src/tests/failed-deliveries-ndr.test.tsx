@@ -58,11 +58,24 @@ const queueRow = {
   shipment: { shipmentNumber: 'SH-1', awbNumber: '38061110000001' },
 };
 
+const recipient = {
+  name: 'Ravi 1',
+  phone: '+919876543211',
+  address: '12 MG Road, Near Temple',
+  addressLine2: null,
+  city: 'Pune',
+  state: 'Maharashtra',
+  pincode: '411001',
+  corrected: null,
+};
+
 function render(ndr: unknown[], queue: unknown[] = [queueRow], ok = true) {
-  const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+  const fetchImpl = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
     const url = String(input);
     if (url.includes('/delivery-actions/ndr-watch')) return json(ndr);
     if (url.includes('/api/admin/delivery-actions')) return json(queue);
+    if (url.endsWith('/edit')) return json({ success: true, message: null });
+    if (url.includes('/recipient')) return json(recipient);
     if (url.includes('ndr-action'))
       return json({ success: ok, message: ok ? null : 'Attempt count 3' });
     return json({});
@@ -155,5 +168,27 @@ describe('Failed deliveries — acting on the row', () => {
     fireEvent.click(guide);
     for (const words of [/Opens a call/, /once more/, /corrected name/, /return the parcel/])
       expect(screen.getByText(words)).toBeTruthy();
+  });
+
+  it('opens the correction filled in, and sends only what changed', async () => {
+    const fetchImpl = render([ndrRow(1)], []);
+    fireEvent.click(await screen.findByRole('button', { name: 'Fix address or phone' }));
+    const dialog = await screen.findByRole('dialog');
+    const phone = await within(dialog).findByLabelText<HTMLInputElement>('Phone');
+    expect(phone.value).toBe('+919876543211');
+    expect(within(dialog).getByLabelText<HTMLInputElement>('Name').value).toBe('Ravi 1');
+    expect(within(dialog).getByLabelText<HTMLTextAreaElement>('Address').value).toBe(
+      '12 MG Road, Near Temple',
+    );
+    expect(within(dialog).getByText(/Pune, Maharashtra, 411001/)).toBeTruthy();
+    const send = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send correction' });
+    expect(send.disabled).toBe(true);
+    fireEvent.change(phone, { target: { value: '+919000000001' } });
+    expect(within(dialog).getByText('Before: +919876543211')).toBeTruthy();
+    fireEvent.click(send);
+    await waitFor(() => {
+      const call = fetchImpl.mock.calls.find((c) => String(c[0]).endsWith('/edit'));
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({ phone: '+919000000001' });
+    });
   });
 });

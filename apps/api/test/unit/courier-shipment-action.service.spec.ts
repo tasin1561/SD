@@ -1,3 +1,4 @@
+import { CourierOpsDispatchService } from '../../src/modules/courier-ops/services/courier-ops-dispatch.service';
 import { BadRequestException } from '@nestjs/common';
 import { ShipmentStatus } from '@skydrop/db';
 import { CourierShipmentActionService } from '../../src/modules/courier-ops/services/courier-shipment-action.service';
@@ -68,6 +69,8 @@ function make(
     stubbed?: boolean;
     /** The cancel claim is held by somebody else. */
     claimTaken?: boolean;
+    /** Corrections on the audit trail, newest first. */
+    edits?: unknown[];
   } = {},
 ): Deps {
   const audit = jest.fn(async () => undefined);
@@ -139,6 +142,7 @@ function make(
     client: {
       deliveryAttempt: { findFirst: deliveryAttemptFindFirst },
       shipment: { updateMany: stamp },
+      auditLog: { findMany: jest.fn(async () => opts.edits ?? []) },
     },
   };
   const contextSvc = { resolve: jest.fn(async () => ctx(opts.context ?? {})) };
@@ -162,6 +166,8 @@ function make(
     // assert the courier was never called at all.
     {
       isStubbedInProduction: async () => opts.stubbed ?? false,
+      // The real rule: which text an edit replaces is what is under test.
+      editableRecipient: CourierOpsDispatchService.prototype.editableRecipient,
       cancel: (
         _courierCode: string,
         _accountId: string | null,
@@ -291,6 +297,53 @@ describe('CourierShipmentActionService — NDR action', () => {
         metadata: expect.objectContaining({ nslCode: 'EOD-74', uplId: 'upl-123' }),
       }),
     );
+  });
+});
+
+describe('CourierShipmentActionService — the details to correct', () => {
+  const destination = {
+    name: 'Asha & Co',
+    addressLine1: '12 MG Road; Flat #4',
+    addressLine2: 'Near Temple',
+    city: 'Pune',
+    stateProvince: 'Maharashtra',
+    postalCode: '411001',
+    phoneE164: '+919812345678',
+    email: null,
+  };
+
+  it('gives Delhivery’s one address string, as it was sent', async () => {
+    const { svc } = make({ context: { courierCode: 'delhivery', destination } });
+    const r = await svc.currentRecipient(SHIPMENT_ID);
+    expect(r.name).toBe('Asha Co');
+    expect(r.address).toBe('12 MG Road Flat 4, Near Temple');
+    expect(r.addressLine2).toBeNull();
+    expect(r.pincode).toBe('411001');
+    expect(r.corrected).toBeNull();
+  });
+
+  it('keeps line 2 apart for Shiprocket, whose edit re-sends it', async () => {
+    const { svc } = make({ context: { courierCode: 'shiprocket', destination } });
+    const r = await svc.currentRecipient(SHIPMENT_ID);
+    expect(r.address).toBe('12 MG Road; Flat #4');
+    expect(r.addressLine2).toBe('Near Temple');
+  });
+
+  it('names every accepted correction and ignores a refused one', async () => {
+    const at = new Date('2026-12-30T10:00:00.000Z');
+    const edit = (success: boolean, fieldsChanged: string[], createdAt: Date) => ({
+      createdAt,
+      metadata: { success, fieldsChanged },
+    });
+    const { svc } = make({
+      edits: [
+        edit(false, ['name'], new Date('2026-12-31T10:00:00.000Z')),
+        edit(true, ['phone'], at),
+        edit(true, ['address'], new Date('2026-12-29T10:00:00.000Z')),
+      ],
+    });
+    const r = await svc.currentRecipient(SHIPMENT_ID);
+    expect(r.corrected).toEqual({ at, fields: ['phone', 'address'] });
   });
 });
 

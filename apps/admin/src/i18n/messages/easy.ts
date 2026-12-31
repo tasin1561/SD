@@ -213,6 +213,27 @@ export const easy = defineMessages({
     'কুরিয়ারকে থামতে ও পার্সেল আমাদের গুদামে ফেরত দিতে বলে। ক্লায়েন্টের রিটার্ন ফি লাগে, আর এটি ফেরানো কঠিন। শুধু গ্রাহক না চাইলে।',
     'कूरियर से रुकने और पार्सल हमारे गोदाम लौटाने को कहता है। क्लाइंट को रिटर्न शुल्क लगता है, और इसे पलटना मुश्किल है। सिर्फ़ तब जब ग्राहक को नहीं चाहिए।',
   ],
+  'ndrAct.fixIntro': [
+    'This is what the courier has. Change only what is wrong; only your changes are sent. The courier refuses changes once the parcel is out for delivery or finished.',
+    'কুরিয়ারের কাছে এই তথ্য আছে। যা ভুল শুধু তা বদলান; শুধু আপনার বদলানো অংশই পাঠানো হয়। পার্সেল ডেলিভারিতে বেরিয়ে গেলে বা শেষ হলে কুরিয়ার বদল নেয় না।',
+    'कूरियर के पास यह जानकारी है। सिर्फ़ जो गलत है वही बदलें; सिर्फ़ आपके बदलाव भेजे जाते हैं। पार्सल डिलीवरी पर निकल जाने या पूरा होने के बाद कूरियर बदलाव नहीं लेता।',
+  ],
+  'ndrAct.fixBefore': ['Before: {value}', 'আগে ছিল: {value}', 'पहले था: {value}'],
+  'ndrAct.fixFixed': [
+    'Cannot be changed here: {place}',
+    'এখানে বদলানো যায় না: {place}',
+    'यहाँ नहीं बदला जा सकता: {place}',
+  ],
+  'ndrAct.fixUnread': [
+    'The current details could not be read. Fill only what you want to change.',
+    'বর্তমান তথ্য পড়া যায়নি। যা বদলাতে চান শুধু তা লিখুন।',
+    'मौजूदा जानकारी पढ़ी नहीं जा सकी। जो बदलना है सिर्फ़ वही भरें।',
+  ],
+  'ndrAct.fixCorrected': [
+    'Already corrected with the courier: {fields}. The boxes below show the details as first booked. Last corrected',
+    'কুরিয়ারের কাছে আগেই সংশোধন করা হয়েছে: {fields}। নিচের ঘরে প্রথম বুকিংয়ের তথ্য দেখানো হচ্ছে। শেষ সংশোধন',
+    'कूरियर के पास पहले ही सुधारा गया: {fields}। नीचे पहली बुकिंग वाली जानकारी है। आखिरी सुधार',
+  ],
   'ndrAct.notAccepted': [
     'The courier did not accept this.',
     'কুরিয়ার এটি গ্রহণ করেনি।',
