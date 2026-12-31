@@ -6,6 +6,14 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 export const AWB_GENERATION_QUEUE_NAME = 'courier-awb-generation';
 export const JOB_GENERATE_MANIFEST_AWBS = 'generate-manifest-awbs';
 export const JOB_GENERATE_ORDER_AWB = 'generate-order-awb';
+/**
+ * Tries for ONE order's waybill at confirmation (2026-12-31). A courier's
+ * "not right now" is usually over in seconds, and every minute without a
+ * label risks the parcel missing the picking sheet — so it is asked again
+ * over about a minute (1 s, 5 s, then every 15 s) before the five-minute
+ * sweep takes over.
+ */
+export const ORDER_AWB_ATTEMPTS = 6;
 export const AWB_BACKOFF_STRATEGY = 'awb-per-attempt';
 
 export interface GenerateManifestAwbsJob {
@@ -93,7 +101,7 @@ export class AwbGenerationQueue implements OnModuleInit, OnModuleDestroy {
     const job = await this.queue.add(
       JOB_GENERATE_ORDER_AWB,
       { orderId },
-      { jobId: `order-${orderId}` },
+      { jobId: `order-${orderId}`, attempts: ORDER_AWB_ATTEMPTS },
     );
     return String(job.id);
   }

@@ -19,6 +19,7 @@ function make(opts: {
   balances: Record<string, number | null>;
   results?: Record<string, JobResult>;
   openAlerts?: string[];
+  error?: string;
 }) {
   const asked: string[] = [];
   const reads: string[] = [];
@@ -43,7 +44,12 @@ function make(opts: {
   const awbJob = {
     processOrder: async (orderId: string) => {
       asked.push(orderId);
-      return { orderId, shipmentId: 's', result: opts.results?.[orderId] ?? 'GENERATED' };
+      return {
+        orderId,
+        shipmentId: 's',
+        result: opts.results?.[orderId] ?? 'GENERATED',
+        error: opts.error,
+      };
     },
   };
   const raised: Array<{ dedupeKey: string; detail: string }> = [];
@@ -52,7 +58,8 @@ function make(opts: {
     raise: async (i: { dedupeKey: string; detail: string }) => {
       raised.push(i);
     },
-    openDedupeKeys: async () => opts.openAlerts ?? [],
+    openDedupeKeys: async (prefix: string) =>
+      (opts.openAlerts ?? []).filter((k) => k.startsWith(prefix)),
     resolveByKey: async (key: string) => {
       resolved.push(key);
       return 1;
@@ -69,7 +76,7 @@ function make(opts: {
 
 const link = (orderId: string, code = 'shiprocket', account = 'a1'): Link => ({
   orderId,
-  shipment: { courierCode: code, courierAccountId: account },
+  shipment: { courierCode: code, courierAccountId: account, createdAt: new Date() },
 });
 
 describe('AwbWalletRedriveService.sweep', () => {
@@ -100,14 +107,57 @@ describe('AwbWalletRedriveService.sweep', () => {
     expect(t.asked).toEqual([]);
   });
 
-  it('stops on an account at the first failure (wallet ran dry, courier down)', async () => {
+  it('one parcel that fails does not block the labels behind it', async () => {
     const t = make({
       links: [link('o1'), link('o2'), link('o3')],
       balances: { 'shiprocket:a1': 5000 },
-      results: { o2: 'ERROR' },
+      results: { o1: 'ERROR' },
     });
-    await t.svc.sweep();
-    expect(t.asked).toEqual(['o1', 'o2']);
+    const r = await t.svc.sweep();
+    expect(t.asked).toEqual(['o1', 'o2', 'o3']);
+    expect(r.booked).toBe(2);
+  });
+
+  it('gives up on an account after three failures, and at once on a dry wallet', async () => {
+    const links = ['o1', 'o2', 'o3', 'o4', 'o5'].map((o) => link(o));
+    const down = make({
+      links,
+      balances: { 'shiprocket:a1': 5000 },
+      results: { o1: 'ERROR', o2: 'ERROR', o3: 'ERROR' },
+    });
+    await down.svc.sweep();
+    expect(down.asked).toEqual(['o1', 'o2', 'o3']);
+    const dry = make({
+      links,
+      balances: { 'shiprocket:a1': 5000 },
+      results: { o1: 'ERROR' },
+      error: 'WALLET_EMPTY: top up the Shiprocket wallet',
+    });
+    await dry.svc.sweep();
+    expect(dry.asked).toEqual(['o1']);
+  });
+
+  it('a label still missing after fifteen minutes is told to a person, with the reason', async () => {
+    const now = new Date('2026-12-31T10:00:00Z');
+    const waiting = (orderId: string, minutes: number): Link => ({
+      orderId,
+      shipment: {
+        courierCode: 'shiprocket',
+        courierAccountId: 'a1',
+        createdAt: new Date(now.getTime() - minutes * 60_000),
+      },
+    });
+    const t = make({
+      links: [waiting('old', 16), waiting('new', 5)],
+      balances: { 'shiprocket:a1': 5000 },
+      results: { old: 'ERROR', new: 'ERROR' },
+      error: 'courier is not available',
+      openAlerts: ['awb-late:gone'],
+    });
+    await t.svc.sweep(now);
+    expect(t.raised.map((r) => r.dedupeKey)).toEqual(['awb-late:old']);
+    expect(t.raised[0]!.detail).toContain('courier is not available');
+    expect(t.resolved).toContain('awb-late:gone');
   });
 
   it('a refusal the job routed out does not stop the run', async () => {
@@ -127,14 +177,14 @@ describe('AwbWalletRedriveService.sweep', () => {
     expect(t.asked).toHaveLength(REDRIVE_MAX_PER_ACCOUNT);
   });
 
-  it('only live, waybill-less shipments between ten minutes and a week old', async () => {
+  it('only live, waybill-less shipments between three minutes and a week old', async () => {
     const now = new Date('2026-12-17T12:00:00Z');
     const t = make({ links: [], balances: {} });
     await t.svc.sweep(now);
     const shipment = t.where()['shipment'] as Record<string, unknown>;
     expect(shipment).toMatchObject({ awbNumber: null, supersededAt: null, deletedAt: null });
     const created = shipment['createdAt'] as { lt: Date; gte: Date };
-    expect(created.lt).toEqual(new Date('2026-12-17T11:50:00Z'));
+    expect(created.lt).toEqual(new Date('2026-12-17T11:57:00Z'));
     expect(created.gte).toEqual(new Date('2026-12-10T12:00:00Z'));
   });
 

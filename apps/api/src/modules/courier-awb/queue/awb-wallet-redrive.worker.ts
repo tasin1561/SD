@@ -9,11 +9,11 @@ export const AWB_WALLET_REDRIVE_QUEUE = 'awb-wallet-redrive';
 export const JOB_AWB_WALLET_REDRIVE = 'redrive-awb-after-top-up';
 
 /**
- * Every ten minutes: a top-up shows as labels within minutes, not the next
+ * Every five minutes (ten until 2026-12-31): a top-up shows as labels within minutes, not the next
  * day. With nothing waiting the run is one indexed query and no courier
  * call (AwbWalletRedriveService).
  */
-export const AWB_WALLET_REDRIVE_CRON = '*/10 * * * *';
+export const AWB_WALLET_REDRIVE_CRON = '*/5 * * * *';
 
 const DEFAULT_JOB_OPTIONS: JobsOptions = {
   attempts: 3,

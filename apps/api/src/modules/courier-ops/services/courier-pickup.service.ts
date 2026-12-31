@@ -1015,7 +1015,7 @@ export class CourierPickupService {
             awbNumber: { not: null },
             packCompletedAt: null,
             status: { in: [ShipmentStatus.CREATED, ShipmentStatus.AWB_GENERATED] },
-            awbGeneratedAt: { lt: new Date(now.getTime() - UNPACKED_ALERT_HOURS * 3_600_000) },
+            awbGeneratedAt: { lt: now },
             orderShipments: {
               some: {
                 order: {
@@ -1031,14 +1031,31 @@ export class CourierPickupService {
             awbNumber: true,
             awbGeneratedAt: true,
             pickBatchId: true,
+            createdAt: true,
             originWarehouseId: true,
             orderShipments: { select: { order: { select: { orderNumber: true } } }, take: 1 },
           },
           orderBy: { awbGeneratedAt: 'asc' },
           take: 200,
         });
+        const lastSheet = new Map<string, number>();
+        for (const warehouseId of new Set(rows.map((r) => r.originWarehouseId))) {
+          const b = await this.prisma.client.pickBatch.findFirst({
+            where: { warehouseId },
+            orderBy: { createdAt: 'desc' },
+            select: { createdAt: true },
+          });
+          if (b !== null) lastSheet.set(warehouseId, b.createdAt.getTime());
+        }
         const byWarehouse = new Map<string, string[]>();
         for (const r of rows) {
+          const madeAt = (r.awbGeneratedAt ?? now).getTime();
+          const sheetAt = lastSheet.get(r.originWarehouseId) ?? 0;
+          // A label that came after the sheet the order should have been on
+          // is told at once: nobody prints a second sheet unprompted.
+          const missedSheet =
+            r.pickBatchId === null && sheetAt > r.createdAt.getTime() && sheetAt < madeAt;
+          if (!missedSheet && now.getTime() - madeAt < UNPACKED_ALERT_HOURS * 3_600_000) continue;
           const hours = Math.floor(
             (now.getTime() - (r.awbGeneratedAt ?? now).getTime()) / 3_600_000,
           );
@@ -1046,7 +1063,11 @@ export class CourierPickupService {
           const list = byWarehouse.get(r.originWarehouseId) ?? [];
           list.push(
             `${r.orderShipments[0]?.order.orderNumber ?? r.awbNumber ?? 'parcel'} — waybill made ${age} ago, ` +
-              (r.pickBatchId === null ? 'on NO picking sheet' : 'on a sheet, not packed'),
+              (missedSheet
+                ? 'on NO picking sheet: its label came after the last sheet was printed'
+                : r.pickBatchId === null
+                  ? 'on NO picking sheet'
+                  : 'on a sheet, not packed'),
           );
           byWarehouse.set(r.originWarehouseId, list);
         }

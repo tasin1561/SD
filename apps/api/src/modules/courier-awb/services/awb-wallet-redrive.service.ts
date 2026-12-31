@@ -4,7 +4,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { CourierOpsDispatchService } from '../../courier-ops/services/courier-ops-dispatch.service';
 import { SystemIssueService } from '../../system-issues/services/system-issue.service';
 import { AwbGenerationJobService } from './awb-generation-job.service';
-import { walletFallbackMinutes } from './wallet-fallback';
+import { isWalletEmpty, walletFallbackMinutes } from './wallet-fallback';
 
 /** A rough booking cost per parcel, for the top-up the alert asks for. */
 export const WALLET_TOPUP_PER_PARCEL_INR = 100;
@@ -20,7 +20,7 @@ const WALLET_ALERT_KEY_PREFIX = 'courier-wallet-short:';
  * the stalled-order sweep's hours have passed. So after a top-up the
  * warehouse still had no labels until the next day.
  *
- * Every ten minutes this looks for live shipments with no waybill on a
+ * Every five minutes this looks for live shipments with no waybill on a
  * courier that HAS a wallet (`readWalletBalance` answers only for those;
  * every other courier is left to the stall sweep), reads that account's
  * balance once, and when it can pay for a booking asks for each waybill
@@ -28,16 +28,22 @@ const WALLET_ALERT_KEY_PREFIX = 'courier-wallet-short:';
  * one indexed query and no courier call. A wallet still too low: one
  * balance read and nothing booked.
  *
- * Bounded on purpose. Only parcels at least ten minutes old (the
+ * Bounded on purpose. Only parcels at least three minutes old (the
  * confirmation-time job has had its turn) and at most a week old (older
  * is the stall sweep's and a person's), at most MAX_PER_ACCOUNT a run, and
- * a run stops booking on an account the moment a booking fails, so a
- * courier that is down or a wallet that ran dry mid-run costs one call,
- * not forty. A refusal is handled inside the job exactly as at
+ * a run stops booking on an account after REDRIVE_MAX_FAILURES failures
+ * (at once when the wallet ran dry), so a courier that is down costs three
+ * calls, not forty — while ONE parcel that keeps failing no longer blocks
+ * every label behind it (2026-12-31). A refusal is handled inside the job exactly as at
  * confirmation (fail over, or a person places it); this never retries a
  * parcel the job has retired.
  */
-export const REDRIVE_MIN_AGE_MS = 10 * 60_000;
+export const REDRIVE_MIN_AGE_MS = 3 * 60_000;
+/** Failures on one account before a run gives up on it. */
+export const REDRIVE_MAX_FAILURES = 3;
+/** Still no label after this long: a person is told, with the reason. */
+export const LATE_LABEL_ALERT_MS = 15 * 60_000;
+const LATE_LABEL_KEY_PREFIX = 'awb-late:';
 export const REDRIVE_MAX_AGE_MS = 7 * 24 * 3_600_000;
 /** Enough for a booking at the highest rate seen; below it nothing is tried. */
 export const REDRIVE_MIN_BALANCE_INR = 150;
@@ -91,12 +97,14 @@ export class AwbWalletRedriveService {
         shipment: {
           select: { courierCode: true, courierAccountId: true, createdAt: true },
         },
+        order: { select: { orderNumber: true } },
       },
       orderBy: { shipment: { createdAt: 'asc' } },
       take: 500,
     });
     if (links.length === 0) {
       await this.clearWalletAlerts(new Set());
+      await this.clearLateLabels(new Set());
       return { waiting: 0, accountsTooLow: 0, tried: 0, booked: 0 };
     }
     const fallbackMinutes = await walletFallbackMinutes(this.prisma);
@@ -134,6 +142,7 @@ export class AwbWalletRedriveService {
     let tried = 0;
     let booked = 0;
     const short = new Set<string>();
+    const failed = new Map<string, string>();
     for (const g of byAccount.values()) {
       const balance = await this.opsDispatch
         .readWalletBalance(g.courierCode, g.accountId)
@@ -156,6 +165,7 @@ export class AwbWalletRedriveService {
         }
         continue;
       }
+      let failures = 0;
       for (const orderId of g.orders.slice(0, REDRIVE_MAX_PER_ACCOUNT)) {
         tried++;
         const r = await this.awbJob.processOrder(orderId).catch((err: unknown) => {
@@ -163,6 +173,7 @@ export class AwbWalletRedriveService {
             { orderId, err: err instanceof Error ? err.message : String(err) },
             'wallet re-drive: AWB job threw',
           );
+          failed.set(orderId, err instanceof Error ? err.message : String(err));
           return null;
         });
         if (r !== null && (r.result === 'GENERATED' || r.result === 'ALREADY_HAS_AWB')) {
@@ -172,12 +183,16 @@ export class AwbWalletRedriveService {
         // Refused-and-routed (SUPERSEDED) or paused for a person's
         // choice is the job doing its work; carry on with the next.
         if (r !== null && r.result !== 'ERROR') continue;
-        // A failure: the courier is down or the wallet ran dry mid-run.
-        // Stop on this account; the next run asks again.
-        break;
+        // A failure. A dry wallet refuses everything after it; anything
+        // else may be this one parcel, so the ones behind it still get
+        // their turn until it looks like the courier itself.
+        if (r !== null) failed.set(orderId, r.error ?? 'the courier gave no reason');
+        failures++;
+        if (isWalletEmpty(r?.error) || failures >= REDRIVE_MAX_FAILURES) break;
       }
     }
     await this.clearWalletAlerts(short);
+    await this.raiseLateLabels(links, failed, now);
     const result = { waiting: links.length, accountsTooLow, tried, booked };
     if (tried > 0) this.logger.log(result, 'wallet re-drive');
     return result;
@@ -225,6 +240,65 @@ export class AwbWalletRedriveService {
         { err: err instanceof Error ? err.message : String(err) },
         'wallet re-drive: could not raise the low-wallet alert',
       );
+    }
+  }
+
+  /**
+   * A parcel the courier keeps refusing "for now": say so on the Needs a
+   * person board after fifteen minutes, in the courier's own words. Before
+   * this the first anybody heard was six hours later, when the day's
+   * picking sheet had long been printed without it.
+   */
+  private async raiseLateLabels(
+    links: ReadonlyArray<{
+      orderId: string;
+      order?: { orderNumber: string } | null;
+      shipment: { courierCode: string | null; createdAt: Date } | null;
+    }>,
+    failed: ReadonlyMap<string, string>,
+    now: Date,
+  ): Promise<void> {
+    const live = new Set<string>();
+    for (const l of links) {
+      const why = failed.get(l.orderId);
+      // An empty wallet has its own alert, with the amount to top up.
+      if (why === undefined || isWalletEmpty(why) || l.shipment === null) continue;
+      const waitedMs = now.getTime() - l.shipment.createdAt.getTime();
+      const key = `${LATE_LABEL_KEY_PREFIX}${l.orderId}`;
+      if (waitedMs < LATE_LABEL_ALERT_MS || live.has(key)) continue;
+      live.add(key);
+      try {
+        await this.issues.raise({
+          kind: SystemIssueKind.INTEGRATION,
+          severity: 'HIGH',
+          source: 'AwbWalletRedriveService',
+          dedupeKey: key,
+          title: `${l.order?.orderNumber ?? 'An order'}: no label after ${Math.floor(waitedMs / 60_000)} minutes`,
+          detail:
+            `${l.shipment.courierCode ?? 'The courier'} would not give a waybill: "${why}". ` +
+            `It is asked again every five minutes. Until it has a label it is on no picking sheet; ` +
+            `choose another courier on the order if it has to go today.`,
+          metadata: { orderId: l.orderId, courierCode: l.shipment.courierCode, reason: why },
+        });
+      } catch (err) {
+        this.logger.warn(
+          { err: err instanceof Error ? err.message : String(err) },
+          'could not raise the late-label alert',
+        );
+      }
+    }
+    await this.clearLateLabels(live);
+  }
+
+  /** Close a late-label alert once the parcel is booked or gone. */
+  private async clearLateLabels(stillLate: ReadonlySet<string>): Promise<void> {
+    try {
+      for (const key of await this.issues.openDedupeKeys(LATE_LABEL_KEY_PREFIX)) {
+        if (stillLate.has(key)) continue;
+        await this.issues.resolveByKey(key, 'The label is made, or the order no longer needs one.');
+      }
+    } catch {
+      // A stale open alert is cleared by the next run.
     }
   }
 

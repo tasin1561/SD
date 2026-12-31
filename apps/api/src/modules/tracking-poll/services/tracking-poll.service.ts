@@ -20,6 +20,7 @@ import { TrackingEventAppendService } from '../../tracking-events/services/track
 import { AuditLogService } from '../../auth-common/services/audit-log.service';
 import { OrderWriteService } from '../../order/services/order-write.service';
 import { CourierCatchUpService } from '../../courier-catch-up/services/courier-catch-up.service';
+import { CourierCatchUpBackfillService } from '../../courier-catch-up/services/courier-catch-up-backfill.service';
 import { CourierCancelledWaybillService } from '../../courier-catch-up/services/courier-cancelled-waybill.service';
 
 /*
@@ -197,6 +198,7 @@ export class TrackingPollService {
     // Nest always injects it.
     @Optional() private readonly catchUp?: CourierCatchUpService,
     @Optional() private readonly cancelledWaybills?: CourierCancelledWaybillService,
+    @Optional() private readonly behind?: CourierCatchUpBackfillService,
   ) {}
 
   /**
@@ -260,7 +262,16 @@ export class TrackingPollService {
     // every time either API had a bad twenty minutes.
     if (anySourceMoved) await this.stampHeartbeat();
 
-    // Every parcel's latest scan is now in: hold any whose waybill the
+    // Every parcel's latest scan is now in: put right any order that did
+    // not follow its courier (a scan is only ever applied once).
+    if (this.behind !== undefined) {
+      const levelled = await this.behind.levelBehind();
+      if (levelled.moved > 0 || levelled.stuck > 0) {
+        this.logger.log(levelled, 'Orders levelled with their latest courier scan');
+      }
+    }
+
+    // Hold any parcel whose waybill the
     // courier has cancelled, so a dead label never reaches the benches.
     if (this.cancelledWaybills !== undefined) {
       const held = await this.cancelledWaybills.sweep();

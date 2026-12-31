@@ -24,6 +24,7 @@ function make(opts: {
   waiting: Array<{ id: string; order: string; awbDaysAgo: number }>;
   outcomes: Record<string, { outcome: ParcelPickupOutcome['outcome']; status: string | null }>;
   openKeys?: string[];
+  lastSheet?: { createdAt: Date };
 }) {
   const shipments = opts.waiting.map((w) => ({
     courierShipmentId: w.id,
@@ -62,6 +63,7 @@ function make(opts: {
           findUnique: jest.fn(async () => ({ valueBoolean: opts.autoOn })),
         },
         warehouse: { findFirst: jest.fn(async () => ({ name: 'Bengaluru DC' })) },
+        pickBatch: { findFirst: jest.fn(async () => opts.lastSheet ?? null) },
       },
     } as never,
     { log: jest.fn(async () => undefined) } as never,
@@ -183,6 +185,7 @@ describe('CourierPickupService.checkUnpackedParcels', () => {
         awbNumber: '80221945882',
         awbGeneratedAt: new Date(Date.now() - 3 * DAY),
         pickBatchId: null,
+        createdAt: new Date(Date.now() - 3 * DAY),
         originWarehouseId: WH,
         orderShipments: [{ order: { orderNumber: 'SD-2026-26-002485' } }],
       },
@@ -195,6 +198,33 @@ describe('CourierPickupService.checkUnpackedParcels', () => {
     expect(issue.detail).toContain(
       'SD-2026-26-002485 — waybill made 3 days ago, on NO picking sheet',
     );
+  });
+
+  it('tells at once when the label came after the sheet; a fresh label with no sheet waits', async () => {
+    const MIN = 60_000;
+    const fresh = {
+      awbNumber: '802',
+      awbGeneratedAt: new Date(Date.now() - 20 * MIN),
+      createdAt: new Date(Date.now() - 46 * MIN),
+      pickBatchId: null,
+      originWarehouseId: WH,
+      orderShipments: [{ order: { orderNumber: 'SD-LATE' } }],
+    };
+    const missed = make({
+      autoOn: true,
+      waiting: [],
+      outcomes: {},
+      lastSheet: { createdAt: new Date(Date.now() - 44 * MIN) },
+    });
+    missed.findMany.mockResolvedValueOnce([fresh] as never);
+    await missed.svc.checkUnpackedParcels();
+    expect((missed.raise.mock.calls[0]?.[0] as { detail: string }).detail).toContain(
+      'SD-LATE — waybill made 0 hours ago, on NO picking sheet: its label came after',
+    );
+    const noSheetYet = make({ autoOn: true, waiting: [], outcomes: {} });
+    noSheetYet.findMany.mockResolvedValueOnce([fresh] as never);
+    await noSheetYet.svc.checkUnpackedParcels();
+    expect(noSheetYet.raise).not.toHaveBeenCalled();
   });
 
   it('clears the issue once everything booked is packed', async () => {

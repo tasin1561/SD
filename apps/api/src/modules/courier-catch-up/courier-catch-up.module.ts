@@ -18,6 +18,6 @@ import { CourierCancelledWaybillService } from './services/courier-cancelled-way
   imports: [PrismaModule, OrderModule, SystemIssuesModule, TrackingEventsModule, CourierOpsModule],
   controllers: [CourierCatchUpController],
   providers: [CourierCatchUpService, CourierCatchUpBackfillService, CourierCancelledWaybillService],
-  exports: [CourierCatchUpService, CourierCancelledWaybillService],
+  exports: [CourierCatchUpService, CourierCatchUpBackfillService, CourierCancelledWaybillService],
 })
 export class CourierCatchUpModule {}

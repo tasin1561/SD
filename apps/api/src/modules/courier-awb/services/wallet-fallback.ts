@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import { SHIPROCKET_WALLET_EMPTY } from '../../courier-shiprocket/services/shiprocket-client.service';
 
 /**
  * A parcel a prepaid courier refused for an EMPTY WALLET goes to the
@@ -21,4 +22,9 @@ export async function walletFallbackMinutes(prisma: PrismaService): Promise<numb
     // the default stands
   }
   return minutes > 0 ? minutes : null;
+}
+
+/** Did the courier refuse because our prepaid wallet with it is empty? */
+export function isWalletEmpty(error: string | null | undefined): boolean {
+  return (error ?? '').startsWith(SHIPROCKET_WALLET_EMPTY);
 }

@@ -460,7 +460,11 @@ export class AwbGenerationJobService {
    * shipment that already has one. It never doubles a real Delhivery
    * call or a real charge.
    */
-  async processOrder(orderId: string): Promise<AwbOrderJobResult> {
+  async processOrder(
+    orderId: string,
+    /** Keep the courier's own words when it says "not now" (the first tries). */
+    opts?: { readonly recordFailure?: boolean },
+  ): Promise<AwbOrderJobResult> {
     // The LIVE shipment: superseded ones carry `supersededAt` and are
     // replaced by a CREATED successor (CUR-7), so filtering on status
     // alone would pick up a retired parcel.
@@ -558,8 +562,19 @@ export class AwbGenerationJobService {
       if (gen.serviceable) {
         this.logger.warn(
           { orderId, shipmentId, error: gen.errorMessage },
-          'AWB generation failed transiently at confirmation — order continues; manifest close will retry',
+          'AWB generation failed transiently at confirmation — order continues and is asked again',
         );
+        if (opts?.recordFailure === true) {
+          await this.audit.log({
+            actorType: ActorType.SYSTEM,
+            actorId: null,
+            action: 'order.awb_try_failed',
+            entityType: 'order',
+            entityId: orderId,
+            severity: 'MEDIUM',
+            metadata: { shipmentId, errorCode: gen.errorCode ?? null, error: gen.errorMessage },
+          });
+        }
         return {
           orderId,
           shipmentId,

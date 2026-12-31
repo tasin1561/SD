@@ -70,6 +70,23 @@ const ON_THE_ROAD_NEXT: Readonly<Partial<Record<OrderStatus, OrderStatus>>> = {
   [OrderStatus.DELIVERY_FAILED]: OrderStatus.OUT_FOR_DELIVERY,
 };
 
+/** How far along the road a status is, for "is the courier ahead of us?". */
+const PROGRESS: Readonly<Partial<Record<OrderStatus, number>>> = {
+  [OrderStatus.DISPATCHED]: 1,
+  [OrderStatus.IN_TRANSIT]: 2,
+  [OrderStatus.OUT_FOR_DELIVERY]: 3,
+  [OrderStatus.DELIVERY_FAILED]: 4,
+  [OrderStatus.RTO_INITIATED]: 5,
+  [OrderStatus.RTO_IN_TRANSIT]: 6,
+  [OrderStatus.DELIVERED]: 7,
+  [OrderStatus.LOST_IN_TRANSIT]: 7,
+};
+
+/** True when the scan's status is further along than the order's. */
+export function courierIsAhead(current: OrderStatus, target: OrderStatus): boolean {
+  return (PROGRESS[target] ?? 0) > (PROGRESS[current] ?? 0);
+}
+
 /** Every order status the catch-up can start from. */
 export const CATCH_UP_FROM: readonly OrderStatus[] = [
   OrderStatus.PICKED,
@@ -79,4 +96,5 @@ export const CATCH_UP_FROM: readonly OrderStatus[] = [
   OrderStatus.IN_TRANSIT,
   OrderStatus.OUT_FOR_DELIVERY,
   OrderStatus.DELIVERY_FAILED,
+  OrderStatus.RTO_INITIATED,
 ];

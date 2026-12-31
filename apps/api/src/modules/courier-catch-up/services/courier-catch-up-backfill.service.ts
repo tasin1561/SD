@@ -1,12 +1,13 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
-import { ActorType, OrderStatus, Prisma, ShipmentStatus } from '@skydrop/db';
+import { ActorType, OrderStatus, Prisma, ShipmentStatus, SystemIssueKind } from '@skydrop/db';
+import { SystemIssueService } from '../../system-issues/services/system-issue.service';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { OrderWriteService } from '../../order/services/order-write.service';
 import {
   TrackingStatusMappingService,
   type ScanMappingDecision,
 } from '../../tracking-events/services/tracking-status-mapping.service';
-import { BEFORE_HANDOVER, CATCH_UP_FROM, catchUpSteps } from '../catch-up-steps';
+import { BEFORE_HANDOVER, CATCH_UP_FROM, catchUpSteps, courierIsAhead } from '../catch-up-steps';
 import { CourierCatchUpService } from './courier-catch-up.service';
 
 /**
@@ -34,6 +35,10 @@ const NOT_YET_PICKED: readonly OrderStatus[] = [
 
 /** How many orders one run call handles — kept under the proxy's 100 s. */
 export const RUN_CHUNK_MAX = 25;
+
+/** How many behind orders one poll cycle levels. */
+export const LEVEL_PER_CYCLE = 50;
+const BEHIND_KEY_PREFIX = 'courier-ahead:';
 
 type Where = 'in_transit' | 'delivered' | 'returning' | 'lost';
 
@@ -99,6 +104,7 @@ export class CourierCatchUpBackfillService {
     private readonly mapping: TrackingStatusMappingService,
     private readonly catchUp: CourierCatchUpService,
     private readonly orderWrite: OrderWriteService,
+    private readonly issues: SystemIssueService,
   ) {}
 
   async preview(): Promise<CatchUpPreview> {
@@ -185,6 +191,58 @@ export class CourierCatchUpBackfillService {
     };
   }
 
+  /**
+   * After every poll cycle: is any order still behind its courier?
+   *
+   * A scan is applied once, when it arrives; the watermark then says
+   * "seen", so a single failed step left an order wrong for good. This
+   * asks from the other side — the latest scan against the order as it
+   * stands — so whatever went wrong is put right within one cycle, by the
+   * same steps and the same matrix edges as a live scan. One that still
+   * will not move is named on the Needs a person board. Never throws.
+   */
+  async levelBehind(limit: number = LEVEL_PER_CYCLE): Promise<{ moved: number; stuck: number }> {
+    let moved = 0;
+    const stuck = new Set<string>();
+    try {
+      if (!(await this.catchUp.isEnabled())) return { moved, stuck: 0 };
+      const behind = await this.candidates();
+      for (const c of behind.slice(0, limit)) {
+        const at = await this.applyLatest(c);
+        if (at === c.target) {
+          moved += 1;
+          continue;
+        }
+        const key = `${BEHIND_KEY_PREFIX}${c.orderId}`;
+        stuck.add(key);
+        await this.issues.raise({
+          kind: SystemIssueKind.TRACKING_STALLED,
+          severity: 'HIGH',
+          source: 'CourierCatchUpBackfillService',
+          dedupeKey: key,
+          title: `${c.orderNumber}: the courier says ${words(c.target)}, Skydrop says ${words(at)}`,
+          detail:
+            `${c.courierCode} scanned this parcel as ${words(c.target)} on ${c.scanAt.toISOString()}, ` +
+            `and the order would not move there. It is tried again every tracking cycle; if this ` +
+            `stays open, move the order on from its page.`,
+        });
+      }
+      if (behind.length <= limit) {
+        for (const key of await this.issues.openDedupeKeys(BEHIND_KEY_PREFIX)) {
+          if (!stuck.has(key)) {
+            await this.issues.resolveByKey(key, 'The order and the courier agree again.');
+          }
+        }
+      }
+    } catch (err) {
+      this.logger.warn(
+        { err: err instanceof Error ? err.message : String(err) },
+        'Levelling behind orders failed; the next cycle tries again',
+      );
+    }
+    return { moved, stuck: stuck.size };
+  }
+
   /** Catch up, then land the scan's own transition — as a live scan would. */
   private async applyLatest(c: CatchUpCandidate): Promise<OrderStatus> {
     const decision = this.mapping.mapScan(c.scanStatus);
@@ -251,9 +309,19 @@ export class CourierCatchUpBackfillService {
       if (current === target) continue;
       const steps = catchUpSteps(current, target, decision.allowedFromOrderStatuses);
       if (steps === null) continue;
-      // Already allowed from here and NOT before handover: the live path
-      // would have moved it, so this is a stale latest scan, not a gap.
-      if (steps.length === 0 && BEFORE_HANDOVER[current] === undefined) continue;
+      // Already allowed from here: the live path tried this scan ONCE and
+      // the order did not follow (2026-12-31: six delivered parcels stuck
+      // at Out for delivery). Behind only if the courier is further along,
+      // and never where a person has placed the order by hand (ORD-2).
+      if (
+        steps.length === 0 &&
+        BEFORE_HANDOVER[current] === undefined &&
+        (r.has_admin_override || !courierIsAhead(current, target))
+      ) {
+        continue;
+      }
+      // A return that reaches us can be scanned "delivered" — to us.
+      if (target === OrderStatus.DELIVERED && r.came_back) continue;
       out.push({
         orderId: r.order_id,
         orderNumber: r.order_number,
@@ -276,6 +344,8 @@ export class CourierCatchUpBackfillService {
       order_id: string;
       order_number: string;
       order_status: string;
+      has_admin_override: boolean;
+      came_back: boolean;
       shipment_id: string;
       courier_code: string;
       scan_status: string;
@@ -294,6 +364,13 @@ export class CourierCatchUpBackfillService {
                o.id            AS order_id,
                o.order_number  AS order_number,
                o.status::text  AS order_status,
+               o.has_admin_override AS has_admin_override,
+               EXISTS (
+                 SELECT 1 FROM tracking_events back
+                  WHERE back.shipment_id = s.id
+                    AND back.is_visible_to_customer = true
+                    AND back.status::text IN ('rto_initiated', 'rto_in_transit', 'rto_delivered')
+               )               AS came_back,
                s.id            AS shipment_id,
                s.courier_code  AS courier_code,
                te.status::text AS scan_status,
@@ -314,6 +391,10 @@ export class CourierCatchUpBackfillService {
       ) latest
       ORDER BY latest.event_at ASC`;
   }
+}
+
+function words(status: OrderStatus): string {
+  return status.toLowerCase().replaceAll('_', ' ');
 }
 
 function isMove(

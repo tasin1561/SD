@@ -15,6 +15,7 @@ import {
   type GenerateManifestAwbsJob,
   type GenerateOrderAwbJob,
 } from './awb-generation.queue';
+import { isWalletEmpty } from '../services/wallet-fallback';
 import { SystemIssueService } from '../../system-issues/services/system-issue.service';
 
 /**
@@ -54,7 +55,18 @@ export class AwbGenerationWorker implements OnModuleInit, OnModuleDestroy {
           return;
         }
         if (job.name === JOB_GENERATE_ORDER_AWB) {
-          await this.jobService.processOrder((job.data as GenerateOrderAwbJob).orderId);
+          const r = await this.jobService.processOrder((job.data as GenerateOrderAwbJob).orderId, {
+            recordFailure: true,
+          });
+          // "Ask again later" used to RETURN, so the job counted as done and
+          // nothing asked again for 10-20 minutes: the label missed the
+          // day's picking sheet, the box was never packed and Shiprocket
+          // cancelled the waybill (2026-12-31: 13 late labels, none of
+          // them delivered). Thrown, it is retried in seconds. An empty
+          // wallet is the exception — seconds do not fill it.
+          if (r.result === 'ERROR' && !isWalletEmpty(r.error)) {
+            throw new Error(`Waybill not made yet, asking again: ${r.error ?? 'no reason given'}`);
+          }
           return;
         }
         this.logger.warn({ name: job.name }, 'Unknown AWB-generation job; ignoring');
