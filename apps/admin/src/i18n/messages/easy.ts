@@ -278,10 +278,11 @@ export const easy = defineMessages({
     'এখানে নয়: পার্সেল ডেলিভারিতে থাকলে কুরিয়ার দুটোই নেয় না। ব্যর্থ চেষ্টা জানালে ব্যর্থ ডেলিভারি পাতা ব্যবহার করুন।',
     'यहाँ नहीं: पार्सल डिलीवरी पर हो तो कूरियर दोनों मना करता है। असफल कोशिश बताने पर असफल डिलीवरी पेज इस्तेमाल करें।',
   ],
+  'ezNsa.outSince': ['Out since', 'বাইরে আছে', 'बाहर है, तारीख'],
   'ezNsa.nightInfo': [
-    'How many evenings the parcel has been out for delivery without being delivered.\n\n1st night: it went out today and did not arrive.\n2nd night: still out a day later.\n3rd night or more: chase these first.',
-    'পার্সেলটি ডেলিভারির জন্য বেরিয়ে কত সন্ধ্যা ধরে পৌঁছায়নি।\n\n1ম রাত: আজ বেরিয়েছে, পৌঁছায়নি।\n2য় রাত: এক দিন পরও বাইরে।\n3য় রাত বা বেশি: এগুলো আগে দেখুন।',
-    'पार्सल डिलीवरी के लिए निकलकर कितनी शामों से नहीं पहुँचा।\n\nपहली रात: आज निकला, नहीं पहुँचा।\nदूसरी रात: एक दिन बाद भी बाहर।\nतीसरी रात या ज़्यादा: इन्हें पहले देखें।',
+    'How many evenings the parcel has been out for delivery without being delivered.\n\n1st night: it went out today and did not arrive.\n2nd night: still out a day later.\n3rd night or more: chase these first.\n\nCounted from the first day it went out. It starts again only after the courier reports a failed try.',
+    'পার্সেলটি ডেলিভারির জন্য বেরিয়ে কত সন্ধ্যা ধরে পৌঁছায়নি।\n\n1ম রাত: আজ বেরিয়েছে, পৌঁছায়নি।\n2য় রাত: এক দিন পরও বাইরে।\n3য় রাত বা বেশি: এগুলো আগে দেখুন।\n\nপ্রথম যেদিন বেরিয়েছে সেদিন থেকে গোনা হয়। কুরিয়ার ব্যর্থ চেষ্টা জানালে তবেই আবার শুরু হয়।',
+    'पार्सल डिलीवरी के लिए निकलकर कितनी शामों से नहीं पहुँचा।\n\nपहली रात: आज निकला, नहीं पहुँचा।\nदूसरी रात: एक दिन बाद भी बाहर।\nतीसरी रात या ज़्यादा: इन्हें पहले देखें।\n\nपहली बार निकलने के दिन से गिना जाता है। कूरियर असफल कोशिश बताए तभी फिर से शुरू होता है।',
   ],
 
   // ── Failed deliveries (/delivery-actions) ─────────────────────────────

@@ -20,6 +20,7 @@ import { useAcknowledgeNsa, useNsaList, useRunNsaSweep, type NsaOrderView } from
 import { usePermission } from '@/lib/use-permission';
 import { serverVerdict } from '@/lib/server-verdict';
 import { AgeChip, Notice, OoSection } from '../../orders/_components/order-ops-parts';
+import { When } from '@/components/easy/when';
 import { InfoButton } from '@/components/easy/info-button';
 import '@/components/easy/easy.css';
 import { NsaRowActions } from './nsa-row-actions';
@@ -222,6 +223,11 @@ export function NsaIndex(): ReactElement {
                           ? t('ezNsa.night2')
                           : t('ezNsa.night3')}
                     </AgeChip>
+                    {r.outForDeliveryAt !== null && (
+                      <span className="oo-sub">
+                        {t('ezNsa.outSince')} <When iso={r.outForDeliveryAt} />
+                      </span>
+                    )}
                   </Td>
                   <Td>
                     <Link href={`/orders/${r.orderId}`} className="oo-link sk-ident">

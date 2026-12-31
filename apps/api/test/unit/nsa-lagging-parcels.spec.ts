@@ -43,7 +43,7 @@ function make(rows: ReturnType<typeof flagged>[]) {
   };
   const args = new Array(12).fill({});
   args[0] = { client };
-  args[8] = { reachedStatusAt: jest.fn(async () => new Map()) };
+  args[8] = { outForDeliverySince: jest.fn(async () => new Map()) };
   const svc = new OrderAttentionService(
     ...(args as ConstructorParameters<typeof OrderAttentionService>),
   );

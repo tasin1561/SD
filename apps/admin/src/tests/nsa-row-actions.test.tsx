@@ -147,6 +147,8 @@ describe('Needs attention — acting on the row', () => {
   it('offers no action to someone who may only look', async () => {
     render([row()], ['orders.view']);
     await screen.findByText('SD-1');
+    // The date it first went out, under the night chip.
+    expect(screen.getByText(/Out since/).textContent).toMatch(/30 Dec 2026/);
     expect(screen.queryByRole('button', { name: 'Ask the courier' })).toBeNull();
     expect(screen.queryByRole('button', { name: "I'm on it" })).toBeNull();
   });

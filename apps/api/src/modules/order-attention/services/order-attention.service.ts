@@ -420,6 +420,8 @@ export class OrderAttentionService {
         sellerId: true,
         orderNumber: true,
         nsaDayCount: true,
+        nsaRaisedAt: true,
+        nsaClearedAt: true,
         orderShipments: {
           select: { shipment: { select: { status: true } } },
           orderBy: { shipmentSequence: 'desc' },
@@ -444,23 +446,44 @@ export class OrderAttentionService {
         // raised — a parcel stuck five nights has not stopped needing
         // attention just because we ran out of numbers for it.
         const day = Math.min(evening, maxDays);
-        if (day <= order.nsaDayCount) continue;
+        // The stored count belongs to the silence it was raised for. A
+        // parcel that got an answer and is stuck AGAIN starts over: kept,
+        // an old count of 3 meant no later night could ever exceed it, and
+        // the parcel never came back to the list.
+        const first = order.nsaRaisedAt === null || order.nsaRaisedAt < outAt;
+        const told = first ? 0 : order.nsaDayCount;
+        const reopened = order.nsaClearedAt !== null;
+        if (!reopened && day <= told) continue;
 
-        const first = order.nsaDayCount === 0;
         // Guarded on the day count we read, so two sweeps racing at the
         // cutoff cannot both raise: the second updates nothing.
         const claimed = await this.prisma.client.order.updateMany({
-          where: { id: order.id, nsaDayCount: order.nsaDayCount },
+          where: {
+            id: order.id,
+            nsaDayCount: order.nsaDayCount,
+            nsaClearedAt: reopened ? { not: null } : null,
+          },
           data: {
             nsaDayCount: day,
             nsaClearedAt: null,
-            ...(first ? { nsaRaisedAt: now } : {}),
+            // Whoever chased the last silence is not chasing this one; what
+            // they wrote stays on the audit trail.
+            ...(first
+              ? {
+                  nsaRaisedAt: now,
+                  nsaAcknowledgedAt: null,
+                  nsaAcknowledgedByStaffId: null,
+                  nsaNote: null,
+                }
+              : {}),
           },
         });
         if (claimed.count === 0) continue;
 
-        if (first) summary.raised += 1;
+        if (first || reopened) summary.raised += 1;
         else summary.escalated += 1;
+        // Back on the list on a night the seller already heard about.
+        if (day <= told) continue;
 
         // Tell the seller, once per evening.
         //
@@ -471,7 +494,7 @@ export class OrderAttentionService {
         // listener). The eventId carries the DAY, so re-running the
         // sweep the same evening dedups on NOTIF-2's composite key
         // while tomorrow's escalation is a genuinely new message.
-        await this.notifySeller(order.id, day).catch((err: unknown) => {
+        await this.notifySeller(order.id, day, outAt).catch((err: unknown) => {
           this.logger.warn(
             { err: err instanceof Error ? err.message : String(err), orderId: order.id },
             'NSA raised but the seller could not be told',
@@ -1682,7 +1705,10 @@ export class OrderAttentionService {
     return `for ${day} days now`;
   }
 
-  private async notifySeller(orderId: string, day: number): Promise<void> {
+  private async notifySeller(orderId: string, day: number, since: Date): Promise<void> {
+    // The run is part of the key: a parcel stuck a second time is news,
+    // and its first night must not be dropped as last week's.
+    const run = since.toISOString().slice(0, 10);
     const order = await this.prisma.client.order.findUnique({
       where: { id: orderId },
       select: {
@@ -1717,7 +1743,7 @@ export class OrderAttentionService {
         ],
         triggerEvent: `order.nsa_raised.day_${day}`,
         orderId,
-        eventId: `nsa:${orderId}:${day}:inapp`,
+        eventId: `nsa:${orderId}:${run}:${day}:inapp`,
       });
     } catch (err) {
       this.logger.warn(
@@ -1730,7 +1756,7 @@ export class OrderAttentionService {
       // The day is part of the key on purpose: two sweeps on one
       // evening are the same message and dedup, while the second
       // night's escalation is a different one and must get through.
-      eventId: `nsa:${orderId}:${day}`,
+      eventId: `nsa:${orderId}:${run}:${day}`,
       recipientType: NotificationRecipientType.SELLER,
       recipientId: order.sellerId,
       channel: NotificationChannel.EMAIL,
@@ -1769,7 +1795,8 @@ export class OrderAttentionService {
   }
 
   /**
-   * When each order's parcel most recently went OUT FOR DELIVERY.
+   * Since when each order's parcel has been OUT FOR DELIVERY without the
+   * courier reporting anything (`outForDeliverySince`).
    *
    * ── WHY NOT `order_events.created_at` ────────────────────────────
    * That is when WE RECORDED the scan, which is not when the courier
@@ -1785,7 +1812,7 @@ export class OrderAttentionService {
    * `shipments.updatedAt` bug (rule 4b).
    *
    * `tracking_events.eventAt` is the courier's own scan time and is the
-   * authority TRK-3 names, read through `reachedStatusAt` for the whole
+   * authority TRK-3 names, read through `outForDeliverySince` for the whole
    * set at once rather than per row — `list()` did one query per order
    * against the tracking HYPERTABLE, which is how a worklist that opens
    * instantly with three parcels times out with three hundred.
@@ -1795,10 +1822,9 @@ export class OrderAttentionService {
    * better exists and the recording time is honest about itself. An
    * order with neither is ABSENT from the map rather than dated now.
    *
-   * The LATEST is taken, across every one of the order's shipments: a
-   * parcel that failed and went out again has been out since the last
-   * time it went out, which is what the existing `createdAt desc` read
-   * said too.
+   * Across an order's shipments the LATEST start is taken: a replacement
+   * parcel has been out only since it went out itself. Within ONE shipment
+   * it is the first silent scan, not the newest.
    */
   private async outForDeliveryAtMany(
     orderIds: readonly string[],
@@ -1810,10 +1836,7 @@ export class OrderAttentionService {
       where: { orderId: { in: [...orderIds] } },
       select: { orderId: true, shipmentId: true },
     });
-    const scanAt = await this.trackingEvents.reachedStatusAt(
-      links.map((l) => l.shipmentId),
-      [ShipmentStatus.OUT_FOR_DELIVERY],
-    );
+    const scanAt = await this.trackingEvents.outForDeliverySince(links.map((l) => l.shipmentId));
     for (const link of links) {
       const at = scanAt.get(link.shipmentId);
       if (at === undefined) continue;
@@ -1835,7 +1858,7 @@ export class OrderAttentionService {
     return out;
   }
 
-  /** When this order most recently went out for delivery. */
+  /** Since when this order has been out for delivery without a word. */
   private async outForDeliveryAt(orderId: string): Promise<Date | null> {
     return (await this.outForDeliveryAtMany([orderId])).get(orderId) ?? null;
   }

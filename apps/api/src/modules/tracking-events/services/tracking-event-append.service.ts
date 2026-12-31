@@ -237,6 +237,42 @@ export class TrackingEventAppendService {
   }
 
   /**
+   * Since when each shipment has been out for delivery WITHOUT A WORD: its
+   * first OUT_FOR_DELIVERY scan after the last failed attempt it reported.
+   *
+   * Not the newest such scan. A courier that loads the same parcel on the
+   * van every morning writes a new one each day, and counting from the
+   * newest made a parcel out since the 26th read "2nd night" on the 31st
+   * (SD-2026-26-001851). A failed attempt does restart it: that is the
+   * courier answering. One query for the set, and a shipment with no such
+   * scan is ABSENT, as in `reachedStatusAt`.
+   */
+  async outForDeliverySince(shipmentIds: readonly string[]): Promise<Map<string, Date>> {
+    const out = new Map<string, Date>();
+    if (shipmentIds.length === 0) return out;
+    const scans = await this.prisma.client.trackingEvent.findMany({
+      where: {
+        shipmentId: { in: [...shipmentIds] },
+        status: { in: [ShipmentStatus.OUT_FOR_DELIVERY, ShipmentStatus.DELIVERY_ATTEMPTED] },
+      },
+      orderBy: { eventAt: 'asc' },
+      select: { shipmentId: true, status: true, eventAt: true },
+    });
+    const answered = new Set<string>();
+    for (const s of scans) {
+      if (s.status === ShipmentStatus.DELIVERY_ATTEMPTED) {
+        // Kept until the parcel goes out again, so one whose newest scan
+        // is the attempt still has a date rather than none.
+        answered.add(s.shipmentId);
+        continue;
+      }
+      if (!out.has(s.shipmentId) || answered.has(s.shipmentId)) out.set(s.shipmentId, s.eventAt);
+      answered.delete(s.shipmentId);
+    }
+    return out;
+  }
+
+  /**
    * Failed delivery attempts per shipment: how many DELIVERY_ATTEMPTED
    * scans, and the latest one (the courier's own scan time, TRK-3). One
    * query for the whole set; a shipment with none is ABSENT from the map.

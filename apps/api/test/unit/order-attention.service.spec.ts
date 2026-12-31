@@ -943,10 +943,13 @@ describe('OrderAttentionService — when a parcel went out for delivery', () => 
   function makeSweep(opts: {
     /** The courier's own scan time, as `tracking_events.event_at`. */
     scanAt?: Date;
+    /** The flag as an earlier night left it. */
+    flag?: { nsaDayCount: number; nsaRaisedAt: Date | null; nsaClearedAt: Date | null };
     /** When the order event recording it was written. */
     eventAt?: Date;
   }) {
     const claims: Array<Record<string, unknown>> = [];
+    const enqueue = jest.fn(async () => undefined);
     const client = {
       systemSetting: {
         findUnique: jest.fn(async ({ where }: { where: { key: string } }) =>
@@ -984,7 +987,17 @@ describe('OrderAttentionService — when a parcel went out for delivery', () => 
         findMany: jest.fn(async (args: { where?: Record<string, unknown> }) => {
           const where = (args?.where ?? {}) as { status?: unknown };
           if (where.status === 'OUT_FOR_DELIVERY') {
-            return [{ id: ORDER, sellerId: 'sel-1', orderNumber: 'SD-OFD', nsaDayCount: 0 }];
+            return [
+              {
+                id: ORDER,
+                sellerId: 'sel-1',
+                orderNumber: 'SD-OFD',
+                nsaDayCount: 0,
+                nsaRaisedAt: null,
+                nsaClearedAt: null,
+                ...opts.flag,
+              },
+            ];
           }
           return [];
         }),
@@ -1014,7 +1027,7 @@ describe('OrderAttentionService — when a parcel went out for delivery', () => 
     const svc = new OrderAttentionService(
       { client } as never,
       { log: jest.fn() } as never,
-      { enqueue: jest.fn(async () => undefined) } as never,
+      { enqueue } as never,
       { sellerAppUrl: 'http://localhost:3003' } as never,
       {
         raise: jest.fn(async () => undefined),
@@ -1025,7 +1038,8 @@ describe('OrderAttentionService — when a parcel went out for delivery', () => 
       new TrackingStatusMappingService(),
       { isTerminalStatus: (st: never) => new OrderStateMachineService().isTerminal(st) } as never,
       {
-        reachedStatusAt: jest.fn(async () =>
+        reachedStatusAt: jest.fn(async () => new Map()),
+        outForDeliverySince: jest.fn(async () =>
           opts.scanAt === undefined ? new Map() : new Map([[SHIP, opts.scanAt]]),
         ),
       } as never,
@@ -1036,7 +1050,7 @@ describe('OrderAttentionService — when a parcel went out for delivery', () => 
       } as never,
       { dispatch: jest.fn(async () => undefined) } as never,
     );
-    return { svc, claims };
+    return { svc, claims, enqueue };
   }
 
   it('counts from the COURIER’S SCAN, not from when we recorded it', async () => {
@@ -1082,6 +1096,61 @@ describe('OrderAttentionService — when a parcel went out for delivery', () => 
     const summary = await svc.sweep(NOW);
 
     expect(summary.raised).toBe(0);
+    expect(claims).toHaveLength(0);
+  });
+
+  const START = new Date('2026-09-12T04:30:00Z'); // out this morning
+  const EVENING = new Date('2026-09-12T13:30:00Z'); // 19:00 IST, past the cutoff
+
+  it('brings back a parcel that is stuck AGAIN, from night one, with nobody on it yet', async () => {
+    // Last week: three nights, then the courier answered. The old count
+    // used to keep this parcel off the list for ever.
+    const { svc, claims, enqueue } = makeSweep({
+      scanAt: START,
+      flag: {
+        nsaDayCount: 3,
+        nsaRaisedAt: new Date('2026-09-05T13:00:00Z'),
+        nsaClearedAt: new Date('2026-09-08T05:00:00Z'),
+      },
+    });
+    const summary = await svc.sweep(EVENING);
+    expect(summary.raised).toBe(1);
+    expect(claims[0]?.['data']).toMatchObject({
+      nsaDayCount: 1,
+      nsaClearedAt: null,
+      nsaRaisedAt: EVENING,
+      nsaAcknowledgedAt: null,
+      nsaNote: null,
+    });
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts one back on the list the same night without telling the seller twice', async () => {
+    const { svc, claims, enqueue } = makeSweep({
+      scanAt: START,
+      flag: {
+        nsaDayCount: 1,
+        nsaRaisedAt: new Date('2026-09-12T12:40:00Z'),
+        nsaClearedAt: new Date('2026-09-12T13:00:00Z'),
+      },
+    });
+    await svc.sweep(EVENING);
+    expect(claims).toHaveLength(1);
+    // Whoever took it earlier tonight still has it.
+    expect(claims[0]?.['data']).toEqual({ nsaDayCount: 1, nsaClearedAt: null });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing on a second run the same evening', async () => {
+    const { svc, claims } = makeSweep({
+      scanAt: START,
+      flag: {
+        nsaDayCount: 1,
+        nsaRaisedAt: new Date('2026-09-12T12:40:00Z'),
+        nsaClearedAt: null,
+      },
+    });
+    await svc.sweep(EVENING);
     expect(claims).toHaveLength(0);
   });
 });
