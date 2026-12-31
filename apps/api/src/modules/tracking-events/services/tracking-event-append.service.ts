@@ -287,6 +287,15 @@ export class TrackingEventAppendService {
     return out;
   }
 
+  /** Do we hold ANY real scan of this status? Ops-only rows do not count. */
+  async hasStatus(shipmentId: string, status: ShipmentStatus): Promise<boolean> {
+    const row = await this.prisma.client.trackingEvent.findFirst({
+      where: { shipmentId, status, isVisibleToCustomer: true },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   async latestForShipment(shipmentId: string): Promise<TrackingEventRow | null> {
     return this.prisma.client.trackingEvent.findFirst({
       where: { shipmentId },

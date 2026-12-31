@@ -52,6 +52,8 @@ function makeSvc(
     shipmentStatus?: ShipmentStatus;
     scans?: DelhiveryRawScan[];
     watermark?: Date | null;
+    /** We already hold a real scan of the courier's final status. */
+    holdsOutcome?: boolean;
     fetchThrows?: boolean;
     noShipments?: boolean;
   } = {},
@@ -132,6 +134,7 @@ function makeSvc(
   const mapping = new TrackingStatusMappingService();
 
   const append = {
+    hasStatus: jest.fn(async (_id: string, _s: ShipmentStatus) => opts.holdsOutcome ?? false),
     latestForShipment: jest.fn(
       async (): Promise<TrackingEventRow | null> =>
         opts.watermark
@@ -587,5 +590,37 @@ describe('the shipment row follows the parcel, not only the order', () => {
     const update = (svc as unknown as { prisma: { client: { shipment: { update: jest.Mock } } } })
       .prisma.client.shipment.update;
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("the courier's last word, hidden behind the watermark", () => {
+  // A push stored at the moment of delivery still carried the old status.
+  const at = '2026-12-18T20:48:15+05:30';
+  const delivered = { ...scan('Delivered', at), statusType: 'DL' };
+  const behind = {
+    orderStatus: OrderStatus.OUT_FOR_DELIVERY,
+    shipmentStatus: ShipmentStatus.OUT_FOR_DELIVERY,
+    scans: [delivered],
+    watermark: new Date(at),
+  };
+
+  it('lands the delivery we never recorded', async () => {
+    const { svc, state } = makeSvc(behind);
+    const r = await svc.pollAll();
+    expect(state.transitionCalls).toEqual([{ to: OrderStatus.DELIVERED }]);
+    expect(r.scansApplied).toBe(1);
+  });
+
+  it('does nothing when we already hold that scan', async () => {
+    const { svc, state } = makeSvc({ ...behind, holdsOutcome: true });
+    await svc.pollAll();
+    expect(state.appendCalls).toHaveLength(0);
+    expect(state.transitionCalls).toHaveLength(0);
+  });
+
+  it('does not replay an ordinary road scan', async () => {
+    const { svc, state } = makeSvc({ ...behind, scans: [scan('In Transit', at)] });
+    await svc.pollAll();
+    expect(state.appendCalls).toHaveLength(0);
   });
 });

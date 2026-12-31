@@ -81,6 +81,15 @@ const POLLED_ORDER_STATUSES: readonly OrderStatus[] = [
   OrderStatus.PENDING_DISPATCH,
 ];
 
+/** Scans that end a parcel's journey or turn it round — see `applyMissedOutcome`. */
+const OUTCOME_SCANS: readonly ShipmentStatus[] = [
+  ShipmentStatus.DELIVERED,
+  ShipmentStatus.RTO_INITIATED,
+  ShipmentStatus.RTO_IN_TRANSIT,
+  ShipmentStatus.RTO_DELIVERED,
+  ShipmentStatus.LOST,
+];
+
 /**
  * Max shipments pulled into one poll cycle.
  *
@@ -597,7 +606,48 @@ export class TrackingPollService {
       scansApplied += 1;
       if (didTransition) transitions += 1;
     }
+    if (scansApplied === 0) {
+      const outcome = await this.applyMissedOutcome(shipment, scans, source);
+      scansApplied += outcome.applied ? 1 : 0;
+      transitions += outcome.moved ? 1 : 0;
+    }
     return { scansApplied, transitions };
+  }
+
+  /**
+   * The courier's LAST word, when the watermark hid it (2026-12-31).
+   *
+   * Shiprocket pushes a webhook at the moment of delivery, and some of
+   * those pushes still carry the status before it. Stored at the delivery's
+   * own time, such a push moved the watermark onto it, and the poll's
+   * correct DELIVERED was then "already seen": six delivered parcels (their
+   * COD already paid out to us) stood at Out for delivery for twelve days.
+   *
+   * So when a cycle brings nothing new, the newest scan is checked against
+   * what is STORED rather than against the clock. Only for the scans that
+   * end a journey or turn it round, and only when we hold no scan of that
+   * status at all — so it can happen once per status, never on a loop.
+   */
+  private async applyMissedOutcome(
+    shipment: InFlightShipment,
+    scans: readonly DelhiveryRawScan[],
+    source: CourierTrackingSource,
+  ): Promise<{ applied: boolean; moved: boolean }> {
+    let newest: { scan: DelhiveryRawScan; at: Date; status: ShipmentStatus } | null = null;
+    for (const scan of scans) {
+      const at = new Date(scan.eventAtIso);
+      if (Number.isNaN(at.getTime())) continue;
+      if (newest !== null && at.getTime() <= newest.at.getTime()) continue;
+      const n = source.normalizeScan(scan);
+      if (n.kind !== 'UNMAPPABLE') newest = { scan, at, status: n.shipmentStatus };
+    }
+    if (newest === null || !OUTCOME_SCANS.includes(newest.status)) {
+      return { applied: false, moved: false };
+    }
+    if (await this.append.hasStatus(shipment.id, newest.status)) {
+      return { applied: false, moved: false };
+    }
+    return { applied: true, moved: await this.applyScan(shipment, newest.scan, newest.at, source) };
   }
 
   /** Returns true when an order transition actually fired. */

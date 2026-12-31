@@ -365,12 +365,7 @@ export class CourierCatchUpBackfillService {
                o.order_number  AS order_number,
                o.status::text  AS order_status,
                o.has_admin_override AS has_admin_override,
-               EXISTS (
-                 SELECT 1 FROM tracking_events back
-                  WHERE back.shipment_id = s.id
-                    AND back.is_visible_to_customer = true
-                    AND back.status::text IN ('rto_initiated', 'rto_in_transit', 'rto_delivered')
-               )               AS came_back,
+               back.came_back  AS came_back,
                s.id            AS shipment_id,
                s.courier_code  AS courier_code,
                te.status::text AS scan_status,
@@ -379,6 +374,14 @@ export class CourierCatchUpBackfillService {
           JOIN order_shipments os ON os.order_id = o.id
           JOIN shipments s        ON s.id = os.shipment_id
           JOIN tracking_events te ON te.shipment_id = s.id
+         CROSS JOIN LATERAL (
+                 SELECT EXISTS (
+                   SELECT 1 FROM tracking_events r
+                    WHERE r.shipment_id = s.id
+                      AND r.is_visible_to_customer = true
+                      AND r.status::text IN ('rto_initiated', 'rto_in_transit', 'rto_delivered')
+                 ) AS came_back
+               ) back
          WHERE o.deleted_at IS NULL
            AND o.status::text IN (${Prisma.join(orderStatuses)})
            AND s.deleted_at IS NULL
@@ -387,7 +390,11 @@ export class CourierCatchUpBackfillService {
            AND te.is_visible_to_customer = true
            AND te.status::text IN (${Prisma.join(scanStatuses)})
            AND te.event_at <= te.created_at + interval '1 day'
-         ORDER BY o.id, te.event_at DESC
+         -- DELIVERED ends the journey: a late push still saying "out for
+         -- delivery" may carry a newer time and must not hide it.
+         ORDER BY o.id,
+                  (te.status::text = 'delivered' AND NOT back.came_back) DESC,
+                  te.event_at DESC
       ) latest
       ORDER BY latest.event_at ASC`;
   }
