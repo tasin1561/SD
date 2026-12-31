@@ -4,7 +4,7 @@
  * each asking the server for its own list and gated on its own keys.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { ToastProvider } from '@skydrop/ui/app/toast';
 import { SystemIssuesIndex } from '@/app/(authed)/system-issues/_components/system-issues-index';
 import { canSeePath } from '@/lib/page-access';
@@ -27,11 +27,15 @@ const row = {
   audience: 'OPERATIONS',
 };
 
-function render(audience: 'OPERATIONS' | 'SYSTEM', permissions: string[]) {
+function render(
+  audience: 'OPERATIONS' | 'SYSTEM',
+  permissions: string[],
+  rows: ReadonlyArray<typeof row> = [row],
+) {
   const urls: string[] = [];
   const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
     urls.push(String(input));
-    return new Response(JSON.stringify(String(input).includes('system-issues') ? [row] : {}), {
+    return new Response(JSON.stringify(String(input).includes('system-issues') ? rows : {}), {
       status: 200,
       headers: { 'content-type': 'application/json' },
     });
@@ -78,5 +82,28 @@ describe('the issue board, split', () => {
     expect(canSeePath(ops, '/system-issues')).toBe(false);
     expect(canSeePath(sys, '/system-issues')).toBe(true);
     expect(canSeePath(sys, '/needs-a-person')).toBe(false);
+  });
+
+  it('the same job on many parcels is one line that opens', async () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({
+      ...row,
+      id: `i${i}`,
+      title: `SD-2026-26-${String(i).padStart(6, '0')}: the courier returned this parcel and nobody has received it`,
+    }));
+    const other = { ...row, id: 'x', title: 'Something else', source: 'Other' };
+    render('OPERATIONS', ['issues.operations.view'], [...many, other]);
+    const line = await screen.findByRole('button', {
+      name: /25 ?The courier returned this parcel/,
+    });
+    expect(screen.queryByText(many[0]!.title)).toBeNull();
+    expect(screen.getByText('Something else')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Receive returns' }).getAttribute('href')).toBe(
+      '/warehouse/rto?tab=bench',
+    );
+    fireEvent.click(line);
+    expect(screen.getByText(many[19]!.title)).toBeTruthy();
+    expect(screen.queryByText(many[20]!.title)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Show more \(5 left\)/ }));
+    expect(screen.getByText(many[24]!.title)).toBeTruthy();
   });
 });

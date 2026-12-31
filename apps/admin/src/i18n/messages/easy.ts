@@ -48,6 +48,17 @@ export const easy = defineMessages({
     'अभी ऐसी कोई नहीं है।',
   ],
   'ezIssues.showAllOpen': ['Show all open', 'সব খোলা দেখান', 'सभी खुली दिखाएँ'],
+  'ezIssues.showMore': [
+    'Show more ({count} left)',
+    'আরও দেখান ({count}টি বাকি)',
+    'और दिखाएँ ({count} बाकी)',
+  ],
+  'ezIssues.receiveReturns': ['Receive returns', 'রিটার্ন গ্রহণ করুন', 'रिटर्न प्राप्त करें'],
+  'ezIssues.openCourierWallets': [
+    'Open courier wallets',
+    'কুরিয়ার ওয়ালেট খুলুন',
+    'कूरियर वॉलेट खोलें',
+  ],
 
   // ── Call outcomes: what each one does, for the choice guide ──────────
   // Mirrors CallOutcomeMappingService (CC-2). If a rule changes there,

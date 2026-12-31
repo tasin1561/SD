@@ -2,7 +2,15 @@
 
 import { useState, type ReactElement } from 'react';
 import Link from 'next/link';
-import { AlertOctagon, AlertTriangle, CheckCircle2, Clock, Info, Repeat } from 'lucide-react';
+import {
+  AlertOctagon,
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  Info,
+  Repeat,
+} from 'lucide-react';
 import { PageHeader } from '@skydrop/ui/app/page-header';
 import { Button } from '@skydrop/ui/app/button';
 import { AsyncButton } from '@skydrop/ui/app/async-button';
@@ -78,6 +86,54 @@ type IssueFilter = 'all' | 'unclaimed' | 'urgent';
 
 function isUrgent(r: SystemIssueView): boolean {
   return r.severity === 'HIGH' || r.severity === 'CRITICAL';
+}
+
+/** This many alike become one line; fewer are shown as they are. */
+const GROUP_FROM = 3;
+/** Rows an opened group shows at a time. */
+const GROUP_PAGE = 20;
+
+interface IssueGroup {
+  readonly key: string;
+  readonly title: string;
+  readonly rows: SystemIssueView[];
+}
+
+/**
+ * The same job on many parcels is ONE line (owner, 2026-12-31: "why still
+ * 298 open?" — 241 of them were "receive this return"). Alike means the same
+ * raiser and the same words once the order, parcel and figures are taken
+ * out. Closed ones are never grouped with open ones. The server's order is
+ * kept: a group stands where its first issue stood.
+ */
+function groupIssues(rows: readonly SystemIssueView[]): IssueGroup[] {
+  const out = new Map<string, IssueGroup>();
+  for (const r of rows) {
+    const title = r.title
+      .replace(/^S[DH]-[\d-]+:\s*/, '')
+      .replace(/\bS[DH]-[\d-]+/g, '…')
+      .replace(/₹?\d[\d,.]*/g, '…');
+    const key = `${r.resolvedAt === null ? 'open' : 'closed'}:${r.source}:${title}`;
+    const g = out.get(key);
+    if (g === undefined) {
+      out.set(key, { key, title: title.charAt(0).toUpperCase() + title.slice(1), rows: [r] });
+    } else g.rows.push(r);
+  }
+  return [...out.values()];
+}
+
+/** Where a whole group is worked, when one screen does it. */
+function groupAction(
+  r: SystemIssueView | undefined,
+): { readonly href: string; readonly label: MessageKey } | null {
+  if (r === undefined || r.resolvedAt !== null) return null;
+  if (/returned this parcel and nobody has received it/.test(r.title)) {
+    return { href: '/warehouse/rto?tab=bench', label: 'ezIssues.receiveReturns' };
+  }
+  if (/wallet recharge/.test(r.title)) {
+    return { href: '/courier-wallet', label: 'ezIssues.openCourierWallets' };
+  }
+  return null;
 }
 
 /** How long it has been going on, said the way a person would. */
@@ -157,6 +213,9 @@ export function SystemIssuesIndex({
   // Pressing a count narrows the list to those issues; pressing it again shows everything.
   const [filter, setFilter] = useState<IssueFilter>('all');
 
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
+  const [groupLimit, setGroupLimit] = useState<Readonly<Record<string, number>>>({});
+
   const rows = list.data ?? [];
   const open = rows.filter((r) => r.resolvedAt === null);
   const urgent = open.filter(isUrgent).length;
@@ -192,6 +251,178 @@ export function SystemIssuesIndex({
       tone: urgent > 0 ? 'bad' : undefined,
     },
   ];
+
+  const groups = groupIssues(shown);
+  function toggleGroup(key: string): void {
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
+
+  function renderRow(r: SystemIssueView): ReactElement {
+    const severity = severityOf(r.severity);
+    const closed = r.resolvedAt !== null;
+    const SevIcon = closed
+      ? CheckCircle2
+      : severity === 'critical'
+        ? AlertOctagon
+        : severity === 'low'
+          ? Info
+          : AlertTriangle;
+    const orderId = orderIdOf(r.metadata);
+    const awb = awbOf(r.metadata);
+    return (
+      <li key={r.id} className="si-row" data-severity={closed ? 'closed' : severity}>
+        <span className="si-row__icon" aria-hidden>
+          <SevIcon size={20} />
+        </span>
+
+        <div className="si-row__main">
+          <div className="si-head">
+            <span className="si-title">{r.title}</span>
+            <span className="si-sev" data-sev={closed ? 'closed' : severity}>
+              {closed ? t('ezIssues.closedLabel') : t(SEVERITY_WORD[severity])}
+            </span>
+          </div>
+          {/* The detail is the point of the row: it says what
+                      to DO, written where the failure happened. */}
+          <p className="si-detail">{r.detail}</p>
+          <div className="si-meta">
+            <MetaFact>
+              <Clock size={13} aria-hidden />{' '}
+              {t('systemIssuesSystemIssuesIndex.firstSeen', {
+                value: since(t, r.firstSeenAt),
+              })}
+            </MetaFact>
+            {/* Seen many times is a different problem from seen
+                        once: it means it is not a blip. */}
+            {r.occurrenceCount > 1 && (
+              <MetaFact tone="warn">
+                <Repeat size={13} aria-hidden />{' '}
+                {t('systemIssuesSystemIssuesIndex.times', {
+                  occurrenceCount: r.occurrenceCount,
+                })}
+              </MetaFact>
+            )}
+            {/* The technical source and the last sighting are
+                        still here — one press away, off the page. */}
+            <InfoButton
+              title={t('ezIssues.details')}
+              facts={[
+                { label: t('ezIssues.cameFrom'), value: r.source },
+                { label: t('ezIssues.firstSeenLabel'), value: since(t, r.firstSeenAt) },
+                { label: t('ezIssues.lastSeenLabel'), value: since(t, r.lastSeenAt) },
+                {
+                  label: t('ezIssues.timesLabel'),
+                  value: t('systemIssuesSystemIssuesIndex.times', {
+                    occurrenceCount: r.occurrenceCount,
+                  }),
+                },
+              ]}
+            />
+          </div>
+          {/* An issue about an order says which one; the link
+                      saves copying the number into the search box. */}
+          {(orderId !== null ||
+            awb !== null ||
+            (r.source === AUTO_PICKUP_SOURCE && canManagePickups)) && (
+            <div className="si-links">
+              {orderId !== null && (
+                <Link href={`/orders/${orderId}`} className="af-link si-link">
+                  {t('systemIssuesSystemIssuesIndex.openTheOrder')}
+                </Link>
+              )}
+              {orderId === null && awb !== null && (
+                <Link
+                  href={`/orders?search=${encodeURIComponent(awb)}`}
+                  className="af-link si-link"
+                >
+                  {t('systemIssuesSystemIssuesIndex.findTheOrder')}
+                </Link>
+              )}
+              {awb !== null && (
+                <a
+                  href={`${TRACK_URL}/${encodeURIComponent(awb)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="af-link si-link"
+                >
+                  {t('systemIssuesSystemIssuesIndex.trackTheParcel')}
+                </a>
+              )}
+              {/* A box that asked for no van (CUR-10 amendment #3).
+                          A failed day is not retried by itself — the pickups
+                          screen is where it is released and raised again. */}
+              {r.source === AUTO_PICKUP_SOURCE && canManagePickups && (
+                <Link href="/warehouse/pickups" className="af-link si-link">
+                  {t('systemIssuesSystemIssuesIndex.openPickups')}
+                </Link>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="si-row__actions">
+          {closed ? (
+            <span className="af-faint">
+              {t('systemIssuesSystemIssuesIndex.closedAgo', {
+                ago: since(t, r.resolvedAt ?? r.lastSeenAt),
+              })}
+              {r.resolutionNote !== null && ` · ${r.resolutionNote}`}
+            </span>
+          ) : (
+            <>
+              {r.acknowledgedAt === null ? (
+                <span className="ez-titled">
+                  <AsyncButton
+                    variant="secondary"
+                    size="md"
+                    labels={{
+                      idle: t('systemIssuesSystemIssuesIndex.iMOnIt'),
+                      busy: t('systemIssuesSystemIssuesIndex.noting'),
+                      done: t('systemIssuesSystemIssuesIndex.noted'),
+                    }}
+                    disabled={ack.isPending}
+                    onAction={async () => {
+                      try {
+                        await ack.mutateAsync(r.id);
+                        toast.success(t('systemIssuesSystemIssuesIndex.notedAsBeingLookedAt'));
+                      } catch (e) {
+                        toast.error(serverVerdict(e));
+                        throw e;
+                      }
+                    }}
+                  />
+                  <InfoButton title={t('ezIssues.onItTitle')} text={t('ezIssues.onItText')} />
+                </span>
+              ) : (
+                <MetaFact tone="accent" dot>
+                  {t('systemIssuesSystemIssuesIndex.beingLookedAt', {
+                    value: since(t, r.acknowledgedAt),
+                  })}
+                </MetaFact>
+              )}
+              {mayResolve && (
+                <Button
+                  variant="ghost"
+                  size="md"
+                  onClick={() => {
+                    setResolving(r);
+                    setNote('');
+                    setError(null);
+                  }}
+                >
+                  {t('systemIssuesSystemIssuesIndex.close')}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </li>
+    );
+  }
 
   async function submitResolve(): Promise<void> {
     if (resolving === null) return;
@@ -327,170 +558,46 @@ export function SystemIssuesIndex({
         </div>
       ) : (
         <ul className="si-list">
-          {shown.map((r) => {
-            const severity = severityOf(r.severity);
-            const closed = r.resolvedAt !== null;
-            const SevIcon = closed
-              ? CheckCircle2
-              : severity === 'critical'
-                ? AlertOctagon
-                : severity === 'low'
-                  ? Info
-                  : AlertTriangle;
-            const orderId = orderIdOf(r.metadata);
-            const awb = awbOf(r.metadata);
+          {groups.map((g) => {
+            if (g.rows.length < GROUP_FROM) return g.rows.map(renderRow);
+            const isOpen = openGroups.has(g.key);
+            const limit = groupLimit[g.key] ?? GROUP_PAGE;
+            const act = groupAction(g.rows[0]);
             return (
-              <li key={r.id} className="si-row" data-severity={closed ? 'closed' : severity}>
-                <span className="si-row__icon" aria-hidden>
-                  <SevIcon size={20} />
-                </span>
-
-                <div className="si-row__main">
-                  <div className="si-head">
-                    <span className="si-title">{r.title}</span>
-                    <span className="si-sev" data-sev={closed ? 'closed' : severity}>
-                      {closed ? t('ezIssues.closedLabel') : t(SEVERITY_WORD[severity])}
-                    </span>
-                  </div>
-                  {/* The detail is the point of the row: it says what
-                      to DO, written where the failure happened. */}
-                  <p className="si-detail">{r.detail}</p>
-                  <div className="si-meta">
-                    <MetaFact>
-                      <Clock size={13} aria-hidden />{' '}
-                      {t('systemIssuesSystemIssuesIndex.firstSeen', {
-                        value: since(t, r.firstSeenAt),
-                      })}
-                    </MetaFact>
-                    {/* Seen many times is a different problem from seen
-                        once: it means it is not a blip. */}
-                    {r.occurrenceCount > 1 && (
-                      <MetaFact tone="warn">
-                        <Repeat size={13} aria-hidden />{' '}
-                        {t('systemIssuesSystemIssuesIndex.times', {
-                          occurrenceCount: r.occurrenceCount,
-                        })}
-                      </MetaFact>
+              <li key={g.key} className="si-group" data-open={isOpen ? '1' : undefined}>
+                <div className="si-group__head">
+                  <button
+                    type="button"
+                    className="si-group__toggle"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleGroup(g.key)}
+                  >
+                    <span className="si-group__count">{g.rows.length}</span>
+                    <span className="si-group__title">{g.title}</span>
+                    <ChevronDown size={18} aria-hidden className="si-group__chev" />
+                  </button>
+                  {act !== null && (
+                    <Link href={act.href} className="af-link si-link">
+                      {t(act.label)}
+                    </Link>
+                  )}
+                </div>
+                {isOpen && (
+                  <>
+                    <ul className="si-list si-list--in">{g.rows.slice(0, limit).map(renderRow)}</ul>
+                    {g.rows.length > limit && (
+                      <Button
+                        variant="ghost"
+                        size="md"
+                        onClick={() =>
+                          setGroupLimit((m) => ({ ...m, [g.key]: limit + GROUP_PAGE }))
+                        }
+                      >
+                        {t('ezIssues.showMore', { count: g.rows.length - limit })}
+                      </Button>
                     )}
-                    {/* The technical source and the last sighting are
-                        still here — one press away, off the page. */}
-                    <InfoButton
-                      title={t('ezIssues.details')}
-                      facts={[
-                        { label: t('ezIssues.cameFrom'), value: r.source },
-                        { label: t('ezIssues.firstSeenLabel'), value: since(t, r.firstSeenAt) },
-                        { label: t('ezIssues.lastSeenLabel'), value: since(t, r.lastSeenAt) },
-                        {
-                          label: t('ezIssues.timesLabel'),
-                          value: t('systemIssuesSystemIssuesIndex.times', {
-                            occurrenceCount: r.occurrenceCount,
-                          }),
-                        },
-                      ]}
-                    />
-                  </div>
-                  {/* An issue about an order says which one; the link
-                      saves copying the number into the search box. */}
-                  {(orderId !== null ||
-                    awb !== null ||
-                    (r.source === AUTO_PICKUP_SOURCE && canManagePickups)) && (
-                    <div className="si-links">
-                      {orderId !== null && (
-                        <Link href={`/orders/${orderId}`} className="af-link si-link">
-                          {t('systemIssuesSystemIssuesIndex.openTheOrder')}
-                        </Link>
-                      )}
-                      {orderId === null && awb !== null && (
-                        <Link
-                          href={`/orders?search=${encodeURIComponent(awb)}`}
-                          className="af-link si-link"
-                        >
-                          {t('systemIssuesSystemIssuesIndex.findTheOrder')}
-                        </Link>
-                      )}
-                      {awb !== null && (
-                        <a
-                          href={`${TRACK_URL}/${encodeURIComponent(awb)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="af-link si-link"
-                        >
-                          {t('systemIssuesSystemIssuesIndex.trackTheParcel')}
-                        </a>
-                      )}
-                      {/* A box that asked for no van (CUR-10 amendment #3).
-                          A failed day is not retried by itself — the pickups
-                          screen is where it is released and raised again. */}
-                      {r.source === AUTO_PICKUP_SOURCE && canManagePickups && (
-                        <Link href="/warehouse/pickups" className="af-link si-link">
-                          {t('systemIssuesSystemIssuesIndex.openPickups')}
-                        </Link>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="si-row__actions">
-                  {closed ? (
-                    <span className="af-faint">
-                      {t('systemIssuesSystemIssuesIndex.closedAgo', {
-                        ago: since(t, r.resolvedAt ?? r.lastSeenAt),
-                      })}
-                      {r.resolutionNote !== null && ` · ${r.resolutionNote}`}
-                    </span>
-                  ) : (
-                    <>
-                      {r.acknowledgedAt === null ? (
-                        <span className="ez-titled">
-                          <AsyncButton
-                            variant="secondary"
-                            size="md"
-                            labels={{
-                              idle: t('systemIssuesSystemIssuesIndex.iMOnIt'),
-                              busy: t('systemIssuesSystemIssuesIndex.noting'),
-                              done: t('systemIssuesSystemIssuesIndex.noted'),
-                            }}
-                            disabled={ack.isPending}
-                            onAction={async () => {
-                              try {
-                                await ack.mutateAsync(r.id);
-                                toast.success(
-                                  t('systemIssuesSystemIssuesIndex.notedAsBeingLookedAt'),
-                                );
-                              } catch (e) {
-                                toast.error(serverVerdict(e));
-                                throw e;
-                              }
-                            }}
-                          />
-                          <InfoButton
-                            title={t('ezIssues.onItTitle')}
-                            text={t('ezIssues.onItText')}
-                          />
-                        </span>
-                      ) : (
-                        <MetaFact tone="accent" dot>
-                          {t('systemIssuesSystemIssuesIndex.beingLookedAt', {
-                            value: since(t, r.acknowledgedAt),
-                          })}
-                        </MetaFact>
-                      )}
-                      {mayResolve && (
-                        <Button
-                          variant="ghost"
-                          size="md"
-                          onClick={() => {
-                            setResolving(r);
-                            setNote('');
-                            setError(null);
-                          }}
-                        >
-                          {t('systemIssuesSystemIssuesIndex.close')}
-                        </Button>
-                      )}
-                    </>
-                  )}
-                </div>
+                  </>
+                )}
               </li>
             );
           })}

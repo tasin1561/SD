@@ -59,6 +59,15 @@ export const OPERATIONS_SOURCES: ReadonlySet<string> = new Set([
   'OrderAttentionService',
   // A pickup nobody requested, or one the courier did not accept.
   'courier-pickup.auto',
+  // Boxes not packed with a rider booked, and parcels no rider will come
+  // for: the floor packs, rebooks or cancels them (owner, 2026-12-31).
+  'courier-pickup.unpacked',
+  'courier-pickup.parcels',
+  // The courier will not give a label; another courier may be chosen.
+  'AwbWalletRedriveService',
+  // The courier and the order disagree, and it would not level itself.
+  'CourierCatchUpBackfillService',
+  'CourierCatchUpService',
   // A customer return accepted but its collection not booked.
   'ReversePickupBookingService',
   // A client's issue that did not reach the courier.

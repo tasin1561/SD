@@ -227,3 +227,68 @@ button.si-count {
     flex: 1 1 auto;
   }
 }
+
+/* ── Many alike, one line ─────────────────────────────────────────────── */
+.si-group {
+  min-width: 0;
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+.si-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+}
+.si-group__toggle {
+  display: flex;
+  flex: 1 1 18rem;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  min-height: 48px;
+  padding: var(--sp-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg-strong);
+  font: inherit;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  text-align: left;
+  cursor: pointer;
+}
+.si-group__toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.si-group__count {
+  flex: 0 0 auto;
+  min-width: 40px;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--red-tint);
+  color: var(--red-on-tint);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.si-group__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.si-group__chev {
+  flex: 0 0 auto;
+  color: var(--fg-muted);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.si-group[data-open='1'] .si-group__chev {
+  transform: rotate(180deg);
+}
+.si-list--in {
+  margin-top: var(--sp-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .si-group__chev {
+    transition: none;
+  }
+}
