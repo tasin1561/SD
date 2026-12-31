@@ -1474,6 +1474,7 @@ export const PORTAL_TEXT_ADMIN: ReadonlyArray<TextRow> = [
   ["warehousePrintingPrintingStation.groupsBatchCreatedBody","{n} labels across {pages} pages are in the downloaded file. Next, print this batch's picking list."],
   ["warehousePrintingPrintingStation.groupsAlreadyPrintedBody","This print had already run, so no new file was made. If a label is missing, reprint it; otherwise go on to the picking list."],
   ["warehousePrintingPrintingStation.groupsRefreshed","The groups are being refreshed. Tick them again."],
+  ["rtoList.noneInRangeHint","Pick other dates, or clear them to see every parcel."],
   ["printWaiting.text","These orders have no label yet, so a sheet printed now leaves them out. New ones usually arrive within a minute."],
   ["warehousePrintingPrintingStation.groupsSingleSub","The same parcels one by one, for printing a few labels on their own."],
   ["warehouseBulk.superAdminOnly","Super admin only: pack the ticked parcels in one go."],

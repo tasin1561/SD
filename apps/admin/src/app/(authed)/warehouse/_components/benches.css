@@ -1677,6 +1677,24 @@ p.wh-alert {
 }
 
 /* RTO bulk bar (super admin, 2026-12-24). Static; no motion needed. */
+.rto-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+.rto-find__date {
+  flex: 0 1 16rem;
+  min-width: 12rem;
+}
+@media (max-width: 40rem) {
+  .rto-find__date,
+  .rto-find > .sk-btn {
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+}
 .rto-bulk {
   display: flex;
   flex-wrap: wrap;

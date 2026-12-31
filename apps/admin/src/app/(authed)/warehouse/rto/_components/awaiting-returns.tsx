@@ -3,8 +3,9 @@
 import { AwbCopy } from '@skydrop/ui/app/awb-copy';
 import { useState, type ReactElement } from 'react';
 import Link from 'next/link';
-import { CheckCheck, PackageCheck, PackageOpen, Truck } from 'lucide-react';
+import { CheckCheck, Download, PackageCheck, PackageOpen, Truck } from 'lucide-react';
 import { Button } from '@skydrop/ui/app/button';
+import { DateRangeField } from '@skydrop/ui/app/date-range';
 import { ConfirmDialog } from '@skydrop/ui/app/dialog';
 import { useToast } from '@skydrop/ui/components';
 import { StatusChip } from '@skydrop/ui/app/status-chip';
@@ -13,6 +14,8 @@ import '../../_components/benches.css';
 import { useBulkRto, type AwaitingRtoRow, type RtoBulkRow } from '@/lib/api-hooks';
 import { usePermission } from '@/lib/use-permission';
 import { useT } from '@/i18n/client';
+import { downloadText } from '../../../ai/_lib/ai-format';
+import { handedBackDay, inHandedBackRange, returnsCsv } from './returns-list';
 import type { Translate } from '@skydrop/ui/app/i18n';
 import type { MessageKey } from '@/i18n/catalog';
 
@@ -149,6 +152,9 @@ function Row({
           }
           size="sm"
         />
+        {row.stage === 'RETURNED' && row.returnedAt !== null && (
+          <div className="wh-faint sk-figure">{handedBackDay(row)}</div>
+        )}
       </Td>
       {onReceive !== undefined && (
         <Td align="right">
@@ -171,7 +177,7 @@ function Row({
 }
 
 export function AtOurDoorList({
-  rows,
+  rows: all,
   onPick,
   onReceive,
   busy,
@@ -191,6 +197,27 @@ export function AtOurDoorList({
   // held by no preset, so everyone else sees the list exactly as before.
   const mayBulk = usePermission('warehouse.rto.bulk');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [range, setRange] = useState({ from: '', to: '' });
+  const filtered = range.from !== '' || range.to !== '';
+  // Everything below reads the rows ON SCREEN, so "select all" and the
+  // bulk buttons can never act on a parcel the filter is hiding.
+  const rows = all.filter((r) => inHandedBackRange(r, range));
+  const download = (): void =>
+    downloadText(
+      `returns-to-check-${rows.length}.csv`,
+      returnsCsv(rows, [
+        '#',
+        t('rtoList.found'),
+        t('rtoList.waybill'),
+        t('warehouseRtoAwaitingReturns.order'),
+        t('rtoList.client'),
+        t('rtoList.courier'),
+        t('warehouseRtoAwaitingReturns.items'),
+        t('rtoList.handedBack'),
+        t('rtoList.daysWaiting'),
+        t('rtoList.note'),
+      ]),
+    );
   const awbs = rows.flatMap((r) => (r.awbNumber === null ? [] : [r.awbNumber]));
   const chosen = awbs.filter((a) => selected.has(a));
   const selection = mayBulk
@@ -211,6 +238,28 @@ export function AtOurDoorList({
     : undefined;
   return (
     <>
+      <div className="rto-find">
+        <DateRangeField
+          className="rto-find__date"
+          label={t('rtoList.handedBack')}
+          from={range.from}
+          to={range.to}
+          onChange={setRange}
+        />
+        <Button
+          variant="secondary"
+          icon={<Download size={14} />}
+          disabled={rows.length === 0}
+          onClick={download}
+        >
+          {t('rtoList.download')}
+        </Button>
+        {filtered && (
+          <span className="wh-note sk-figure" role="status">
+            {t('rtoList.showing', { shown: rows.length, all: all.length })}
+          </span>
+        )}
+      </div>
       {mayBulk && <BulkBar chosen={chosen} onDone={(stopped) => setSelected(new Set(stopped))} />}
       <ReturnsTable
         rows={rows}
@@ -219,8 +268,16 @@ export function AtOurDoorList({
         busy={busy === true}
         {...(selection === undefined ? {} : { selection })}
         emptyIcon={<PackageCheck size={22} className="wh-empty-cell__icon" />}
-        emptyTitle={t('warehouseRtoAwaitingReturns.nothingWaitingToBeReceived')}
-        emptyHint={t('warehouseRtoAwaitingReturns.everyParcelACourierHas')}
+        emptyTitle={t(
+          filtered && all.length > 0
+            ? 'rtoList.noneInRange'
+            : 'warehouseRtoAwaitingReturns.nothingWaitingToBeReceived',
+        )}
+        emptyHint={t(
+          filtered && all.length > 0
+            ? 'rtoList.noneInRangeHint'
+            : 'warehouseRtoAwaitingReturns.everyParcelACourierHas',
+        )}
       />
     </>
   );
