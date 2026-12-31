@@ -4033,6 +4033,24 @@ export function useReprintLabels(): UseMutationResult<
   });
 }
 
+export interface WaitingForWaybill {
+  readonly orderId: string;
+  readonly orderNumber: string;
+  readonly courierCode: string | null;
+  readonly waitingSinceIso: string;
+}
+
+/** Parcels with no waybill yet, so on no sheet. Watched while the page is open. */
+export function useWaitingForWaybill(): UseQueryResult<WaitingForWaybill[], Error> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ['admin', 'waiting-for-waybill'],
+    queryFn: () =>
+      client.request<WaitingForWaybill[]>('/api/admin/warehouse/printing/waiting-for-waybill'),
+    refetchInterval: 20_000,
+  });
+}
+
 export function useLabelQueue(): UseQueryResult<PrintQueueRow[], Error> {
   const client = useApiClient();
   return useQuery({

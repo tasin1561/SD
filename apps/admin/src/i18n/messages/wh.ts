@@ -2699,6 +2699,12 @@ export const wh = defineMessages({
     'আলাদা পার্সেল ({n})',
     'अलग-अलग पार्सल ({n})',
   ],
+  'printWaiting.title': ['Labels still coming: {n}', 'লেবেল আসা বাকি: {n}', 'लेबल आने बाकी: {n}'],
+  'printWaiting.text': [
+    'These orders have no label yet, so a sheet printed now leaves them out. New ones usually arrive within a minute.',
+    'এই অর্ডারগুলোর লেবেল এখনও আসেনি, তাই এখন শিট ছাপলে এগুলো বাদ পড়বে। নতুনগুলো সাধারণত এক মিনিটের মধ্যে আসে।',
+    'इन ऑर्डर का लेबल अभी नहीं आया, इसलिए अभी शीट छापने पर ये छूट जाएँगे। नए वाले आमतौर पर एक मिनट में आ जाते हैं।',
+  ],
   'warehousePrintingPrintingStation.groupsSingleSub': [
     'The same parcels one by one, for printing a few labels on their own.',
     'একই পার্সেল একটি একটি করে, আলাদাভাবে কয়েকটি লেবেল ছাপার জন্য।',

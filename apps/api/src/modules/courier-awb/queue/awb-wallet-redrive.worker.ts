@@ -9,11 +9,12 @@ export const AWB_WALLET_REDRIVE_QUEUE = 'awb-wallet-redrive';
 export const JOB_AWB_WALLET_REDRIVE = 'redrive-awb-after-top-up';
 
 /**
- * Every five minutes (ten until 2026-12-31): a top-up shows as labels within minutes, not the next
- * day. With nothing waiting the run is one indexed query and no courier
- * call (AwbWalletRedriveService).
+ * Every minute (ten until 2026-12-31): a failed label is asked for again
+ * at once, and a top-up shows as labels within minutes, not the next day.
+ * With nothing waiting the run is one indexed query and no courier call
+ * (AwbWalletRedriveService).
  */
-export const AWB_WALLET_REDRIVE_CRON = '*/5 * * * *';
+export const AWB_WALLET_REDRIVE_CRON = '* * * * *';
 
 const DEFAULT_JOB_OPTIONS: JobsOptions = {
   attempts: 3,
@@ -45,6 +46,11 @@ export class AwbWalletRedriveWorker implements OnModuleInit, OnModuleDestroy {
       connection: this.redis.createConnection(),
       defaultJobOptions: DEFAULT_JOB_OPTIONS,
     });
+    // A repeat is stored under its pattern, so changing the pattern leaves
+    // the old one running beside the new. Clear first, then register one.
+    for (const r of await this.queue.getRepeatableJobs()) {
+      await this.queue.removeRepeatableByKey(r.key);
+    }
     await this.queue.add(
       JOB_AWB_WALLET_REDRIVE,
       {},

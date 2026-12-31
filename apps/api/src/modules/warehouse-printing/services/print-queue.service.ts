@@ -32,6 +32,13 @@ export interface PrintQueueRow {
   readonly packCompletedAtIso: string | null;
 }
 
+export interface WaitingForWaybill {
+  readonly orderId: string;
+  readonly orderNumber: string;
+  readonly courierCode: string | null;
+  readonly waitingSinceIso: string;
+}
+
 /**
  * The two waiting rooms of the print-first floor.
  *
@@ -51,6 +58,51 @@ export interface PrintQueueRow {
 @Injectable()
 export class PrintQueueService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Confirmed parcels whose waybill has NOT come yet (2026-12-31).
+   *
+   * They can be on no sheet, and nobody printing could see that: two
+   * orders of 27 Dec got their label 26 minutes late, 24 minutes after the
+   * day's sheet, and were never packed. The Printing page shows these
+   * above the queues. A week back at most — older is a person's to settle
+   * and would make the notice permanent.
+   */
+  async waitingForWaybill(
+    warehouseId?: string,
+    now: Date = new Date(),
+  ): Promise<WaitingForWaybill[]> {
+    const links = await this.prisma.client.orderShipment.findMany({
+      where: {
+        order: {
+          status: { in: [OrderStatus.CONFIRMED, OrderStatus.PENDING_PICK] },
+          deletedAt: null,
+        },
+        shipment: {
+          status: ShipmentStatus.CREATED,
+          supersededAt: null,
+          deletedAt: null,
+          awbNumber: null,
+          isManualCourier: false,
+          createdAt: { gte: new Date(now.getTime() - 7 * 24 * 3_600_000) },
+          ...(warehouseId !== undefined ? { originWarehouseId: warehouseId } : {}),
+        },
+      },
+      select: {
+        orderId: true,
+        order: { select: { orderNumber: true } },
+        shipment: { select: { courierCode: true, createdAt: true } },
+      },
+      orderBy: { shipment: { createdAt: 'asc' } },
+      take: 200,
+    });
+    return links.map((l) => ({
+      orderId: l.orderId,
+      orderNumber: l.order.orderNumber,
+      courierCode: l.shipment.courierCode,
+      waitingSinceIso: l.shipment.createdAt.toISOString(),
+    }));
+  }
 
   /** Parcels with a waybill whose label has NOT been printed. */
   async awaitingLabel(warehouseId?: string): Promise<PrintQueueRow[]> {

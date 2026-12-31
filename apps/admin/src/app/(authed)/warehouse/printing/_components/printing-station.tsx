@@ -40,6 +40,7 @@ import {
   usePickPrintQueue,
   useProductLocations,
   useReprintLabels,
+  useWaitingForWaybill,
   type LabelSheetResult,
   type PickListResult,
 } from '@/lib/ops-hooks';
@@ -58,6 +59,7 @@ import { SelectionTable } from './selection-table';
 import { ShortPickDialog } from './short-pick-dialog';
 import { LabelGroupsPanel } from './label-groups';
 import { RebookedLabels } from './relabel-print';
+import { useQueryClient } from '@tanstack/react-query';
 import '../../_components/benches.css';
 import { useT } from '@/i18n/client';
 import { richMessage } from '@/i18n/client';
@@ -186,6 +188,7 @@ export function PrintingStation(): ReactElement {
         ))}
       </div>
 
+      {(tab === 'labels' || tab === 'picking') && <WaitingForLabels />}
       {tab === 'labels' && (
         <LabelTab
           onOpenBatch={(batchNumber) => {
@@ -199,6 +202,44 @@ export function PrintingStation(): ReactElement {
       {tab === 'picking' && <PickingTab />}
       {tab === 'batches' && <BatchesTab initialSearch={batchToFind} />}
       {tab === 'locate' && <LocateTab />}
+    </div>
+  );
+}
+
+/**
+ * "Wait, N labels are still coming" — said BEFORE a sheet is printed.
+ *
+ * A parcel with no waybill is on none of the lists below, so a sheet
+ * printed now leaves it behind and nothing on the page said so. When one
+ * arrives the lists are read again, so it can be ticked at once.
+ */
+function WaitingForLabels(): ReactElement | null {
+  const t = useT();
+  const client = useQueryClient();
+  const rows = useWaitingForWaybill().data ?? [];
+  const count = rows.length;
+  const [seen, setSeen] = useState(0);
+  useEffect(() => {
+    if (count < seen) {
+      for (const key of ['label-queue', 'label-groups', 'pick-print-queue']) {
+        void client.invalidateQueries({ queryKey: ['admin', key] });
+      }
+    }
+    if (count !== seen) setSeen(count);
+  }, [count, seen, client]);
+  if (count === 0) return null;
+  return (
+    <div role="status" className="wh-callout wh-stack">
+      <strong>{t('printWaiting.title', { n: count })}</strong>
+      <p className="wh-note">{t('printWaiting.text')}</p>
+      <div className="wh-row">
+        {rows.slice(0, 12).map((r) => (
+          <Link key={r.orderId} href={`/orders/${r.orderId}`} className="af-link">
+            {r.orderNumber}
+          </Link>
+        ))}
+        {count > 12 && <span className="wh-note">+{count - 12}</span>}
+      </div>
     </div>
   );
 }

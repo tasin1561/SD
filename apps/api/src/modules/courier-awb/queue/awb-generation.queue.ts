@@ -10,7 +10,7 @@ export const JOB_GENERATE_ORDER_AWB = 'generate-order-awb';
  * Tries for ONE order's waybill at confirmation (2026-12-31). A courier's
  * "not right now" is usually over in seconds, and every minute without a
  * label risks the parcel missing the picking sheet — so it is asked again
- * over about a minute (1 s, 5 s, then every 15 s) before the five-minute
+ * over about a minute (1 s, 5 s, then every 15 s) before the every-minute
  * sweep takes over.
  */
 export const ORDER_AWB_ATTEMPTS = 6;
@@ -104,6 +104,22 @@ export class AwbGenerationQueue implements OnModuleInit, OnModuleDestroy {
       { jobId: `order-${orderId}`, attempts: ORDER_AWB_ATTEMPTS },
     );
     return String(job.id);
+  }
+
+  /**
+   * Is this order's confirmation-time booking still queued, running or
+   * between its quick tries? The sweep asks before it books: nothing locks
+   * the courier call, so two askers at once could buy two waybills.
+   * Unreadable counts as busy — a minute's wait is cheaper than that.
+   */
+  async isOrderBusy(orderId: string): Promise<boolean> {
+    try {
+      const job = await this.queue.getJob(`order-${orderId}`);
+      if (job === undefined || job === null) return false;
+      return !['completed', 'failed', 'unknown'].includes(await job.getState());
+    } catch {
+      return true;
+    }
   }
 
   private async retryMax(): Promise<number> {

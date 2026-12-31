@@ -20,6 +20,8 @@ function make(opts: {
   results?: Record<string, JobResult>;
   openAlerts?: string[];
   error?: string;
+  /** Orders whose confirmation-time tries are still going. */
+  busy?: string[];
 }) {
   const asked: string[] = [];
   const reads: string[] = [];
@@ -70,6 +72,7 @@ function make(opts: {
     opsDispatch as never,
     awbJob as never,
     issues as never,
+    { isOrderBusy: async (id: string) => opts.busy?.includes(id) ?? false } as never,
   );
   return { svc, asked, reads, raised, resolved, where: () => where };
 }
@@ -137,7 +140,7 @@ describe('AwbWalletRedriveService.sweep', () => {
     expect(dry.asked).toEqual(['o1']);
   });
 
-  it('a label still missing after fifteen minutes is told to a person, with the reason', async () => {
+  it('a label still missing after five minutes is told to a person, with the reason', async () => {
     const now = new Date('2026-12-31T10:00:00Z');
     const waiting = (orderId: string, minutes: number): Link => ({
       orderId,
@@ -148,7 +151,7 @@ describe('AwbWalletRedriveService.sweep', () => {
       },
     });
     const t = make({
-      links: [waiting('old', 16), waiting('new', 5)],
+      links: [waiting('old', 6), waiting('new', 3)],
       balances: { 'shiprocket:a1': 5000 },
       results: { old: 'ERROR', new: 'ERROR' },
       error: 'courier is not available',
@@ -177,14 +180,14 @@ describe('AwbWalletRedriveService.sweep', () => {
     expect(t.asked).toHaveLength(REDRIVE_MAX_PER_ACCOUNT);
   });
 
-  it('only live, waybill-less shipments between three minutes and a week old', async () => {
+  it('only live, waybill-less shipments between a minute and a week old', async () => {
     const now = new Date('2026-12-17T12:00:00Z');
     const t = make({ links: [], balances: {} });
     await t.svc.sweep(now);
     const shipment = t.where()['shipment'] as Record<string, unknown>;
     expect(shipment).toMatchObject({ awbNumber: null, supersededAt: null, deletedAt: null });
     const created = shipment['createdAt'] as { lt: Date; gte: Date };
-    expect(created.lt).toEqual(new Date('2026-12-17T11:57:00Z'));
+    expect(created.lt).toEqual(new Date('2026-12-17T11:59:00Z'));
     expect(created.gte).toEqual(new Date('2026-12-10T12:00:00Z'));
   });
 
@@ -223,5 +226,43 @@ describe('AwbWalletRedriveService.sweep', () => {
     await t.svc.sweep();
     expect(t.raised).toHaveLength(0);
     expect(t.resolved).toEqual(['courier-wallet-short:shiprocket:a1']);
+  });
+
+  it('never books an order whose first tries are still going', async () => {
+    const t = make({
+      links: [link('o1'), link('o2')],
+      balances: { 'shiprocket:a1': 5000 },
+      busy: ['o1'],
+    });
+    await t.svc.sweep();
+    expect(t.asked).toEqual(['o2']);
+  });
+
+  it('a parcel refused for half an hour is asked every fifth minute, and its alert stays', async () => {
+    const at = (iso: string) => ({
+      now: new Date(iso),
+      t: make({
+        links: [
+          {
+            orderId: 'o1',
+            shipment: {
+              courierCode: 'shiprocket',
+              courierAccountId: 'a1',
+              createdAt: new Date('2026-12-31T09:00:00Z'),
+            },
+          },
+        ],
+        balances: { 'shiprocket:a1': 5000 },
+        results: { o1: 'ERROR' },
+        openAlerts: ['awb-late:o1'],
+      }),
+    });
+    const between = at('2026-12-31T10:03:00Z');
+    await between.t.svc.sweep(between.now);
+    expect(between.t.asked).toEqual([]);
+    expect(between.t.resolved).not.toContain('awb-late:o1');
+    const fifth = at('2026-12-31T10:05:00Z');
+    await fifth.t.svc.sweep(fifth.now);
+    expect(fifth.t.asked).toEqual(['o1']);
   });
 });

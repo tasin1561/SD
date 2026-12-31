@@ -21,7 +21,11 @@ import { StaffJwtGuard } from '../../../common/guards/staff-jwt.guard';
 import { RequirePermissions } from '../../../common/auth/require-permissions.decorator';
 import { ThrottleKey } from '../../../common/throttler/throttle-key.decorator';
 import type { AuthenticatedStaff } from '../../../common/types/request';
-import { PrintQueueService, type PrintQueueRow } from '../services/print-queue.service';
+import {
+  PrintQueueService,
+  type PrintQueueRow,
+  type WaitingForWaybill,
+} from '../services/print-queue.service';
 import {
   LabelGroupService,
   type LabelGroupList,
@@ -94,6 +98,15 @@ export class WarehousePrintingController {
   @ApiOperation({ summary: 'Parcels with a waybill whose label has not been printed' })
   labelQueue(@Query() q: QueueQueryDto): Promise<PrintQueueRow[]> {
     return this.queues.awaitingLabel(q.warehouseId);
+  }
+
+  @Get('waiting-for-waybill')
+  @ApiOperation({
+    summary:
+      'Confirmed parcels whose courier has not given a waybill yet, so they are on no label or picking queue — shown before a sheet is printed',
+  })
+  waitingForWaybill(@Query() q: QueueQueryDto): Promise<WaitingForWaybill[]> {
+    return this.queues.waitingForWaybill(q.warehouseId);
   }
 
   @Get('rebooked-label-queue')

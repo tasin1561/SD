@@ -3,6 +3,7 @@ import { OrderStatus, ShipmentStatus, SystemIssueKind } from '@skydrop/db';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { CourierOpsDispatchService } from '../../courier-ops/services/courier-ops-dispatch.service';
 import { SystemIssueService } from '../../system-issues/services/system-issue.service';
+import { AwbGenerationQueue } from '../queue/awb-generation.queue';
 import { AwbGenerationJobService } from './awb-generation-job.service';
 import { isWalletEmpty, walletFallbackMinutes } from './wallet-fallback';
 
@@ -20,7 +21,7 @@ const WALLET_ALERT_KEY_PREFIX = 'courier-wallet-short:';
  * the stalled-order sweep's hours have passed. So after a top-up the
  * warehouse still had no labels until the next day.
  *
- * Every five minutes this looks for live shipments with no waybill on a
+ * Every minute this looks for live shipments with no waybill on a
  * courier that HAS a wallet (`readWalletBalance` answers only for those;
  * every other courier is left to the stall sweep), reads that account's
  * balance once, and when it can pay for a booking asks for each waybill
@@ -28,8 +29,8 @@ const WALLET_ALERT_KEY_PREFIX = 'courier-wallet-short:';
  * one indexed query and no courier call. A wallet still too low: one
  * balance read and nothing booked.
  *
- * Bounded on purpose. Only parcels at least three minutes old (the
- * confirmation-time job has had its turn) and at most a week old (older
+ * Bounded on purpose. Only parcels at least a minute old whose
+ * confirmation-time job is finished (`isOrderBusy`) and at most a week old (older
  * is the stall sweep's and a person's), at most MAX_PER_ACCOUNT a run, and
  * a run stops booking on an account after REDRIVE_MAX_FAILURES failures
  * (at once when the wallet ran dry), so a courier that is down costs three
@@ -38,11 +39,13 @@ const WALLET_ALERT_KEY_PREFIX = 'courier-wallet-short:';
  * confirmation (fail over, or a person places it); this never retries a
  * parcel the job has retired.
  */
-export const REDRIVE_MIN_AGE_MS = 3 * 60_000;
+export const REDRIVE_MIN_AGE_MS = 60_000;
+/** Asked every minute while this young; after it, every fifth minute. */
+export const REDRIVE_EVERY_MINUTE_MS = 30 * 60_000;
 /** Failures on one account before a run gives up on it. */
 export const REDRIVE_MAX_FAILURES = 3;
 /** Still no label after this long: a person is told, with the reason. */
-export const LATE_LABEL_ALERT_MS = 15 * 60_000;
+export const LATE_LABEL_ALERT_MS = 5 * 60_000;
 const LATE_LABEL_KEY_PREFIX = 'awb-late:';
 export const REDRIVE_MAX_AGE_MS = 7 * 24 * 3_600_000;
 /** Enough for a booking at the highest rate seen; below it nothing is tried. */
@@ -73,6 +76,7 @@ export class AwbWalletRedriveService {
     private readonly opsDispatch: CourierOpsDispatchService,
     private readonly awbJob: AwbGenerationJobService,
     private readonly issues: SystemIssueService,
+    private readonly awbQueue: AwbGenerationQueue,
   ) {}
 
   async sweep(now: Date = new Date()): Promise<WalletRedriveResult> {
@@ -112,8 +116,15 @@ export class AwbWalletRedriveService {
     // One balance read per account, oldest parcels first within it.
     const byAccount = new Map<
       string,
-      { courierCode: string; accountId: string; orders: string[]; overdue: string[] }
+      {
+        courierCode: string;
+        accountId: string;
+        orders: string[];
+        overdue: string[];
+        old: Set<string>;
+      }
     >();
+    const fifthMinute = now.getUTCMinutes() % 5 === 0;
     for (const l of links) {
       const code = l.shipment?.courierCode;
       const account = l.shipment?.courierAccountId;
@@ -125,9 +136,11 @@ export class AwbWalletRedriveService {
         accountId: account,
         orders: [],
         overdue: [],
+        old: new Set<string>(),
       };
       if (!group.orders.includes(l.orderId)) group.orders.push(l.orderId);
       const waited = now.getTime() - (l.shipment?.createdAt ?? now).getTime();
+      if (waited >= REDRIVE_EVERY_MINUTE_MS) group.old.add(l.orderId);
       if (
         fallbackMinutes !== null &&
         waited >= fallbackMinutes * 60_000 &&
@@ -158,6 +171,7 @@ export class AwbWalletRedriveService {
         // (the job fails a wallet refusal over once it is old enough —
         // AwbGenerationService). Younger ones keep waiting for a top-up.
         for (const orderId of g.overdue.slice(0, REDRIVE_MAX_PER_ACCOUNT)) {
+          if (await this.awbQueue.isOrderBusy(orderId)) continue;
           tried++;
           const r = await this.awbJob.processOrder(orderId).catch(() => null);
           if (r !== null && (r.result === 'GENERATED' || r.result === 'ALREADY_HAS_AWB')) booked++;
@@ -166,7 +180,11 @@ export class AwbWalletRedriveService {
         continue;
       }
       let failures = 0;
-      for (const orderId of g.orders.slice(0, REDRIVE_MAX_PER_ACCOUNT)) {
+      // A parcel refused for half an hour is not a blip: it steps back to
+      // every fifth minute, so it cannot use up the tries of a new one.
+      const due = g.orders.filter((id) => fifthMinute || !g.old.has(id));
+      for (const orderId of due.slice(0, REDRIVE_MAX_PER_ACCOUNT)) {
+        if (await this.awbQueue.isOrderBusy(orderId)) continue;
         tried++;
         const r = await this.awbJob.processOrder(orderId).catch((err: unknown) => {
           this.logger.warn(
@@ -245,7 +263,7 @@ export class AwbWalletRedriveService {
 
   /**
    * A parcel the courier keeps refusing "for now": say so on the Needs a
-   * person board after fifteen minutes, in the courier's own words. Before
+   * person board after five minutes, in the courier's own words. Before
    * this the first anybody heard was six hours later, when the day's
    * picking sheet had long been printed without it.
    */
@@ -276,7 +294,7 @@ export class AwbWalletRedriveService {
           title: `${l.order?.orderNumber ?? 'An order'}: no label after ${Math.floor(waitedMs / 60_000)} minutes`,
           detail:
             `${l.shipment.courierCode ?? 'The courier'} would not give a waybill: "${why}". ` +
-            `It is asked again every five minutes. Until it has a label it is on no picking sheet; ` +
+            `It is asked again every minute, then every five. Until it has a label it is on no picking sheet; ` +
             `choose another courier on the order if it has to go today.`,
           metadata: { orderId: l.orderId, courierCode: l.shipment.courierCode, reason: why },
         });
@@ -287,7 +305,9 @@ export class AwbWalletRedriveService {
         );
       }
     }
-    await this.clearLateLabels(live);
+    // Still waiting but not asked THIS run (stepped back, or the run stopped
+    // early) is still late: only a parcel that left the list is closed.
+    await this.clearLateLabels(new Set(links.map((l) => `${LATE_LABEL_KEY_PREFIX}${l.orderId}`)));
   }
 
   /** Close a late-label alert once the parcel is booked or gone. */
