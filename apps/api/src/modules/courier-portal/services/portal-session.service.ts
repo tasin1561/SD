@@ -6,7 +6,7 @@ import {
   SystemIssueKind,
   SystemIssueSeverity,
 } from '@skydrop/db';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Browser, BrowserContext, Locator, Page } from 'playwright';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -24,6 +24,13 @@ import {
   redactCredentialsInError,
 } from '../../../common/crypto/credential-redaction';
 import { gotoPortal } from '../pages/navigate';
+import {
+  loginRejectedKeyFor,
+  PortalLoginRejectedError,
+  portalLoginSavedAt,
+  saysSignInLocked,
+  signInHolds,
+} from './portal-login-state';
 
 const JOB = 'courier-portal';
 const PORTAL_ORIGIN = 'https://one.delhivery.com';
@@ -187,6 +194,8 @@ export class PortalSessionService {
    * expired.
    */
   async page(courierAccountId: string | null = null): Promise<Page> {
+    const savedAt = await portalLoginSavedAt(this.prisma, courierAccountId);
+    await this.dropSessionOfAnOlderLogin(courierAccountId, savedAt);
     const ctx = await this.ensureContext(courierAccountId);
     const page = await ctx.newPage();
     // Probe a page that REQUIRES a session.
@@ -209,13 +218,87 @@ export class PortalSessionService {
 
     if (await this.looksLikeLogin(page)) {
       // Stored state expired. Re-auth once — never in a loop.
-      await this.login(page, courierAccountId);
+      await this.loginUnlessRefused(page, courierAccountId, savedAt);
       await ctx.storageState({ path: this.statePath(courierAccountId) });
+      await writeFile(this.loginMarkPath(courierAccountId), savedAt?.toISOString() ?? '');
     }
     // Only with nothing being asked on the page we landed on: "not a
     // login page" alone would also be true of a challenge page.
     if ((await this.detectChallenge(page)) === null) await this.clearAnsweredChallenge();
     return page;
+  }
+
+  private loginMarkPath(courierAccountId: string | null): string {
+    return `${this.statePath(courierAccountId)}.login`;
+  }
+
+  /**
+   * A login saved since this session was opened makes the session wrong,
+   * not merely old: its cookies still say who we WERE, so after a change of
+   * company every job would go on reading the previous company's wallet.
+   *
+   * Marked by WHICH login opened it rather than by the file's own time:
+   * shutdown re-saves the state file, so every deploy would make a stale
+   * session look newer than the login that replaced it.
+   */
+  private async dropSessionOfAnOlderLogin(
+    courierAccountId: string | null,
+    savedAt: Date | null,
+  ): Promise<void> {
+    const openedWith = await readFile(this.loginMarkPath(courierAccountId), 'utf8').catch(() => '');
+    if (openedWith === (savedAt?.toISOString() ?? '')) return;
+    this.logger.log({ courierAccountId }, 'The portal login was changed; starting a new session');
+    await this.recycleContext(courierAccountId);
+    await rm(this.statePath(courierAccountId), { force: true });
+    // This process may still hold the old password, decrypted minutes ago.
+    this.credentials.clearCache();
+  }
+
+  /**
+   * Sign in, but never send a login Delhivery has already refused. Eight
+   * jobs share this one sign-in, so without a shared stop a changed
+   * password is sent eight times over and THEY lock the account. One try a
+   * day, or at once when somebody saves a new login.
+   */
+  private async loginUnlessRefused(
+    page: Page,
+    courierAccountId: string | null,
+    savedAt: Date | null,
+  ): Promise<void> {
+    const key = loginRejectedKeyFor(courierAccountId);
+    const refused = await this.prisma.client.systemIssue.findFirst({
+      where: { dedupeKey: key, resolvedAt: null },
+      select: { lastSeenAt: true },
+    });
+    if (refused !== null && signInHolds(refused.lastSeenAt, savedAt, new Date())) {
+      await page.close().catch(() => undefined);
+      throw new PortalLoginRejectedError('WAITING');
+    }
+    try {
+      await this.login(page, courierAccountId);
+    } catch (err) {
+      if (err instanceof PortalLoginRejectedError) {
+        await this.issues.raise({
+          kind: SystemIssueKind.COURIER_PORTAL_CHALLENGE,
+          severity: SystemIssueSeverity.HIGH,
+          title:
+            err.reason === 'LOCKED'
+              ? 'Delhivery locked our sign-in: the saved password is wrong'
+              : 'Delhivery did not accept our saved sign-in',
+          detail:
+            `${err.message}\n\n` +
+            'If it is locked, first sign in at one.delhivery.com yourself to unlock it. Saving the ' +
+            'login here lets the next run try at once; until then it is tried once a day, so ' +
+            'courier costs and invoices are not being read. Booking and tracking use a separate ' +
+            'key and are not affected by this.',
+          source: 'PortalSessionService',
+          dedupeKey: key,
+          metadata: { courierAccountId, reason: err.reason },
+        });
+      }
+      throw err;
+    }
+    await this.issues.resolveByKey(key, 'Signed in to the Delhivery portal with the saved login.');
   }
 
   /** Whether this process has already closed the challenge row since it last froze. */
@@ -594,14 +677,18 @@ export class PortalSessionService {
         throw new PortalChallengeError(verdict);
       }
 
-      const seen = (
+      const body = (
         await page
           .locator('body')
           .innerText()
           .catch(() => '')
       )
         .replace(/\s+/g, ' ')
-        .slice(0, 200);
+        .trim();
+      // Their lock page sits on the login URL with no password box, so it
+      // arrives here looking like a page that moved.
+      if (saysSignInLocked(body)) throw new PortalLoginRejectedError('LOCKED');
+      const seen = body.slice(0, 200);
       // What the FORM held, not just what it said. On 29 October 2026 the
       // page text alone ("Log in with Google or Email Continue") could not
       // tell an email the page never registered from a Continue it
@@ -639,7 +726,11 @@ export class PortalSessionService {
       // Still on login with no challenge: the credentials are wrong.
       // NOT retried — a second attempt with the same wrong password is
       // how an account gets locked.
-      throw new Error('Portal login failed and no challenge was presented — check the credential.');
+      const text = await page
+        .locator('body')
+        .innerText()
+        .catch(() => '');
+      throw new PortalLoginRejectedError(saysSignInLocked(text) ? 'LOCKED' : 'WRONG_PASSWORD');
     }
   }
 

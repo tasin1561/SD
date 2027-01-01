@@ -1,3 +1,4 @@
+import { PortalLoginRejectedError } from '../../src/modules/courier-portal/services/portal-login-state';
 import { WalletSyncService } from '../../src/modules/courier-portal/services/wallet-sync.service';
 import type { PrismaService } from '../../src/infrastructure/prisma/prisma.service';
 import type { AuditLogService } from '../../src/modules/auth-common/services/audit-log.service';
@@ -38,6 +39,8 @@ function make(
     openIssues?: string[];
     /** Open, but last seen longer ago than the 24-hour hold. */
     staleIssues?: string[];
+    /** A portal login saved by staff, at this moment. */
+    loginSavedAt?: Date;
     /** Make the open-issue lookup throw, to prove it fails OPEN. */
     issueLookupThrows?: boolean;
   } = {},
@@ -70,7 +73,14 @@ function make(
   const prisma = {
     client: {
       systemSetting: { findUnique },
-      courierAccount: { findMany },
+      courierAccount: { findMany, findFirst: jest.fn(async () => ({ credentialId: 'cred-1' })) },
+      auditLog: {
+        findMany: jest.fn(async () =>
+          opts.loginSavedAt === undefined
+            ? []
+            : [{ createdAt: opts.loginSavedAt, metadata: { replaced: ['portalPassword'] } }],
+        ),
+      },
       systemIssue: { findMany: issueFindMany },
     },
   } as unknown as PrismaService;
@@ -575,6 +585,37 @@ describe('an open sign-in challenge', () => {
     };
     expect(meta.metadata.accounts[0]?.outcome).toBe('CHALLENGE');
     expect(['READ', 'CHECKED', 'SKIPPED']).not.toContain(meta.metadata.accounts[0]?.outcome);
+  });
+
+  it('runs at once when a new portal login was saved after the challenge', async () => {
+    // 1 January 2027: the owner saved the new login, pressed Run it now,
+    // and was told the OLD login's question was still open.
+    const { svc, fetch } = make({
+      openIssues: ['portal:challenge', 'wallet-sync-challenge:acct-1'],
+      loginSavedAt: new Date(Date.now() + 60_000),
+    });
+    const out = await svc.sync();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(out.accounts[0]?.outcome).toBe('READ');
+  });
+
+  it('a wrong password is a FAILURE, and is not put on the board twice', async () => {
+    const { svc, raise } = make({ pageThrows: new PortalLoginRejectedError('LOCKED') });
+    const out = await svc.sync();
+    expect(out.accounts[0]?.outcome).toBe('FAILED');
+    expect(raise).not.toHaveBeenCalled();
+  });
+
+  it('the word "challenge" in our own message is not a challenge', async () => {
+    const { svc, raise } = make({
+      pageThrows: new Error(
+        'The password step never appeared. Their login flow has moved, or this landed on a ' +
+          'challenge rather than the password.',
+      ),
+    });
+    const out = await svc.sync();
+    expect(out.accounts[0]?.outcome).toBe('FAILED');
+    expect(raise.mock.calls[0]?.[0]['kind']).toBe('COURIER_COST_SYNC');
   });
 
   it('does NOT skip on the ordinary failure key', async () => {

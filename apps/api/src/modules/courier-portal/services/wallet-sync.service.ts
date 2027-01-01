@@ -21,7 +21,8 @@ import {
   portalFailureArtifactOf,
   type PortalFailureArtifact,
 } from './portal-failure-artifact';
-import { challengeStillHolds } from './challenge-hold';
+import { PortalLoginRejectedError, portalLoginSavedAt, signInHolds } from './portal-login-state';
+import { PortalChallengeError } from './portal-session.service';
 
 const SETTING_ENABLED = 'courier.wallet_sync_enabled';
 const SETTING_WRITE = 'courier.wallet_sync_writes_enabled';
@@ -305,7 +306,11 @@ export class WalletSyncService {
           { err: message, courierAccountId: account.id, label: account.label },
           'Wallet ledger sync failed for one account; continuing with the rest',
         );
-        const challenge = /otp|captcha|challenge/i.test(message);
+        // By CLASS, or by the exact phrase. The bare word "challenge" also
+        // sits in our own "the password step never appeared" message, and
+        // matching it reported a wrong password as a human check.
+        const challenge =
+          err instanceof PortalChallengeError || /\b(otp|captcha) challenge/i.test(message);
         results.push({
           courierAccountId: account.id,
           label: account.label,
@@ -333,7 +338,9 @@ export class WalletSyncService {
           need different actions and different urgencies, and a shared
           key made each night's row contradict its own title.
         */
-        if (challenge) {
+        if (err instanceof PortalLoginRejectedError) {
+          // The session has raised it once, for every job that shares it.
+        } else if (challenge) {
           await this.issues.raise({
             kind: SystemIssueKind.COURIER_PORTAL_CHALLENGE,
             // Nothing will run again until a person answers it.
@@ -499,19 +506,26 @@ export class WalletSyncService {
         select: { dedupeKey: true, lastSeenAt: true },
       });
       const blocked = new Map<string, string>();
+      const savedAt = new Map<string, Date | null>();
+      if (open.length > 0) {
+        for (const id of courierAccountIds) {
+          savedAt.set(id, await portalLoginSavedAt(this.prisma, id));
+        }
+      }
       for (const row of open) {
         // Holds for 24 hours from the last sighting, not for ever — see
-        // `challenge-hold.ts`. After that tonight's run is the one try,
-        // and its own success closes the row.
-        if (!challengeStillHolds(row.lastSeenAt, now)) continue;
+        // `challenge-hold.ts` — and never past a login saved since. After
+        // that the run is the one try, and its own success closes the row.
+        const holds = (id: string): boolean =>
+          signInHolds(row.lastSeenAt, savedAt.get(id) ?? null, now);
         if (row.dedupeKey === SESSION_CHALLENGE_KEY) {
           // The session's pause is estate-wide, so this stops every
           // account rather than the one that met it.
-          for (const id of courierAccountIds) blocked.set(id, row.dedupeKey);
+          for (const id of courierAccountIds) if (holds(id)) blocked.set(id, row.dedupeKey);
           continue;
         }
         const id = perAccount.get(row.dedupeKey);
-        if (id !== undefined) blocked.set(id, row.dedupeKey);
+        if (id !== undefined && holds(id)) blocked.set(id, row.dedupeKey);
       }
       return blocked;
     } catch (err) {

@@ -34,7 +34,7 @@ import {
 } from './delhivery-invoice-rows';
 import { ProbeBudget, type ProbeLimits } from './portal-read-only-guard';
 import { PortalSessionService } from './portal-session.service';
-import { challengeStillHolds } from './challenge-hold';
+import { PortalLoginRejectedError, portalLoginSavedAt, signInHolds } from './portal-login-state';
 import { decimalToPaise } from './shiprocket-invoice-rows';
 
 export const ACTION_DLV_INVOICES_OK = 'courier.delhivery_invoices.checked';
@@ -151,16 +151,18 @@ export class DelhiveryInvoiceCheckService {
       where: { dedupeKey: CHALLENGE_KEY, resolvedAt: null },
       select: { id: true, lastSeenAt: true },
     });
-    // 24 hours from the last sighting, then one try a night — see
-    // `challenge-hold.ts` for the five weeks this used to cost.
-    const challenge =
-      openChallenge !== null && challengeStillHolds(openChallenge.lastSeenAt, now)
-        ? openChallenge
-        : null;
-
     const results: DelhiveryInvoiceAccountResult[] = [];
     for (const account of accounts) {
-      if (challenge !== null) {
+      // 24 hours from the last sighting, then one try a night — see
+      // `challenge-hold.ts` — and never past a login saved since.
+      if (
+        openChallenge !== null &&
+        signInHolds(
+          openChallenge.lastSeenAt,
+          await portalLoginSavedAt(this.prisma, account.id),
+          now,
+        )
+      ) {
         results.push(
           blank(
             account,
@@ -189,11 +191,14 @@ export class DelhiveryInvoiceCheckService {
       page = await this.session.page(account.id);
     } catch (err) {
       const message = errorText(err);
-      await this.raiseFailure(
-        account,
-        failureKey,
-        `could not open the signed-in portal: ${message}`,
-      );
+      // A refused login is already on the board once, from the session.
+      if (!(err instanceof PortalLoginRejectedError)) {
+        await this.raiseFailure(
+          account,
+          failureKey,
+          `could not open the signed-in portal: ${message}`,
+        );
+      }
       return blank(account, 'FAILED', message.slice(0, 300));
     }
 

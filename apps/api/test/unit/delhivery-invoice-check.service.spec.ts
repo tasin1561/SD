@@ -145,7 +145,9 @@ function makeSut(opts: {
       },
       courierAccount: {
         findMany: async () => [{ id: 'acct-d', label: 'Delhivery - primary' }],
+        findFirst: async () => ({ credentialId: 'cred-1' }),
       },
+      auditLog: { findMany: async () => [] },
       systemIssue: {
         findFirst: async () =>
           opts.challenge === undefined || opts.challenge === false
