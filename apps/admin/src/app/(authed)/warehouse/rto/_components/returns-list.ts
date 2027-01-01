@@ -23,7 +23,7 @@ export function inHandedBackRange(
   return (range.from === '' || day >= range.from) && (range.to === '' || day <= range.to);
 }
 
-function cell(value: string | number): string {
+export function cell(value: string | number): string {
   let s = String(value);
   // A cell starting with one of these runs as a formula in a spreadsheet.
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
@@ -31,7 +31,7 @@ function cell(value: string | number): string {
 }
 
 /** A waybill is digits: written plainly a spreadsheet shows 3.80611E+13. */
-function textCell(value: string): string {
+export function textCell(value: string): string {
   return /^[A-Za-z0-9-]+$/.test(value) ? `"=""${value}"""` : cell(value);
 }
 

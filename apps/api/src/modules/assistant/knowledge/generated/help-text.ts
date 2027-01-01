@@ -353,6 +353,8 @@ export const PORTAL_TEXT_ADMIN: ReadonlyArray<TextRow> = [
   ["ezCourier.pickInfo","Press a carrier to book the parcel with it.\n\nIt is booked straight away. There is no second step, so check the row first.\n\nThe price is on the right. The delivery days are under the name. The cheapest and the fastest are marked."],
   ["ezReattempt.approveInfo","The order goes back into the call queue and an agent phones the customer again.\n\nYou choose how many extra calls to allow.\n\nThe customer already said no once, so read the client’s reason first."],
   ["ezPick.noBatchHere","Nothing of this product is on that shelf. Type the batch id below."],
+  ["reweigh.info","Delhivery weighs parcels again at the end and charges more if they are heavier. These are our parcels where that happened. Booked weight is what we sent when booking, added up from product weights; it was not measured on a scale."],
+  ["reweigh.unpricedInfo","We received these back, but the courier wallet shows no return charge for them. Each line lists every charge and refund we hold."],
   ["ezClient.nothingChanged","Nothing is changed for this client. Everything follows the system default."],
   ["callCenterCustomerRiskStrip.returnRate","{pct} of this customer's parcels came back"],
   ["warehouseRtoRtoItemRow.mismatchMissingRestock","A missing unit cannot go back on the shelf — you probably mean Write off."],

@@ -30,6 +30,7 @@ import {
 import { usePermission } from '@/lib/use-permission';
 import { serverVerdict } from '@/lib/server-verdict';
 import { AfCard, AfSection } from '@/app/(authed)/system/_components/af-parts';
+import { ReweighSection } from './reweigh-section';
 import { ShiprocketCostSection } from './shiprocket-cost-section';
 import './cost-sync.css';
 import { useT } from '@/i18n/client';
@@ -484,6 +485,7 @@ export function CostSyncIndex(): ReactElement {
         label={t('ezClient.jump')}
         items={[
           ['jp-runs', t('costSyncCostSyncIndex.recentRuns')],
+          ['jp-reweigh', t('reweigh.title')],
           ['jp-shiprocket', t('costSyncShiprocketCostSection.shiprocket')],
           ['jp-sr-parcels', t('costSyncShiprocketCostSection.ourShiprocketParcels')],
         ]}
@@ -640,6 +642,8 @@ export function CostSyncIndex(): ReactElement {
           </AfSection>
         </>
       )}
+
+      <ReweighSection />
 
       {/* Its own data and its own loading state: Shiprocket is read
           from their API by a different job, and a Delhivery panel that

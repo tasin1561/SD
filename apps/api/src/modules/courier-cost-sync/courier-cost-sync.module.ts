@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AdminWalletSyncController } from './controllers/admin-wallet-sync.controller';
 import { AdminDelhiveryBillingProbeController } from './controllers/admin-delhivery-billing-probe.controller';
 import { AdminDelhiveryInvoiceCheckController } from './controllers/admin-delhivery-invoice-check.controller';
+import { ReweighListService } from './services/reweigh-list.service';
 import { WalletSyncHistoryService } from './services/wallet-sync-history.service';
 import { WalletSyncTriggerService } from './services/wallet-sync-trigger.service';
 import { DelhiveryBillingProbeReaderService } from './services/delhivery-billing-probe-reader.service';
@@ -30,6 +31,7 @@ import { DelhiveryBillingProbeReaderService } from './services/delhivery-billing
   ],
   providers: [
     WalletSyncHistoryService,
+    ReweighListService,
     WalletSyncTriggerService,
     DelhiveryBillingProbeReaderService,
   ],

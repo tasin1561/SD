@@ -7,6 +7,7 @@ import { ThrottleKey } from '../../../common/throttler/throttle-key.decorator';
 import type { AuthenticatedStaff } from '../../../common/types/request';
 import { RequirePermissions } from '../../../common/auth/require-permissions.decorator';
 import { AuditLogService } from '../../auth-common/services/audit-log.service';
+import { ReweighListService, type ReweighList } from '../services/reweigh-list.service';
 import { WalletSyncTriggerService } from '../services/wallet-sync-trigger.service';
 import {
   WalletSyncHistoryService,
@@ -33,6 +34,7 @@ export class AdminWalletSyncController {
     private readonly history: WalletSyncHistoryService,
     private readonly trigger: WalletSyncTriggerService,
     private readonly audit: AuditLogService,
+    private readonly reweigh: ReweighListService,
   ) {}
 
   @Get()
@@ -45,6 +47,16 @@ export class AdminWalletSyncController {
   panel(@Query('limit') limit?: string): Promise<WalletSyncPanel> {
     const n = Number(limit);
     return this.history.panel(Number.isFinite(n) && n > 0 && n <= 100 ? Math.floor(n) : 20);
+  }
+
+  @Get('reweighs')
+  @RequirePermissions('courier.accounts.view')
+  @ApiOperation({
+    summary:
+      'Our parcels Delhivery charged more for after weighing them again, and returns with no return cost. Reads the stored ledger.',
+  })
+  reweighs(): Promise<ReweighList> {
+    return this.reweigh.list();
   }
 
   @Post('run')

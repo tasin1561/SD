@@ -4760,6 +4760,49 @@ export function useWalletSyncPanel(): UseQueryResult<WalletSyncPanel, Error> {
   });
 }
 
+export interface ReweighRow {
+  readonly orderId: string | null;
+  readonly orderNumber: string | null;
+  readonly awbNumber: string;
+  readonly kind: 'RETURN' | 'DELIVERY';
+  readonly bookedGrams: number;
+  readonly chargedGrams: number;
+  readonly beforeInr: string;
+  readonly afterInr: string;
+  readonly extraInr: string;
+  readonly at: string;
+}
+
+export interface ReweighListView {
+  readonly rows: readonly ReweighRow[];
+  readonly returnExtraInr: string;
+  readonly deliveryExtraInr: string;
+  readonly allExtraInr: string;
+  readonly unpricedReturns: ReadonlyArray<{
+    readonly orderId: string | null;
+    readonly orderNumber: string | null;
+    readonly awbNumber: string;
+    readonly courierCode: string;
+    readonly receivedAt: string;
+    readonly deliveryCostInr: string | null;
+    readonly charges: ReadonlyArray<{
+      readonly kind: 'DEBIT' | 'CREDIT';
+      readonly status: string | null;
+      readonly amountInr: string;
+      readonly at: string;
+    }>;
+  }>;
+}
+
+export function useReweighList(): UseQueryResult<ReweighListView, Error> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ['admin-wallet-sync', 'reweighs'],
+    queryFn: () =>
+      client.request<ReweighListView>('/api/admin/courier-portal/wallet-sync/reweighs'),
+  });
+}
+
 export function useRunWalletSync(): UseMutationResult<unknown, Error, void> {
   const client = useApiClient();
   const queryClient = useQueryClient();

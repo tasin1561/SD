@@ -49,3 +49,17 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Extra weight: which parcels, and what they come to. */
+.cs-reweigh-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.cs-reweigh-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
