@@ -43,6 +43,7 @@ function makeSut(
     actualCourierCostInr: Prisma.Decimal | null;
     actualRtoCostInr: Prisma.Decimal | null;
     orderNumber: string | null;
+    rtoReceivedAt?: Date | null;
   }>,
 ) {
   // Typed so the assertions below can read the data it was called with.
@@ -64,12 +65,24 @@ function makeSut(
       groupBy: async () => {
         const acc = new Map<
           string,
-          { awbNumber: string; leg: string; kind: string; sum: number }
+          {
+            awbNumber: string;
+            leg: string;
+            kind: string;
+            shipmentStatus: string;
+            sum: number;
+          }
         >();
         for (const t of LEDGER) {
           if (t.awbNumber === null || t.category !== 'PARCEL') continue;
-          const key = `${t.awbNumber}|${t.leg}|${t.kind}`;
-          const e = acc.get(key) ?? { awbNumber: t.awbNumber, leg: t.leg, kind: t.kind, sum: 0 };
+          const key = `${t.awbNumber}|${t.leg}|${t.kind}|${t.shipmentStatus}`;
+          const e = acc.get(key) ?? {
+            awbNumber: t.awbNumber,
+            leg: t.leg,
+            kind: t.kind,
+            shipmentStatus: t.shipmentStatus,
+            sum: 0,
+          };
           e.sum += Number(t.amountInr);
           acc.set(key, e);
         }
@@ -77,6 +90,7 @@ function makeSut(
           awbNumber: e.awbNumber,
           leg: e.leg,
           kind: e.kind,
+          shipmentStatus: e.shipmentStatus,
           _sum: { amountInr: new Prisma.Decimal(e.sum.toFixed(2)) },
           _max: { occurredAt: new Date('2026-09-08T10:00:00Z') },
         }));
@@ -90,6 +104,7 @@ function makeSut(
           actualCourierCostInr: s.actualCourierCostInr,
           actualRtoCostInr: s.actualRtoCostInr,
           courierAccountId: null,
+          rtoReceivedAt: s.rtoReceivedAt ?? null,
           orderShipments: s.orderNumber === null ? [] : [{ order: { orderNumber: s.orderNumber } }],
         })),
       update,
@@ -468,5 +483,57 @@ describe('a parcel that nets below zero is never stamped', () => {
     const r = await svc.importDelhiveryWallet(FILE, null, { courierAccountId: 'acct-1' });
 
     expect(r.incompleteHistory).toBe(0);
+  });
+});
+
+/**
+ * Delhivery's own sequence, from the November 2026 export: 60.01 at
+ * booking, then 60.01 refunded and 58.64 charged, both "In Transit", the
+ * moment the parcel turned back. Nothing in it says RTO.
+ */
+describe('a return Delhivery billed as "In Transit"', () => {
+  const at = (t: parser.LedgerTxn, shipmentStatus: string, id: string): parser.LedgerTxn => ({
+    ...t,
+    txnId: id,
+    shipmentStatus,
+  });
+  const TURNED = [
+    at(charge('DL900', '60.01'), 'Manifested', 'a'),
+    at(charge('DL900', '60.01', false, 'CREDIT'), 'In Transit', 'b'),
+    at(charge('DL900', '58.64'), 'In Transit', 'c'),
+  ];
+  const parcel = (rtoReceivedAt: Date | null, forward: string | null = null) => ({
+    id: 's9',
+    awbNumber: 'DL900',
+    actualCourierCostInr: forward === null ? null : new Prisma.Decimal(forward),
+    actualRtoCostInr: null,
+    orderNumber: 'SD-2026-26-000009',
+    rtoReceivedAt,
+  });
+  const run = (svc: WalletImportService) =>
+    svc.importDelhiveryWallet(FILE, null, { courierAccountId: 'acct-1' });
+
+  it('sits on the return column once the parcel is back, and the total does not move', async () => {
+    parsed(TURNED);
+    const { svc } = makeSut([parcel(new Date('2026-12-31T00:00:00Z'), '58.64')]);
+    const r = await run(svc);
+    const on = (leg: string) => r.writes.find((w) => w.leg === leg)?.amountInr;
+    expect(on('forward')).toBe('0');
+    expect(on('rto')).toBe('58.64');
+  });
+
+  it('stays on the delivery column while the parcel is not back', async () => {
+    parsed(TURNED);
+    const { svc } = makeSut([parcel(null)]);
+    const r = await run(svc);
+    expect(r.rtoWritten).toBe(0);
+    expect(r.writes[0]).toMatchObject({ leg: 'forward', amountInr: '58.64' });
+  });
+
+  it('leaves a received-back parcel unpriced when no return charge was ever billed', async () => {
+    parsed([at(charge('DL900', '60.01'), 'Manifested', 'a')]);
+    const { svc } = makeSut([parcel(new Date('2026-12-31T00:00:00Z'))]);
+    const r = await run(svc);
+    expect(r.rtoWritten).toBe(0);
   });
 });

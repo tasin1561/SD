@@ -129,6 +129,27 @@ export function legFor(shipmentStatus: string): 'RTO' | 'FORWARD' {
 }
 
 /**
+ * A new charge raised while the parcel is "In Transit".
+ *
+ * When a parcel turns back Delhivery refunds the delivery charge and bills
+ * one combined return charge, and it usually posts that pair as "In
+ * Transit"; "RTO" appears only if the parcel is re-weighed at the end. On
+ * the November 2026 export 310 of 419 parcels with an RTO row had this
+ * charge first and 1 of 485 with a Delivered row did, and its price is
+ * the RTO price of that zone. Reading only "RTO" left 748 of 822
+ * received-back parcels with no return cost.
+ *
+ * NOT a leg of its own: one delivered parcel carried it too, so the
+ * importer also asks whether the parcel was received back.
+ */
+export function isTurnRoundCharge(
+  kind: 'DEBIT' | 'CREDIT',
+  shipmentStatus: string | null,
+): boolean {
+  return kind === 'DEBIT' && norm(shipmentStatus ?? '') === 'in transit';
+}
+
+/**
  * Delhivery writes `2026-09-01 09:15:42` with no zone. Their panel is
  * IST, so that is what it means — reading it as UTC would date every
  * charge five and a half hours early and put some on the wrong day.

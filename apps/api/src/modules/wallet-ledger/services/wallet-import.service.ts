@@ -9,7 +9,12 @@ import {
 } from '@skydrop/db';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../../auth-common/services/audit-log.service';
-import { LedgerFormatError, parseWalletLedger, type LedgerTxn } from './wallet-ledger-parser';
+import {
+  LedgerFormatError,
+  parseWalletLedger,
+  type LedgerTxn,
+  isTurnRoundCharge,
+} from './wallet-ledger-parser';
 
 /**
  * How many written costs are listed by NAME on the result.
@@ -452,6 +457,7 @@ export class WalletImportService {
         reverseAwbNumber: true,
         supersededAt: true,
         deletedAt: true,
+        rtoReceivedAt: true,
         actualCourierCostInr: true,
         actualRtoCostInr: true,
         courierAccountId: true,
@@ -537,6 +543,7 @@ export class WalletImportService {
           : {
               total: p.total.add(a.total),
               returned: p.returned || a.returned || returned,
+              turnedRound: p.turnedRound || a.turnedRound,
               latestAt: p.latestAt.getTime() >= a.latestAt.getTime() ? p.latestAt : a.latestAt,
             },
       );
@@ -610,7 +617,12 @@ export class WalletImportService {
         }
         continue;
       }
-      if (net.returned) {
+      // Delhivery's return charge is usually labelled "In Transit", not
+      // "RTO" (see `isTurnRoundCharge`). That label alone is not proof, so
+      // it counts only for a parcel WE have received back. Which column
+      // the net sits in moves; the net itself does not.
+      const cameBack = byAwb.get(awbNumber)?.rtoReceivedAt != null;
+      if (net.returned || (net.turnedRound && cameBack)) {
         await apply(awbNumber, 'forward', new Prisma.Decimal(0), net.latestAt);
         await apply(awbNumber, 'rto', net.total, net.latestAt);
       } else {
@@ -909,7 +921,7 @@ export class WalletImportService {
 
     for (let i = 0; i < awbs.length; i += AWB_CHUNK) {
       const rows = await this.prisma.client.courierWalletTransaction.groupBy({
-        by: ['awbNumber', 'leg', 'kind'],
+        by: ['awbNumber', 'leg', 'kind', 'shipmentStatus'],
         where: {
           // One account's ledger: a waybill is unique only within a courier.
           courierAccountId,
@@ -932,6 +944,7 @@ export class WalletImportService {
         fold(out, r.awbNumber, {
           debit: r.kind === CourierWalletTxnKind.DEBIT,
           returnLeg: r.leg === CourierWalletTxnLeg.RTO,
+          turnRound: isTurnRoundCharge(r.kind, r.shipmentStatus),
           amount: r._sum.amountInr ?? new Prisma.Decimal(0),
           at: r._max.occurredAt,
         });
@@ -1045,6 +1058,7 @@ export class WalletImportService {
       fold(out, t.awbNumber, {
         debit: t.kind === 'DEBIT',
         returnLeg: t.leg === 'RTO',
+        turnRound: isTurnRoundCharge(t.kind, t.shipmentStatus),
         amount: new Prisma.Decimal(t.amountInr),
         at: t.occurredAt,
       });
@@ -1057,21 +1071,31 @@ export class WalletImportService {
 interface ParcelNet {
   total: Prisma.Decimal;
   returned: boolean;
+  /** Delhivery re-priced it mid-journey, as it does when a parcel turns back. */
+  turnedRound: boolean;
   latestAt: Date;
 }
 
 function fold(
   out: Map<string, ParcelNet>,
   awb: string,
-  row: { debit: boolean; returnLeg: boolean; amount: Prisma.Decimal; at: Date | null },
+  row: {
+    debit: boolean;
+    returnLeg: boolean;
+    turnRound: boolean;
+    amount: Prisma.Decimal;
+    at: Date | null;
+  },
 ): void {
   const held = out.get(awb) ?? {
     total: new Prisma.Decimal(0),
     returned: false,
+    turnedRound: false,
     latestAt: new Date(0),
   };
   held.total = row.debit ? held.total.add(row.amount) : held.total.sub(row.amount);
   if (row.returnLeg) held.returned = true;
+  if (row.turnRound) held.turnedRound = true;
   if (row.at !== null && row.at > held.latestAt) held.latestAt = row.at;
   out.set(awb, held);
 }
