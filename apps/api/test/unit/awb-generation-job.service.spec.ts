@@ -66,6 +66,7 @@ function makeService(
     if (plan.kind === 'fail') {
       return {
         status: 'FAILED' as const,
+        tried: [],
         shipmentId,
         serviceable: plan.serviceable,
         errorCode: plan.errorCode ?? 'X',

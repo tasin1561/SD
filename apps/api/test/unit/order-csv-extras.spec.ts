@@ -49,7 +49,7 @@ describe('csv extras: the columns we do not use are kept, verbatim, per file row
       ['Transport Mode', 'Express'],
       ['Customer Email(Optional)', 'a@b.in'],
     ]);
-    expect(r.unused[0]!.reason).toMatch(/we choose the courier/);
+    expect(r.unused[0]!.reason).toMatch(/we choose the service level/);
     expect(r.unrecognised).toEqual([{ header: 'Gift Wrap Colour', value: 'Red' }]);
   });
 

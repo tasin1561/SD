@@ -282,6 +282,16 @@ const systemSettings: SystemSettingSeed[] = [
     overrideMaxInt: 72,
   },
   {
+    key: 'orders.client_courier_choice_enabled',
+    category: 'orders',
+    valueType: SettingValueType.BOOLEAN,
+    valueBoolean: false,
+    displayName: 'Client may choose the courier',
+    description:
+      "Whether a client may choose the courier for an order: Delhivery, Shiprocket, Other (placed by hand) or Default (Skydrop chooses). Turn it on per client from the client's page. ON — the choice appears on the order form, the edit form, the bulk upload template and the pending rows page. OFF — none of these show it, and a Courier column in a file is not used. If the chosen courier refuses the parcel, it goes to manual placement; no other courier is tried.",
+    sellerOverridable: true,
+  },
+  {
     key: 'ops.call_confirmation_required',
     category: 'ops',
     valueType: SettingValueType.BOOLEAN,

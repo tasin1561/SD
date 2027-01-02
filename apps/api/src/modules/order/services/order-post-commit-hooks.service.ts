@@ -35,6 +35,10 @@ import {
   VOIDABLE_TERMINAL_STATES,
   parcelLeftWithCourier,
 } from '../order-carriage';
+import {
+  asStoredRequestedCourier,
+  courierCodeForRequest,
+} from '../../requested-courier/requested-courier';
 import type { EventActor } from './order-event-writer.service';
 
 // The carriage rule and the status sets it is drawn from live in a plain
@@ -149,6 +153,7 @@ function refusalCode(err: unknown): string | null {
  *  block + per-line snapshot (immutable per ORD-6), marshalled into the
  *  R3 primitive's DTO here rather than resolved by the primitive. */
 export const PROVISIONABLE_ORDER_SELECT = {
+  requestedCourier: true,
   id: true,
   recipientName: true,
   recipientPhoneE164: true,
@@ -194,6 +199,8 @@ export interface ProvisionableOrder {
   readonly recipientCountryCode: string;
   readonly declaredValueInr: Prisma.Decimal;
   readonly codAmountInr: Prisma.Decimal | null;
+  /** The courier the client asked for; null = Skydrop chooses. */
+  readonly requestedCourier: string | null;
   readonly items: ReadonlyArray<{
     readonly id: string;
     readonly quantity: number;
@@ -748,7 +755,12 @@ export class OrderPostCommitHooksService {
     sellerId: string,
     ctx?: ClientContext,
   ): Promise<{ readonly shipmentId: string; readonly created: boolean }> {
-    const courierCode = await this.resolveCourierCode(sellerId);
+    // The client's own choice first (2027-01-02), then the per-seller default.
+    // Honoured even if the option was turned off since: it was allowed when
+    // the order was placed, and changing courier silently is the worse answer.
+    const asked = asStoredRequestedCourier(order.requestedCourier);
+    const courierCode =
+      asked === null ? await this.resolveCourierCode(sellerId) : courierCodeForRequest(asked);
     return this.shipmentProvision.provisionFromSnapshot(
       {
         orderId: order.id,

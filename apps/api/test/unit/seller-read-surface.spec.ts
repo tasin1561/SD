@@ -168,6 +168,8 @@ const ORDERS_VIEW_GETS: Readonly<Record<string, Readonly<Record<string, string>>
     'customer-delivery-fee': 'orders.view',
     // Whether their own new orders are phoned, and the no-call TTL.
     'confirmation-calls': 'orders.view',
+    // May they choose the courier, and which ones.
+    'courier-choice': 'orders.view',
   },
   // What OUR three flat fees cost this company: the delivery fee and the
   // two return fees, priced in rupees now. Their own numbers, resolved

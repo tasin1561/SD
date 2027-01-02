@@ -3435,6 +3435,11 @@ model Order {
   resellerSellerCreditDays              Int?                   @map("reseller_seller_credit_days")
 
   sellerOrderRef          String?      @map("seller_order_ref")
+  /// The courier the CLIENT asked for: DELHIVERY | SHIPROCKET | OTHER
+  /// (manual placement). Null = Default, Skydrop chooses. Only clients with
+  /// `orders.client_courier_choice_enabled` may set it. A requested courier
+  /// that refuses goes to manual placement, never to another courier.
+  requestedCourier        String?      @map("requested_courier") @db.VarChar(20)
   source                  OrderSource  @default(MANUAL)
   /// WHICH SCREEN placed it (order page v2, 2026-10-25).
   ///

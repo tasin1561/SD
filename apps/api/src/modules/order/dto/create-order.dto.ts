@@ -8,6 +8,7 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsIn,
   IsInt,
   IsNumber,
   IsNotEmpty,
@@ -20,6 +21,10 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import {
+  REQUESTED_COURIERS,
+  type RequestedCourier,
+} from '../../requested-courier/requested-courier';
 
 /** E.164 — same shape AddressValidationService / CustomerService enforce. */
 const E164 = /^\+[1-9]\d{6,14}$/;
@@ -278,6 +283,16 @@ export class CreateOrderDto {
   @IsOptional()
   @IsBoolean()
   isUrgent?: boolean;
+
+  @ApiProperty({
+    required: false,
+    enum: REQUESTED_COURIERS,
+    description:
+      'The courier to send this order with. Only for clients who have courier choice turned on (`GET /seller/order-defaults/courier-choice`). DEFAULT or omitted: Skydrop chooses. OTHER: our team places it by hand. A chosen courier that refuses the parcel sends it to manual placement.',
+  })
+  @IsOptional()
+  @IsIn([...REQUESTED_COURIERS])
+  requestedCourier?: RequestedCourier;
 
   // ── Customer profile (optional; recipient is the fallback) ───────────
 

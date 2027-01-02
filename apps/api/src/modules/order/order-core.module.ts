@@ -20,6 +20,7 @@ import { SellerWalletAccrualModule } from '../seller-wallet-accrual/seller-walle
 import { LifecycleEventsModule } from '../lifecycle-events/lifecycle-events.module';
 import { ShipmentProvisionModule } from '../shipment-provision/shipment-provision.module';
 import { SettingsModule } from '../settings/settings.module';
+import { RequestedCourierModule } from '../requested-courier/requested-courier.module';
 import { ResellerAssociatesModule } from '../reseller-associates/reseller-associates.module';
 import { ResellerOrderGateModule } from '../reseller-order-gate/reseller-order-gate.module';
 import { ResellerStoreTermsModule } from '../reseller-store-terms/reseller-store-terms.module';
@@ -92,6 +93,8 @@ import { ConfirmationPolicyModule } from '../confirmation-policy/confirmation-po
     //  - SettingsModule: the per-seller default courier resolved for the
     //    provision (SET-1). Dependency-free R3 primitive.
     SettingsModule,
+    // Which courier a client may ask for. R3 primitive, imports settings only.
+    RequestedCourierModule,
     // RS-5 — a reseller store's order. ResellerOrderService reads the
     // store's terms (ResellerStoreTermsModule imports nothing
     // order-shaped, by design) and its offers (the dependency-free R3

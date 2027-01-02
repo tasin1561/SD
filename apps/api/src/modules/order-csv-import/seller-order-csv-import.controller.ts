@@ -37,7 +37,7 @@ import { UatFieldsService } from '../uat-settings/services/uat-fields.service';
 import { buildOrderColumnGuide } from './order-csv-column-guide';
 import { ORDER_CSV_REQUIRED_FIELDS } from './order-csv-fields';
 import { XLSX_CONTENT_TYPE } from './order-xlsx';
-import { TEMPLATE_COLUMNS } from './services/order-csv-import.service';
+import { templateColumns } from './services/order-csv-import.service';
 import type { CsvColumnGuide } from '../../common/text/csv-column-guide';
 import { RequireSellerPermissions } from '../../common/auth/require-seller-permissions.decorator';
 
@@ -59,8 +59,12 @@ export class SellerOrderCsvImportController {
   @ApiOperation({
     summary: 'Which template columns are required (per row / per order) or optional',
   })
-  async columns(): Promise<CsvColumnGuide> {
-    return buildOrderColumnGuide(TEMPLATE_COLUMNS, ORDER_CSV_REQUIRED_FIELDS, await this.uat.all());
+  async columns(@CurrentSeller() seller: AuthenticatedSeller): Promise<CsvColumnGuide> {
+    return buildOrderColumnGuide(
+      templateColumns(await this.svc.courierColumnFor(seller.id)),
+      ORDER_CSV_REQUIRED_FIELDS,
+      await this.uat.all(),
+    );
   }
 
   @Get('template')
@@ -69,8 +73,11 @@ export class SellerOrderCsvImportController {
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="skydrop-order-import-template.csv"')
   @ApiOperation({ summary: 'Download the canonical order CSV template' })
-  template(@Res() res: Response): void {
-    res.send(this.svc.buildTemplate());
+  async template(
+    @CurrentSeller() seller: AuthenticatedSeller,
+    @Res() res: Response,
+  ): Promise<void> {
+    res.send(this.svc.buildTemplate(await this.svc.courierColumnFor(seller.id)));
   }
 
   @Get('template/xlsx')
@@ -81,8 +88,11 @@ export class SellerOrderCsvImportController {
   @ApiOperation({
     summary: 'Download the order template as .xlsx (phone column formatted as Text)',
   })
-  async templateXlsx(@Res() res: Response): Promise<void> {
-    res.send(await this.svc.buildTemplateXlsx());
+  async templateXlsx(
+    @CurrentSeller() seller: AuthenticatedSeller,
+    @Res() res: Response,
+  ): Promise<void> {
+    res.send(await this.svc.buildTemplateXlsx(await this.svc.courierColumnFor(seller.id)));
   }
 
   @Post('presign')

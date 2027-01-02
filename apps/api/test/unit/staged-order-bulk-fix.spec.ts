@@ -74,6 +74,7 @@ function setup(rows: FakeRow[]) {
   const real = new StagedOrderRowService(prisma, {} as AnyArgs);
   const staged = {
     validate: real.validate.bind(real),
+    forClient: real.forClient.bind(real),
     importRow,
   } as unknown as StagedOrderRowService;
   const catalog = {
@@ -113,7 +114,9 @@ function setup(rows: FakeRow[]) {
       };
     }),
   } as AnyArgs;
-  const svc = new StagedOrderBulkFixService(prisma, staged, catalog, address, bulk);
+  const svc = new StagedOrderBulkFixService(prisma, staged, catalog, address, bulk, {
+    isEnabled: async () => false,
+  } as AnyArgs);
   return { svc, importRow, discard, rows, bulk };
 }
 

@@ -33,6 +33,10 @@ export const csvColumns = defineMessages({
     'COD or Prepaid. It decides whether the courier collects cash.',
     'COD অথবা Prepaid। এটি ঠিক করে কুরিয়ার নগদ সংগ্রহ করবে কি না।',
   ],
+  'csvcols.d.requestedCourier': [
+    'Who carries this order: Delhivery, Shiprocket, Other or Default. Other means our team arranges it by hand. Blank means Default: we choose. If the courier you chose does not take the parcel, our team places it by hand.',
+    'এই অর্ডার কে নেবে: Delhivery, Shiprocket, Other অথবা Default। Other মানে আমাদের টিম হাতে ব্যবস্থা করবে। ফাঁকা মানে Default: আমরা বেছে নেব। আপনার বাছা কুরিয়ার পার্সেলটি না নিলে আমাদের টিম হাতে দেবে।',
+  ],
   'csvcols.d.customerName': ['The customer’s full name.', 'গ্রাহকের পূর্ণ নাম।'],
   'csvcols.d.customerPhone': [
     'A 10-digit Indian mobile. Format the column as Text so Excel keeps every digit.',

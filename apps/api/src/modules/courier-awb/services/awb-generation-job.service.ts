@@ -333,6 +333,7 @@ export class AwbGenerationJobService {
               shipmentId: shipment.id,
               newShipmentId: sup.newShipmentId,
               error: gen.errorMessage,
+              tried: gen.tried.map((a) => ({ ...a })),
               at: 'manifest_close',
             },
           });
@@ -609,7 +610,12 @@ export class AwbGenerationJobService {
         entityType: 'order',
         entityId: orderId,
         severity: 'HIGH',
-        metadata: { shipmentId, newShipmentId: sup.newShipmentId, error: gen.errorMessage },
+        metadata: {
+          shipmentId,
+          newShipmentId: sup.newShipmentId,
+          error: gen.errorMessage,
+          tried: gen.tried.map((a) => ({ ...a })),
+        },
       });
 
       return { orderId, shipmentId, result: 'SUPERSEDED', newShipmentId: sup.newShipmentId };

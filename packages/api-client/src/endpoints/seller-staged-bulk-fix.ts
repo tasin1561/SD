@@ -10,7 +10,8 @@ export type BulkFixField =
   | 'customerPhone'
   | 'pinCode'
   | 'paymentMode'
-  | 'addressLine2';
+  | 'addressLine2'
+  | 'requestedCourier';
 
 export type BulkFixKind =
   | 'SKU_NOT_FOUND'
@@ -18,7 +19,8 @@ export type BulkFixKind =
   | 'PHONE_FORMAT'
   | 'PIN_FORMAT'
   | 'PAYMENT_MODE'
-  | 'LANDMARK_MISSING';
+  | 'LANDMARK_MISSING'
+  | 'COURIER_NOT_RECOGNISED';
 
 export interface BulkFixSuggestion {
   /** The value to write into the field. */
@@ -89,7 +91,8 @@ export type PendingSetField =
   | 'city'
   | 'codAmount'
   | 'landmark'
-  | 'addressLine2';
+  | 'addressLine2'
+  | 'requestedCourier';
 
 export interface PendingCompactRow {
   readonly id: string;

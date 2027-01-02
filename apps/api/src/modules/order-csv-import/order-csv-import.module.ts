@@ -7,6 +7,7 @@ import { CatalogReadModule } from '../catalog-read/catalog-read.module';
 import { InventorySharedModule } from '../inventory-shared/inventory-shared.module';
 import { OrderCoreModule } from '../order/order-core.module';
 import { SettingsModule } from '../settings/settings.module';
+import { RequestedCourierModule } from '../requested-courier/requested-courier.module';
 import { StoreOrderCsvImportController } from './controllers/store-order-csv-import.controller';
 import { AdminOrderUploadController } from './controllers/admin-order-upload.controller';
 import { AdminOrderUploadService } from './services/admin-order-upload.service';
@@ -46,6 +47,7 @@ import { OrderCsvImportWorker } from './queue/order-csv-import.worker';
     InventorySharedModule,
     OrderCoreModule,
     SettingsModule,
+    RequestedCourierModule,
   ],
   controllers: [
     SellerOrderCsvImportController,

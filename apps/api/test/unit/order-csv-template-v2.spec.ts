@@ -45,6 +45,7 @@ const template = new OrderCsvImportService(
   UNUSED,
   UNUSED,
   UNUSED,
+  UNUSED,
 );
 
 describe('the owner order template (buildTemplate)', () => {

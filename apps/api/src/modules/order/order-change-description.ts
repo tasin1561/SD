@@ -43,6 +43,7 @@ const FIELD_LABEL: Readonly<Record<string, string>> = {
   totalWeightGrams: 'Weight (g)',
   packageType: 'Package',
   isUrgent: 'Urgent',
+  requestedCourier: 'Courier asked for',
   sellerOrderRef: 'Reference',
   sellerNotes: 'Notes',
   internalNotes: 'Internal notes',

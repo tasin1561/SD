@@ -18,6 +18,7 @@ import { ordersOps } from './messages/ordersOps';
 import { rest } from './messages/rest';
 import { rest2 } from './messages/rest2';
 import { rest3 } from './messages/rest3';
+import { courierChoice } from './messages/courierChoice';
 import { sell } from './messages/sell';
 import { shell } from './messages/shell';
 import { wh } from './messages/wh';
@@ -47,6 +48,7 @@ export const NAMESPACES = [
   rest,
   rest2,
   rest3,
+  courierChoice,
   sell,
   wh,
 ] as const;
@@ -71,6 +73,7 @@ const ALL = {
   ...rest,
   ...rest2,
   ...rest3,
+  ...courierChoice,
   ...sell,
   ...wh,
 };

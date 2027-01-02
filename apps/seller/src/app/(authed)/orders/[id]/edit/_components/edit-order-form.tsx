@@ -55,6 +55,8 @@ import {
   toE164,
   toLocalDigits,
 } from '@/lib/phone';
+import { CourierChoiceField } from '@/components/courier-choice-field';
+import type { RequestedCourier } from '@/lib/courier-choice';
 import { useT } from '@/i18n/client';
 import { richMessage } from '@/i18n/rich';
 
@@ -125,6 +127,7 @@ interface FormState {
   isUrgent: boolean;
   sellerOrderRef: string;
   storeId: string;
+  requestedCourier: RequestedCourier;
   sellerNotes: string;
 }
 
@@ -186,6 +189,7 @@ export function EditOrderForm({ orderId }: { readonly orderId: string }): ReactE
       isUrgent: d.isUrgent,
       sellerOrderRef: d.sellerOrderRef ?? '',
       storeId: d.storeId ?? '',
+      requestedCourier: d.requestedCourier ?? 'DEFAULT',
       sellerNotes: d.sellerNotes ?? '',
     });
     // sellerInitials is in the deps for correctness, though in practice
@@ -354,6 +358,9 @@ export function EditOrderForm({ orderId }: { readonly orderId: string }): ReactE
     }
     if (form.storeId !== '' && form.storeId !== (detail.data.storeId ?? '')) {
       body.storeId = form.storeId;
+    }
+    if (form.requestedCourier !== (detail.data.requestedCourier ?? 'DEFAULT')) {
+      body.requestedCourier = form.requestedCourier;
     }
     if (form.declaredValueInr.trim()) body.declaredValueInr = Number(form.declaredValueInr);
     if (form.totalWeightGrams.trim()) body.totalWeightGrams = Number(form.totalWeightGrams);
@@ -819,6 +826,10 @@ export function EditOrderForm({ orderId }: { readonly orderId: string }): ReactE
                 ))}
               </Select>
             )}
+            <CourierChoiceField
+              value={form.requestedCourier}
+              onChange={(v) => set('requestedCourier', v)}
+            />
             <Checkbox
               label={t('orderEdit.treatThisOrderAs')}
               checked={form.isUrgent}

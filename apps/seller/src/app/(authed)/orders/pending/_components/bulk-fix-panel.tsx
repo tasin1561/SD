@@ -131,7 +131,10 @@ function FixGroup({
                 {s.label === s.value ? s.value : `${s.label} (${s.value})`}
               </option>
             ))}
-            <option value={OTHER}>{t('orderPending.fixOther')}</option>
+            {/* A courier is one of the four offered; there is nothing to type. */}
+            {group.field !== 'requestedCourier' && (
+              <option value={OTHER}>{t('orderPending.fixOther')}</option>
+            )}
           </Select>
         )}
         {choice === OTHER && (

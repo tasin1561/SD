@@ -110,6 +110,67 @@ function waitedMinutes(iso: string): number {
   return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
 }
 
+const COURIER_NAME: Readonly<Record<string, string>> = {
+  delhivery: 'Delhivery',
+  shiprocket: 'Shiprocket',
+  DELHIVERY: 'Delhivery',
+  SHIPROCKET: 'Shiprocket',
+};
+
+/**
+ * Why this parcel is here, in full: whose choice the courier was, and what
+ * EVERY courier that was asked answered, in its own words. A paraphrase of
+ * "[ER0005] suspicious order/consignee" loses the only part that tells an
+ * operator what to actually check.
+ */
+function WhyHere({ row }: { row: ManualPlacementQueueRow }): ReactElement {
+  const t = useT();
+  const asked = row.requestedCourier ?? null;
+  // Sent here by a person or after a hand replacement: that is the reason,
+  // whatever the client once asked for.
+  const byHand = row.reasonCode === null || row.reasonCode === 'MANUAL_REPLACEMENT';
+  const tried = row.tried ?? [];
+
+  if (asked === 'OTHER' && !byHand) {
+    return (
+      <>
+        <span className="oo-strong">{t('courierChoice.whyOther')}</span>
+        <span className="oo-sub oo-clip">{t('courierChoice.whyOtherDetail')}</span>
+      </>
+    );
+  }
+  const askedName =
+    asked === null ? null : asked === 'OTHER' ? t('courierChoice.other') : COURIER_NAME[asked];
+  return (
+    <>
+      <span className="oo-strong">
+        {asked !== null && asked !== 'OTHER' && !byHand
+          ? t('courierChoice.whyRefused', { courier: askedName ?? '' })
+          : reasonLabel(t, row.reasonCode, row.reason)}
+      </span>
+      {tried.length > 0 && !byHand
+        ? tried.map((a) => (
+            <span key={a.courierCode} className="oo-sub oo-clip">
+              <span className="oo-strong">
+                {t('courierChoice.said', { courier: COURIER_NAME[a.courierCode] ?? a.courierCode })}
+              </span>
+              {': '}
+              {a.message ?? t('courierChoice.noWords')}
+            </span>
+          ))
+        : row.reason !== null && <span className="oo-sub oo-clip">{row.reason}</span>}
+      {asked !== null && !byHand && (
+        <span className="oo-sub oo-clip">{t('courierChoice.noOther')}</span>
+      )}
+      {askedName !== null && byHand && (
+        <span className="oo-sub">
+          {t('courierChoice.askedFor')}: {askedName}
+        </span>
+      )}
+    </>
+  );
+}
+
 function Row({ row }: { row: ManualPlacementQueueRow }): ReactElement {
   const t = useT();
 
@@ -127,11 +188,7 @@ function Row({ row }: { row: ManualPlacementQueueRow }): ReactElement {
       </Td>
       <Td>{row.codAmountInr === null ? '—' : <Money amount={row.codAmountInr} />}</Td>
       <Td>
-        <span className="oo-strong">{reasonLabel(t, row.reasonCode, row.reason)}</span>
-        {/* The courier's own sentence, verbatim. A paraphrase of
-            "[ER0005] suspicious order/consignee" loses the only part
-            that tells an operator what to actually check. */}
-        {row.reason !== null && <span className="oo-sub oo-clip">{row.reason}</span>}
+        <WhyHere row={row} />
       </Td>
       <Td>
         {row.needsPicking ? (

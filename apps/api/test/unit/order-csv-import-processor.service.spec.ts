@@ -88,6 +88,8 @@ function makeService(opts: {
     // RS-5: a store upload's rows are PLACED here; a repeat reference is
     // patched through `orders.edit` with the store's scope (2026-09-19).
     { create: storeCreate } as never,
+    // May this client choose the courier? requested-courier.spec.ts turns it on.
+    { isEnabled: jest.fn(async () => false) } as never,
   );
   return { svc, findUnique, update, spaces, audit, catalog, orders, storeCreate, edit };
 }

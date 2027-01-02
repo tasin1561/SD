@@ -38,6 +38,7 @@ import { csvColumns } from './messages/csvColumns';
 import { orderList } from './messages/orderList';
 import { orderNew } from './messages/orderNew';
 import { orderPage } from './messages/orderPage';
+import { courierChoice } from './messages/courierChoice';
 import { orderPending } from './messages/orderPending';
 import { callConfirmation } from './messages/callConfirmation';
 import { orderPicker } from './messages/orderPicker';
@@ -125,6 +126,7 @@ export const NAMESPACES = [
   orderList,
   orderNew,
   orderPage,
+  courierChoice,
   orderPending,
   callConfirmation,
   orderPicker,
@@ -208,6 +210,7 @@ const ALL = {
   ...orderList,
   ...orderNew,
   ...orderPage,
+  ...courierChoice,
   ...orderPending,
   ...callConfirmation,
   ...orderPicker,

@@ -45,6 +45,7 @@ import {
 import { verdict } from '@/i18n/verdict';
 import { LinkButton, MetaFact, Notice, OrdSection } from '../../_components/orders-parts';
 import { useT } from '@/i18n/client';
+import { COURIER_CELL, useCourierChoice } from '@/lib/courier-choice';
 import { richMessage } from '@/i18n/rich';
 import type { MessageKey } from '@/i18n/catalog';
 import { AboutThis, InfoLabel } from '@/components/easy/about';
@@ -83,6 +84,8 @@ import {
  * rows can have a field set, be imported or be discarded together.
  */
 
+const COURIER_KEY = 'requestedCourier';
+
 /** The fields a CSV row maps to, in the order a person reads an address. */
 const FIELDS: ReadonlyArray<{ key: string; labelKey: MessageKey; hint?: string }> = [
   { key: 'externalRef', labelKey: 'orderPending.fieldOrderRef' },
@@ -98,6 +101,8 @@ const FIELDS: ReadonlyArray<{ key: string; labelKey: MessageKey; hint?: string }
   { key: 'state', labelKey: 'orderPending.fieldState' },
   { key: 'pinCode', labelKey: 'orderPending.fieldPin' },
   { key: 'codAmount', labelKey: 'orderPending.fieldCodAmount' },
+  // Only for a client who may choose the courier (`shownFields`).
+  { key: COURIER_KEY, labelKey: 'courierChoice.field' },
 ];
 
 /** Shown in the product picker, not as text boxes. */
@@ -121,6 +126,8 @@ function RowCard({
   readonly nav?: ReactNode;
 }): ReactElement {
   const t = useT();
+  const courierChoice = useCourierChoice();
+  const fields = courierChoice.enabled ? FIELDS : FIELDS.filter((f) => f.key !== COURIER_KEY);
   const toast = useToast();
   const patch = usePatchPendingRow();
   const importRow = useImportPendingRow();
@@ -139,13 +146,13 @@ function RowCard({
   // order (unknown SKU, an undeliverable PIN — stored with no field) or
   // one about a column the form does not show (payment mode). Without
   // this the card said "1 value to fix" and marked nothing.
-  const unplaced = row.problems.filter((p) => !FIELDS.some((f) => f.key === p.field));
+  const unplaced = row.problems.filter((p) => !fields.some((f) => f.key === p.field));
   const [allFields, setAllFields] = useState(false);
   const settled = (key: string): boolean =>
     String(row.data[key] ?? '') !== '' && problemFor(key) === undefined;
-  const settledCount = FIELDS.filter((f) => settled(f.key)).length;
+  const settledCount = fields.filter((f) => settled(f.key)).length;
   const isDuplicate = row.status === 'DUPLICATE_SUSPECTED';
-  const dirty = FIELDS.some((f) => draft[f.key] !== String(row.data[f.key] ?? ''));
+  const dirty = fields.some((f) => draft[f.key] !== String(row.data[f.key] ?? ''));
 
   async function save(): Promise<void> {
     setError(null);
@@ -255,25 +262,52 @@ function RowCard({
         />
 
         <div className="ord-grid-3 pend-fields" data-all={allFields ? 'true' : 'false'}>
-          {FIELDS.filter((f) => !PRODUCT_KEYS.has(f.key)).map((f) => {
-            const problem = problemFor(f.key);
-            return (
-              <div
-                key={f.key}
-                className="pend-field"
-                {...(settled(f.key) ? { 'data-ok': '' } : {})}
-                {...(problem !== undefined ? { 'data-bad': '' } : {})}
-              >
-                <TextField
-                  label={t(f.labelKey)}
-                  value={draft[f.key] ?? ''}
-                  onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
-                  {...(problem !== undefined ? { error: problem } : {})}
-                  {...(f.hint !== undefined ? { hint: f.hint } : {})}
-                />
-              </div>
-            );
-          })}
+          {fields
+            .filter((f) => !PRODUCT_KEYS.has(f.key))
+            .map((f) => {
+              const problem = problemFor(f.key);
+              return (
+                <div
+                  key={f.key}
+                  className="pend-field"
+                  {...(settled(f.key) ? { 'data-ok': '' } : {})}
+                  {...(problem !== undefined ? { 'data-bad': '' } : {})}
+                >
+                  {f.key === COURIER_KEY ? (
+                    <Select
+                      label={t(f.labelKey)}
+                      value={draft[f.key] ?? ''}
+                      onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
+                      {...(problem !== undefined ? { error: problem } : {})}
+                    >
+                      <option value="">{t('courierChoice.blank')}</option>
+                      {/* What the file said, kept in view until they pick one. */}
+                      {(draft[f.key] ?? '') !== '' &&
+                        !courierChoice.options.some((c) => COURIER_CELL[c] === draft[f.key]) && (
+                          <option value={draft[f.key]}>
+                            {problem === undefined
+                              ? draft[f.key]
+                              : t('courierChoice.notKnown', { value: draft[f.key] ?? '' })}
+                          </option>
+                        )}
+                      {courierChoice.options.map((c) => (
+                        <option key={c} value={COURIER_CELL[c]}>
+                          {COURIER_CELL[c]}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    <TextField
+                      label={t(f.labelKey)}
+                      value={draft[f.key] ?? ''}
+                      onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
+                      {...(problem !== undefined ? { error: problem } : {})}
+                      {...(f.hint !== undefined ? { hint: f.hint } : {})}
+                    />
+                  )}
+                </div>
+              );
+            })}
         </div>
         {settledCount > 0 && (
           <button
@@ -282,7 +316,7 @@ function RowCard({
             aria-expanded={allFields}
             onClick={() => setAllFields((v) => !v)}
           >
-            {allFields ? t('easy.showFewer') : t('easy.showAll', { n: FIELDS.length })}
+            {allFields ? t('easy.showFewer') : t('easy.showAll', { n: fields.length })}
           </button>
         )}
 
@@ -371,12 +405,14 @@ const SET_FIELDS: ReadonlyArray<{ value: PendingSetField; labelKey: MessageKey }
   { value: 'landmark', labelKey: 'orderPending.fieldLandmark' },
   { value: 'addressLine2', labelKey: 'orderPending.fieldAddressLine2' },
   { value: 'codAmount', labelKey: 'orderPending.fieldCodAmount' },
+  { value: COURIER_KEY, labelKey: 'courierChoice.setField' },
 ];
 
 const BULK_ROOT = '/api/seller/orders-pending/bulk';
 
 export function PendingOrdersIndex(): ReactElement {
   const t = useT();
+  const canChooseCourier = useCourierChoice().enabled;
   const uiT = useUiT();
   const identity = useSellerIdentity();
   const client = useApiClient();
@@ -502,7 +538,9 @@ export function PendingOrdersIndex(): ReactElement {
               kind: 'select',
               name: 'field',
               label: t('orderPending.setFieldField'),
-              options: SET_FIELDS.map((f) => ({ value: f.value, label: t(f.labelKey) })),
+              options: SET_FIELDS.filter((f) => canChooseCourier || f.value !== COURIER_KEY).map(
+                (f) => ({ value: f.value, label: t(f.labelKey) }),
+              ),
             },
             {
               kind: 'text',

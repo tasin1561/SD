@@ -43,6 +43,8 @@ import { OrderEventWriterService, type EventActor } from './order-event-writer.s
 import { OrderStateMachineService } from './order-state-machine.service';
 import { RecipientAddressCacheService } from './recipient-address-cache.service';
 import { AddressValidationService } from './address-validation.service';
+import type { RequestedCourier } from '../../requested-courier/requested-courier';
+import { RequestedCourierService } from '../../requested-courier/requested-courier.service';
 import { ConfirmationPolicyService } from '../../confirmation-policy/confirmation-policy.service';
 import { CallQueueService } from '../../call-queue/services/call-queue.service';
 import { OrderChargesService } from '../../order-charges/services/order-charges.service';
@@ -147,11 +149,12 @@ export const RECIPIENT_KEYS = [
  * the store's own agreed range, and the phone stays the customer's
  * identity (ORD-7).
  */
-export const STORE_FORBIDDEN_KEYS = ['internalNotes', 'storeId'] as const;
+export const STORE_FORBIDDEN_KEYS = ['internalNotes', 'storeId', 'requestedCourier'] as const;
 
 /** Why each forbidden key is forbidden — said to the store, by name. */
 const STORE_FORBIDDEN_REASON: Readonly<Record<(typeof STORE_FORBIDDEN_KEYS)[number], string>> = {
   internalNotes: 'internal notes are Skydrop’s own working notes on the order',
+  requestedCourier: 'the courier is chosen by the client, not by their store',
   storeId:
     'which shopfront an order belongs to cannot move — its money, its customer and its terms were all agreed for this one',
 };
@@ -317,6 +320,8 @@ export interface BulkOrderPatchInput {
   customerEmail?: string | null;
   /** Delivery Notes — read out on the confirmation call. */
   notes?: string | null;
+  /** The file's Courier cell. Absent or blank leaves the order's choice alone. */
+  requestedCourier?: RequestedCourier;
   addressLine1: string;
   /** The landmark. Required — see ORDER_CSV_REQUIRED_FIELDS. */
   addressLine2: string;
@@ -440,6 +445,8 @@ export class OrderService {
     // `uat.recipient_name_prefix` — whether the client code goes in front
     // of the stored recipient name. Global module, cached reader.
     private readonly uatFields: UatFieldsService,
+    // Which courier the client may ask for on an order (2027-01-02).
+    private readonly requestedCouriers: RequestedCourierService,
   ) {}
 
   private async withShipments<T extends { id: string }>(
@@ -596,6 +603,12 @@ export class OrderService {
     });
 
     this.assertPayment(input);
+    // Refused here, before a number is allocated, whichever door the order
+    // came through: form, upload, pending row or API.
+    const requestedCourier = await this.requestedCouriers.resolveForOrder(
+      sellerId,
+      input.requestedCourier,
+    );
     const lines = await this.resolveLines(sellerId, input.items);
     await this.assertNotDuplicate(sellerId, input, lines, reseller?.storeId ?? null);
 
@@ -737,6 +750,7 @@ export class OrderService {
           totalWeightGrams,
           packageType: input.packageType ?? null,
           isUrgent: input.isUrgent ?? false,
+          requestedCourier,
           sellerNotes: input.sellerNotes ?? null,
           internalNotes: input.internalNotes ?? null,
           placedAt: now,
@@ -1460,6 +1474,18 @@ export class OrderService {
       const store = await this.stores.resolveForOrder(sellerId, input.storeId);
       data.store = { connect: { id: store.id } };
       changed.push('storeId');
+    }
+    if (input.requestedCourier !== undefined) {
+      const wanted = input.requestedCourier === 'DEFAULT' ? null : input.requestedCourier;
+      // Checked only when it MOVES: a client whose option was turned off
+      // later can still edit the rest of an order that carries a choice.
+      if (wanted !== (order.requestedCourier ?? null)) {
+        data.requestedCourier = await this.requestedCouriers.resolveForOrder(
+          sellerId,
+          input.requestedCourier,
+        );
+        changed.push('requestedCourier');
+      }
     }
 
     // ── Lines: full replace (until the call confirms it) ───────────────
@@ -2348,6 +2374,7 @@ export class OrderService {
         declaredValueInr: true,
         customerId: true,
         storeKind: true,
+        requestedCourier: true,
         // Every line, not the first: a CSV order may have several
         // (ORD-9 widened 2026-09-29) and the patch replaces the set.
         items: {
@@ -2450,6 +2477,17 @@ export class OrderService {
     };
     setDecimalIf(order.advanceAmountInr, patch.advanceAmount, 'advanceAmountInr');
     setDecimalIf(order.discountInr, patch.discountInr, 'discountInr');
+
+    if (patch.requestedCourier !== undefined) {
+      const wanted = patch.requestedCourier === 'DEFAULT' ? null : patch.requestedCourier;
+      if (wanted !== (order.requestedCourier ?? null)) {
+        data.requestedCourier = await this.requestedCouriers.resolveForOrder(
+          sellerId,
+          patch.requestedCourier,
+        );
+        changed.push('requestedCourier');
+      }
+    }
 
     const phoneChanged = patch.customerPhone.trim() !== order.recipientPhoneE164;
 

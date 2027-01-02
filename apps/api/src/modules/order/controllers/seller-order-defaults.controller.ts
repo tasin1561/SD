@@ -7,6 +7,10 @@ import { ThrottleKey } from '../../../common/throttler/throttle-key.decorator';
 import { RequireSellerPermissions } from '../../../common/auth/require-seller-permissions.decorator';
 import type { AuthenticatedSeller } from '../../../common/types/request';
 import { SettingsResolverService } from '../../settings/services/settings-resolver.service';
+import {
+  RequestedCourierService,
+  type RequestedCourierOptions,
+} from '../../requested-courier/requested-courier.service';
 import { effectiveTtlMinutes } from '../../confirmation-policy/confirmation-policy.service';
 import { SetConfirmationCallsDto } from '../dto/confirmation-calls-setting.dto';
 import { SetCustomerDeliveryFeeDto } from '../dto/customer-delivery-fee.dto';
@@ -47,7 +51,21 @@ export interface CustomerDeliveryFeeView {
 @RequireSellerPermissions('orders.view')
 @Controller('seller/order-defaults')
 export class SellerOrderDefaultsController {
-  constructor(private readonly settings: SettingsResolverService) {}
+  constructor(
+    private readonly settings: SettingsResolverService,
+    private readonly requestedCouriers: RequestedCourierService,
+  ) {}
+
+  @Get('courier-choice')
+  @SellerAuthAllowSuspended()
+  @ApiOperation({
+    summary: 'May this client choose the courier for an order, and which ones?',
+    description:
+      'Turned on per client by Skydrop. `options` is empty while it is off, and leaves out a courier that is not taking new parcels.',
+  })
+  courierChoice(@CurrentSeller() seller: AuthenticatedSeller): Promise<RequestedCourierOptions> {
+    return this.requestedCouriers.optionsFor(seller.id);
+  }
 
   @Get('customer-delivery-fee')
   @SellerAuthAllowSuspended()

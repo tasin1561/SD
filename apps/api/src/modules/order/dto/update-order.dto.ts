@@ -8,6 +8,7 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsIn,
   IsInt,
   IsNumber,
   IsNotEmpty,
@@ -19,6 +20,10 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import {
+  REQUESTED_COURIERS,
+  type RequestedCourier,
+} from '../../requested-courier/requested-courier';
 import { CreateOrderItemDto } from './create-order.dto';
 
 const E164 = /^\+[1-9]\d{6,14}$/;
@@ -198,6 +203,16 @@ export class UpdateOrderDto {
   @IsOptional()
   @IsUUID('7')
   storeId?: string;
+
+  @ApiProperty({
+    required: false,
+    enum: REQUESTED_COURIERS,
+    description:
+      'The courier to send this order with. Only for clients who have courier choice turned on (`GET /seller/order-defaults/courier-choice`). DEFAULT clears an earlier choice; omitted leaves it alone. OTHER: our team places it by hand. A chosen courier that refuses the parcel sends it to manual placement.',
+  })
+  @IsOptional()
+  @IsIn([...REQUESTED_COURIERS])
+  requestedCourier?: RequestedCourier;
 
   // ── Notes (editable in DRAFT + PENDING_CONFIRMATION) ────────────────
 

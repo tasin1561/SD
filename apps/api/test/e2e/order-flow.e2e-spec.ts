@@ -292,6 +292,90 @@ describe('Order flow (e2e)', () => {
     expect(orders[0]!.status).toBe(OrderStatus.PENDING_CONFIRMATION);
   });
 
+  it('client courier choice: nothing while off; on, a Courier cell reaches the parcel and the placement desk', async () => {
+    const KEY = 'orders.client_courier_choice_enabled';
+    await receiveStock(10);
+
+    // OFF (the default): refused on the form, absent from the template.
+    const refused = await request(h.baseUrl)
+      .post('/seller/orders')
+      .set(sellerAuth)
+      .send({ ...createOrderBody(1), requestedCourier: 'OTHER' })
+      .expect(403);
+    expect(refused.body.code).toBe('COURIER_CHOICE_NOT_ENABLED');
+    const template = () =>
+      request(h.baseUrl).get('/seller/order-imports/template').set(sellerAuth).expect(200);
+    expect((await template()).text).not.toContain('Courier(Optional)');
+
+    await request(h.baseUrl)
+      .patch(`/admin/sellers/${sellerId}/settings/${KEY}`)
+      .set(staffAuth)
+      .send({ valueType: 'BOOLEAN', value: true })
+      .expect(200);
+    expect((await template()).text).toContain('Courier(Optional)');
+
+    const spaces = h.app.get(SpacesService);
+    const upload = async (courier: string): Promise<void> => {
+      const csv =
+        'Product SKU,Quantity,Customer Name,Customer Phone,Address Line1,Address Line2,Pin Code,COD Amount,Order ID,Courier\n' +
+        `${skuCode},1,Asha,+919876543210,12 MG Road,Near City Hospital,560001,500,CHOICE-1,${courier}\n`;
+      const presign = await request(h.baseUrl)
+        .post('/seller/order-imports/presign')
+        .set(sellerAuth)
+        .send({ fileName: 'orders.csv' })
+        .expect(200);
+      await spaces.putObject(presign.body.spacesKey, Buffer.from(csv, 'utf8'), 'text/csv');
+      const proc = await request(h.baseUrl)
+        .post('/seller/order-imports/process')
+        .set(sellerAuth)
+        .send({ spacesKey: presign.body.spacesKey, fileName: 'orders.csv' })
+        .expect(202);
+      await waitFor(
+        async () => {
+          const u = await h.prisma.bulkOrderUpload.findUnique({ where: { id: proc.body.id } });
+          return u?.status === BulkUploadStatus.COMPLETED ? u : null;
+        },
+        { description: 'courier choice upload completed', timeoutMs: 15000 },
+      );
+    };
+    const placed = () =>
+      h.prisma.order.findFirstOrThrow({ where: { sellerId, sellerOrderRef: 'CHOICE-1' } });
+
+    await upload('Other');
+    expect((await placed()).requestedCourier).toBe('OTHER');
+    // A blank cell on a re-upload leaves the choice alone.
+    await upload('');
+    const order = await placed();
+    expect(order.requestedCourier).toBe('OTHER');
+
+    await write().transitionStatus({
+      orderId: order.id,
+      to: OrderStatus.CONFIRMED,
+      actor: { type: ActorType.STAFF, id: staffId },
+    });
+    await waitFor(
+      async () => {
+        const o = await h.prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+        return o.status === OrderStatus.PENDING_MANUAL_PLACEMENT ? o : null;
+      },
+      { description: 'the order reaches manual placement', timeoutMs: 15000 },
+    );
+    const queue = await waitFor(
+      async () => {
+        const r = await request(h.baseUrl)
+          .get('/admin/courier/manual-placement/queue')
+          .set(staffAuth)
+          .expect(200);
+        const row = (r.body as Array<{ orderId: string; reason: string | null }>).find(
+          (x) => x.orderId === order.id,
+        );
+        return row !== undefined && (row.reason ?? '').includes('chose') ? row : null;
+      },
+      { description: 'the placement desk says why', timeoutMs: 15000 },
+    );
+    expect(queue).toMatchObject({ requestedCourier: 'OTHER', tried: [] });
+  });
+
   it("CSV import: Delhivery's own template, with a repeated order number as ONE order", async () => {
     /*
       The format sellers already have. Two things this proves that a

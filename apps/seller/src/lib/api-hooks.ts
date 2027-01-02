@@ -1,5 +1,6 @@
 'use client';
 
+import type { RequestedCourier } from './courier-choice';
 import type {
   JourneyEntryView,
   JourneyMilestoneView,
@@ -246,6 +247,8 @@ export interface CreateOrderInput {
   readonly totalWeightGrams?: number;
   readonly preferredLanguage?: 'en' | 'hi';
   readonly sellerNotes?: string;
+  /** Only for a client who may choose the courier. */
+  readonly requestedCourier?: RequestedCourier;
   readonly items: readonly CreateOrderItemInput[];
   /** Place it anyway despite an unpacked order to the same customer. */
   readonly acknowledgeDuplicate?: boolean;

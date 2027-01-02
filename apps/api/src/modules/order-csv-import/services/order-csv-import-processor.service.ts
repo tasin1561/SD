@@ -35,6 +35,8 @@ import { OrderCsvParserService, type CoercedOrderGroup } from './order-csv-parse
 import type { OrderCsvField } from '../order-csv-fields';
 import { orderErrorReportKeyFor, xlsxReportKeyFor } from '../order-csv-key';
 import { expandGroups, knownSkus } from './sku-cell';
+import { RequestedCourierService } from '../../requested-courier/requested-courier.service';
+import { withoutRequestedCourier } from '../order-csv-fields';
 
 interface ErrorRow {
   rowNumber: number;
@@ -123,9 +125,13 @@ export class OrderCsvImportProcessorService {
     // RS-5: a reseller store's upload places each row as THAT store's
     // order, through every refusal a portal order meets.
     private readonly resellerOrders: ResellerOrderService,
+    private readonly requestedCouriers: RequestedCourierService,
   ) {}
 
-  async process(uploadId: string, mapping: Partial<Record<OrderCsvField, string>>): Promise<void> {
+  async process(
+    uploadId: string,
+    queuedMapping: Partial<Record<OrderCsvField, string>>,
+  ): Promise<void> {
     const upload = await this.prisma.client.bulkOrderUpload.findUnique({
       where: { id: uploadId },
       select: {
@@ -178,6 +184,13 @@ export class OrderCsvImportProcessorService {
     // lives in the error report only.
     const storeId = upload.resellerStoreId ?? null;
     const storeUserId = upload.uploadedByStoreUserId ?? null;
+    // Asked again here, not trusted from the queue: the option may have been
+    // turned off since. A member store never chooses the courier.
+    const mapping =
+      queuedMapping.requestedCourier !== undefined &&
+      (storeId !== null || !(await this.requestedCouriers.isEnabled(sellerId)))
+        ? withoutRequestedCourier(queuedMapping).mapping
+        : queuedMapping;
 
     /*
       ORD-9, widened 2026-09-29: rows sharing a reference are LINES OF ONE
@@ -666,6 +679,7 @@ export class OrderCsvImportProcessorService {
     // A stated PACKED weight beats our Σ(catalogue unit weight × qty)
     // default: it is the parcel that will actually be handed over.
     if (row.totalWeightGrams !== undefined) dto.totalWeightGrams = row.totalWeightGrams;
+    if (row.requestedCourier !== undefined) dto.requestedCourier = row.requestedCourier;
 
     const created = await this.orders.create(sellerId, dto, actor, ctx, {
       source: OrderSource.BULK_UPLOAD,
@@ -738,6 +752,7 @@ export class OrderCsvImportProcessorService {
     if (row.state !== undefined) patch.state = row.state;
     if (row.codAmount !== undefined) patch.codAmount = row.codAmount;
     if (row.paymentMode !== undefined) patch.paymentMode = row.paymentMode;
+    if (row.requestedCourier !== undefined) patch.requestedCourier = row.requestedCourier;
     if (row.advanceAmount !== undefined) patch.advanceAmount = row.advanceAmount;
     // Same gate on the staged-row path: a row that reaches an order
     // through the pending queue must not carry what the direct import

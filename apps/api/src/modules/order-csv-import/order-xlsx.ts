@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { normalizeHeader } from './order-csv-fields';
+import { REQUESTED_COURIERS, requestedCourierLabel } from '../requested-courier/requested-courier';
 
 /**
  * `.xlsx` as a second FILE FORMAT for the order importer — never a second
@@ -181,6 +182,8 @@ const HEADER_FILL: ExcelJS.Fill = {
   pattern: 'solid',
   fgColor: { argb: 'FFE8EEF7' },
 };
+/** How far down the template's Courier pick-list reaches. */
+const COURIER_LIST_ROWS = 2_000;
 const RED_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFC7CE' } };
 
 function widthFor(header: string, samples: readonly string[]): number {
@@ -216,6 +219,22 @@ export async function buildTemplateXlsx(
   }
   // The phone column is TEXT: the fix that stops Excel mangling it at source.
   if (phoneCol > 0) ws.getColumn(phoneCol).numFmt = '@';
+  // The Courier column is a pick-list: a typed name we do not know fails the
+  // row, so the sheet offers the only four that work.
+  const courierCol = headers.findIndex((h) => normalizeHeader(h) === 'courier') + 1;
+  if (courierCol > 0) {
+    const names = REQUESTED_COURIERS.map(requestedCourierLabel).join(',');
+    for (let r = 2; r <= COURIER_LIST_ROWS; r++) {
+      ws.getCell(r, courierCol).dataValidation = {
+        type: 'list',
+        allowBlank: true,
+        formulae: [`"${names}"`],
+        showErrorMessage: true,
+        errorTitle: 'Courier',
+        error: `Choose one of: ${names.replaceAll(',', ', ')}`,
+      };
+    }
+  }
   const head = ws.getRow(1);
   head.font = { bold: true };
   head.fill = HEADER_FILL;

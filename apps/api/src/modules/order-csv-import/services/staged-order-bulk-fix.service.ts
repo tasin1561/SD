@@ -10,6 +10,12 @@ import { AddressValidationService } from '../../order/services/address-validatio
 import { normalizeIndianPhone } from './order-csv-parser.service';
 import { StagedOrderRowService, type RowProblem } from './staged-order-row.service';
 import { knownSkus, resolveSkuCell, skuLookupKeys } from './sku-cell';
+import {
+  parseRequestedCourier,
+  requestedCourierLabel,
+  requestedCourierProblem,
+} from '../../requested-courier/requested-courier';
+import { RequestedCourierService } from '../../requested-courier/requested-courier.service';
 
 /**
  * Fix one problem across many pending CSV rows at once.
@@ -38,7 +44,8 @@ export type BulkFixField =
   | 'customerPhone'
   | 'pinCode'
   | 'paymentMode'
-  | 'addressLine2';
+  | 'addressLine2'
+  | 'requestedCourier';
 
 export type BulkFixKind =
   | 'SKU_NOT_FOUND'
@@ -46,7 +53,8 @@ export type BulkFixKind =
   | 'PHONE_FORMAT'
   | 'PIN_FORMAT'
   | 'PAYMENT_MODE'
-  | 'LANDMARK_MISSING';
+  | 'LANDMARK_MISSING'
+  | 'COURIER_NOT_RECOGNISED';
 
 export const BULK_FIX_FIELDS: readonly BulkFixField[] = [
   'productSku',
@@ -55,6 +63,7 @@ export const BULK_FIX_FIELDS: readonly BulkFixField[] = [
   'pinCode',
   'paymentMode',
   'addressLine2',
+  'requestedCourier',
 ];
 
 export interface BulkFixSuggestion {
@@ -100,6 +109,7 @@ export const SELECTION_FIELDS = [
   'codAmount',
   'landmark',
   'addressLine2',
+  'requestedCourier',
 ] as const;
 export type SelectionField = (typeof SELECTION_FIELDS)[number];
 
@@ -142,6 +152,7 @@ export class StagedOrderBulkFixService {
     private readonly catalog: CatalogReadService,
     private readonly address: AddressValidationService,
     private readonly bulk: BulkRunnerService,
+    private readonly requestedCouriers: RequestedCourierService,
   ) {}
 
   // ── summary ────────────────────────────────────────────────────────
@@ -153,6 +164,9 @@ export class StagedOrderBulkFixService {
       rows.map((r) => this.val(r, 'productSku')),
     );
     const stateOk = new Map<string, boolean>();
+    const courierOn =
+      rows.some((r) => this.val(r, 'requestedCourier') !== '') &&
+      (await this.requestedCouriers.isEnabled(sellerId));
     const buckets = new Map<
       string,
       { field: BulkFixField; kind: BulkFixKind; bad: string; reason: string; ids: string[] }
@@ -212,6 +226,16 @@ export class StagedOrderBulkFixService {
       if (modeProblem) {
         add('paymentMode', 'PAYMENT_MODE', this.val(r, 'paymentMode'), modeProblem.reason, r.id);
       }
+      const courier = courierOn ? this.val(r, 'requestedCourier') : '';
+      if (courier !== '' && parseRequestedCourier(courier) === null) {
+        add(
+          'requestedCourier',
+          'COURIER_NOT_RECOGNISED',
+          courier,
+          requestedCourierProblem(courier),
+          r.id,
+        );
+      }
       if (this.val(r, 'addressLine2') === '' && this.val(r, 'landmark') === '') {
         add('addressLine2', 'LANDMARK_MISSING', '', 'Landmark is missing', r.id);
       }
@@ -255,6 +279,11 @@ export class StagedOrderBulkFixService {
         const fixed = bad.replace(/\s+/g, '');
         return /^\d{6}$/.test(fixed) ? [{ value: fixed, label: fixed }] : [];
       }
+      case 'COURIER_NOT_RECOGNISED':
+        return (await this.requestedCouriers.optionsFor(sellerId)).options.map((c) => ({
+          value: requestedCourierLabel(c),
+          label: requestedCourierLabel(c),
+        }));
       default:
         return [];
     }
@@ -286,7 +315,7 @@ export class StagedOrderBulkFixService {
   }
 
   /** Set one field on the selected pending rows; each is re-validated. */
-  setFieldMany(
+  async setFieldMany(
     seller: { id: string; userId: string },
     input: {
       rowIds: readonly string[];
@@ -295,7 +324,7 @@ export class StagedOrderBulkFixService {
       idempotencyKey: string;
     },
   ): Promise<SelectionResult> {
-    const value = input.value.trim();
+    let value = input.value.trim();
     if (!SELECTION_FIELDS.includes(input.field)) {
       throw new BadRequestException({
         code: 'BULK_FIX_FIELD',
@@ -308,6 +337,7 @@ export class StagedOrderBulkFixService {
         message: 'Enter the value to use',
       });
     }
+    if (input.field === 'requestedCourier') value = await this.courierValue(seller.id, value);
     const stateCache = new Map<string, boolean>();
     return this.runSelection(
       seller,
@@ -415,7 +445,7 @@ export class StagedOrderBulkFixService {
   ): Promise<{ matched: number; results: BulkFixRowResult[] }> {
     const field = input.field;
     const from = input.fromValue.trim();
-    const to = input.toValue.trim();
+    let to = input.toValue.trim();
     if (!BULK_FIX_FIELDS.includes(field)) {
       throw new BadRequestException({
         code: 'BULK_FIX_FIELD',
@@ -434,6 +464,7 @@ export class StagedOrderBulkFixService {
         message: 'Payment mode must be COD or Prepaid',
       });
     }
+    if (field === 'requestedCourier') to = await this.courierValue(sellerId, to);
     const wanted = input.rowIds ? new Set(input.rowIds) : null;
 
     // Existence facts are read once, outside the transaction: they are
@@ -511,6 +542,20 @@ export class StagedOrderBulkFixService {
 
   // ── internal ───────────────────────────────────────────────────────
 
+  /** A courier typed for many rows at once: known, and one they may choose. */
+  private async courierValue(sellerId: string, raw: string): Promise<string> {
+    const parsed = parseRequestedCourier(raw);
+    if (parsed === null) {
+      throw new BadRequestException({
+        code: 'BULK_FIX_COURIER',
+        message: requestedCourierProblem(raw),
+      });
+    }
+    // Refused here, once, rather than once per row at import.
+    await this.requestedCouriers.resolveForOrder(sellerId, parsed);
+    return requestedCourierLabel(parsed);
+  }
+
   private matches(row: Row, field: BulkFixField, from: string): boolean {
     const cur = this.val(row, field);
     if (field === 'addressLine2' && from === '') {
@@ -526,7 +571,7 @@ export class StagedOrderBulkFixService {
     stateCache: Map<string, boolean>,
     field: string,
   ): Promise<RowProblem[]> {
-    const problems = this.staged.validate(data);
+    const problems = this.staged.validate(await this.staged.forClient(sellerId, data));
     const sku = String(data['productSku'] ?? '').trim();
     if (sku !== '') {
       const ok =

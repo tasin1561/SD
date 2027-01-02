@@ -19,6 +19,7 @@ import {
   type ResolvedSetting,
 } from './seller-settings-hooks';
 import { ConfirmationCallsPanel, isConfirmationKey } from './seller-confirmation-panel';
+import { COURIER_CHOICE_KEY, CourierChoicePanel } from './seller-courier-choice-panel';
 import { serverVerdict } from '@/lib/server-verdict';
 import {
   fallbackSettingName,
@@ -70,7 +71,9 @@ export function SellerSettingsSection({ sellerId }: { readonly sellerId: string 
   // field read better than two generic rows); it writes through the SAME
   // override endpoints, so it is a view onto the mechanism, not a second one.
   const all = list.data ?? [];
-  const items = sortByGroup(all.filter((s) => !isConfirmationKey(s.key)));
+  const items = sortByGroup(
+    all.filter((s) => !isConfirmationKey(s.key) && s.key !== COURIER_CHOICE_KEY),
+  );
   const overridden = all.filter((s) => s.source === 'SELLER_OVERRIDE');
   // What is different for THIS client is the question asked on this page,
   // so that is the list shown first whenever anything is different. Every
@@ -105,6 +108,7 @@ export function SellerSettingsSection({ sellerId }: { readonly sellerId: string 
       flush
     >
       <ConfirmationCallsPanel sellerId={sellerId} settings={all} />
+      <CourierChoicePanel sellerId={sellerId} settings={all} />
 
       {list.isLoading ? (
         <SkeletonRows rows={4} />

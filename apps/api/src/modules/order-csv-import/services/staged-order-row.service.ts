@@ -15,6 +15,11 @@ import {
   withSkuHint,
 } from '../../catalog-read/services/catalog-read.service';
 import { resolveSkuCell, skuLookupKeys } from './sku-cell';
+import {
+  parseRequestedCourier,
+  requestedCourierProblem,
+} from '../../requested-courier/requested-courier';
+import { RequestedCourierService } from '../../requested-courier/requested-courier.service';
 
 /**
  * The queue of CSV rows that could not become orders on their own.
@@ -76,7 +81,23 @@ export class StagedOrderRowService {
     private readonly prisma: PrismaService,
     private readonly orders: OrderService,
     @Optional() private readonly catalog?: CatalogReadService,
+    @Optional() private readonly requestedCouriers?: RequestedCourierService,
   ) {}
+
+  /**
+   * The row as THIS client may use it: the Courier cell is there only while
+   * they can choose the courier. Turned off after the upload, the cell is
+   * neither shown, nor checked, nor acted on.
+   */
+  async forClient(
+    sellerId: string,
+    data: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    if (!('requestedCourier' in data)) return data;
+    if (await this.requestedCouriers?.isEnabled(sellerId)) return data;
+    const { requestedCourier: _dropped, ...rest } = data;
+    return rest;
+  }
 
   /**
    * What is wrong with a row, all of it at once.
@@ -110,6 +131,10 @@ export class StagedOrderRowService {
     const qty = Number(data['quantity']);
     if (str('quantity').length > 0 && (!Number.isInteger(qty) || qty <= 0)) {
       problems.push({ field: 'quantity', reason: 'Must be a whole number above zero' });
+    }
+    const courier = str('requestedCourier');
+    if (courier.length > 0 && parseRequestedCourier(courier) === null) {
+      problems.push({ field: 'requestedCourier', reason: requestedCourierProblem(courier) });
     }
     const cod = data['codAmount'];
     if (cod !== undefined && cod !== null && String(cod).trim() !== '' && Number(cod) < 0) {
@@ -200,8 +225,18 @@ export class StagedOrderRowService {
     );
   }
 
-  private async recheck(sellerId: string, views: StagedRowView[]): Promise<StagedRowView[]> {
-    if (views.length === 0) return views;
+  private async recheck(sellerId: string, stored: StagedRowView[]): Promise<StagedRowView[]> {
+    if (stored.length === 0) return stored;
+    // One answer for the whole list, not one settings read per row.
+    const hide =
+      stored.some((v) => 'requestedCourier' in v.data) &&
+      !(await this.requestedCouriers?.isEnabled(sellerId));
+    const views = hide
+      ? stored.map((v) => {
+          const { requestedCourier: _dropped, ...rest } = v.data;
+          return { ...v, data: rest };
+        })
+      : stored;
     const skuOf = (v: StagedRowView): string =>
       String((v.data as Record<string, unknown>)['productSku'] ?? '').trim();
     const wanted = [...new Set(views.map(skuOf).filter((s) => s !== ''))];
@@ -242,7 +277,10 @@ export class StagedOrderRowService {
     patch: Record<string, unknown>,
   ): Promise<StagedRowView> {
     const row = await this.require(sellerId, rowId);
-    const data = { ...(row.data as Record<string, unknown>), ...patch };
+    const data = await this.forClient(sellerId, {
+      ...(row.data as Record<string, unknown>),
+      ...patch,
+    });
     // Stored canonical, the way the uploaded file's phones are (the parser
     // normalises at the import boundary; a hand edit is the same boundary).
     if (typeof data['customerPhone'] === 'string') {
@@ -278,7 +316,7 @@ export class StagedOrderRowService {
         message: 'That row is already an order',
       });
     }
-    const data = row.data as Record<string, unknown>;
+    const data = await this.forClient(sellerId, row.data as Record<string, unknown>);
     const problems = this.validate(data);
     if (problems.length > 0) {
       throw new BadRequestException({
@@ -331,6 +369,9 @@ export class StagedOrderRowService {
         ...(str('landmark') ? { recipientLandmark: str('landmark') } : {}),
         ...(str('customerEmail') ? { recipientEmail: str('customerEmail') } : {}),
         items,
+        ...(str('requestedCourier') === ''
+          ? {}
+          : { requestedCourier: parseRequestedCourier(str('requestedCourier')) }),
         // Pressing import on a row the queue has already told them is a
         // suspected duplicate IS the acknowledgement.
         ...(row.status === StagedRowStatus.DUPLICATE_SUSPECTED

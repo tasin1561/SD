@@ -11,8 +11,7 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-- `apps/api/src/modules/{order,order-csv-import,courier-awb,requested-courier}/**` — 2027-01-02 — clients choose the courier per order
-- `apps/seller/src/app/(authed)/orders/**`, `apps/admin/src/app/(authed)/{sellers,orders}/**` — 2027-01-02 — same work
+_None. Client courier choice merged; claim released 2027-01-02._
 
 ## Claimed by Claude Code
 

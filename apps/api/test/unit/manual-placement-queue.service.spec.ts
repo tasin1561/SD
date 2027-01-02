@@ -31,6 +31,7 @@ function makeService(opts: {
   links?: Array<Record<string, unknown>>;
   reservations?: Res[];
   auditError?: string | null;
+  auditTried?: unknown;
   retiredReason?: string | null;
   moves?: Array<{ orderId: string; description: string | null; actorType: string | null }>;
 }) {
@@ -41,13 +42,17 @@ function makeService(opts: {
       : [
           {
             entityId: 'o-1',
-            metadata: { error: opts.auditError },
+            metadata: { error: opts.auditError, tried: opts.auditTried },
             createdAt: new Date('2026-09-02T09:00:01Z'),
           },
         ],
   );
   const shipmentFindMany = jest.fn(async () => [
-    { id: 'retired-1', supersedeReason: opts.retiredReason ?? 'awb_rejected' },
+    {
+      id: 'retired-1',
+      supersedeReason: opts.retiredReason ?? 'awb_rejected',
+      courierCode: 'delhivery',
+    },
   ]);
 
   const client = {
@@ -158,5 +163,24 @@ describe('ManualPlacementQueueService.list', () => {
   it('returns nothing — and asks nothing further — when the queue is empty', async () => {
     const { svc } = makeService({ links: [] });
     expect(await svc.list(NOW)).toEqual([]);
+  });
+
+  it('says what the client asked for and what each courier tried answered', async () => {
+    const tried = [{ courierCode: 'shiprocket', message: 'Invalid Customer Address' }];
+    const base = link();
+    const { svc } = makeService({
+      links: [{ ...base, order: { ...(base['order'] as object), requestedCourier: 'SHIPROCKET' } }],
+      auditError: 'The client chose Shiprocket…',
+      auditTried: tried,
+    });
+    const [row] = await svc.list(NOW);
+    expect(row).toMatchObject({ requestedCourier: 'SHIPROCKET', tried });
+  });
+
+  it('a row routed before attempts were recorded still names the courier that refused', async () => {
+    const { svc } = makeService({ auditError: 'pincode not served' });
+    const [row] = await svc.list(NOW);
+    expect(row?.requestedCourier).toBeNull();
+    expect(row?.tried).toEqual([{ courierCode: 'delhivery', message: 'pincode not served' }]);
   });
 });

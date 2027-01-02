@@ -12,6 +12,11 @@ import {
   type OrderCsvField,
 } from '../order-csv-fields';
 import { stripCsvSeparatorHint } from '../../../common/text/csv-separator-hint';
+import {
+  parseRequestedCourier,
+  requestedCourierProblem,
+  type RequestedCourier,
+} from '../../requested-courier/requested-courier';
 
 export interface ParsedCsv {
   headers: string[];
@@ -74,6 +79,8 @@ export interface CoercedOrderRow extends CoercedOrderLine {
   codAmount?: number;
   /** Stated `*Payment Mode`. Absent ⇒ inferred from the COD amount. */
   paymentMode?: PaymentMode;
+  /** Stated Courier. Absent ⇒ Default. */
+  requestedCourier?: RequestedCourier;
   advanceAmount?: number;
   deliveryFee?: number;
   declaredValue?: number;
@@ -100,6 +107,7 @@ export interface CoercedOrderGroup {
   pinCode: string;
   codAmount?: number;
   paymentMode?: PaymentMode;
+  requestedCourier?: RequestedCourier;
   advanceAmount?: number;
   deliveryFee?: number;
   declaredValue?: number;
@@ -155,6 +163,7 @@ const GROUPED_FIELDS = [
   'pinCode',
   'codAmount',
   'paymentMode',
+  'requestedCourier',
   'advanceAmount',
   'deliveryFee',
   'declaredValue',
@@ -451,6 +460,17 @@ export class OrderCsvParserService {
       }
     }
 
+    let requestedCourier: RequestedCourier | undefined;
+    const courierRaw = get('requestedCourier');
+    if (courierRaw !== undefined) {
+      const parsed = parseRequestedCourier(courierRaw);
+      if (parsed === null) {
+        errors.push({ field: 'requestedCourier', reason: requestedCourierProblem(courierRaw) });
+      } else {
+        requestedCourier = parsed;
+      }
+    }
+
     const phoneRaw = get('customerPhone');
     if (phoneRaw !== undefined && expandExcelScientificPhone(phoneRaw).kind === 'lossy') {
       errors.push({ field: 'customerPhone', reason: excelMangledPhoneReason(phoneRaw) });
@@ -485,6 +505,7 @@ export class OrderCsvParserService {
     set('pinCode', get('pinCode'));
     set('codAmount', codAmount);
     set('paymentMode', paymentMode);
+    set('requestedCourier', requestedCourier);
     set('advanceAmount', advanceAmount);
     set('discountValue', discountValue);
     set('deliveryFee', deliveryFee);
@@ -766,6 +787,8 @@ export class OrderCsvParserService {
     set('totalWeightGrams', num('totalWeightGrams'));
     const mode = order.paymentMode;
     if (mode === PaymentMode.COD || mode === PaymentMode.PREPAID) group.paymentMode = mode;
+    const courier = order.requestedCourier;
+    if (typeof courier === 'string') group.requestedCourier = courier as RequestedCourier;
 
     /*
       `Discount Value` → rupees.

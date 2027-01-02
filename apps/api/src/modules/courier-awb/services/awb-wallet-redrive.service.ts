@@ -244,7 +244,8 @@ export class AwbWalletRedriveService {
           (fallbackMinutes === null
             ? 'Moving them to another courier is turned off, so they wait for the top-up.'
             : `Any parcel still waiting after ${fallbackMinutes} minutes is booked with the ` +
-              `alternate courier instead (Delhivery), so the warehouse is not held up.`),
+              `alternate courier instead (Delhivery), so the warehouse is not held up. If the client ` +
+              `chose ${name} for the order, it goes to manual placement instead.`),
         metadata: {
           courierCode: g.courierCode,
           courierAccountId: g.accountId,

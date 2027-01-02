@@ -77,6 +77,7 @@ function makeService(
     queue as never,
     stock as never,
     settings as never,
+    { isEnabled: jest.fn(async () => false) } as never,
   );
   return { svc, bulkCreate, bulkUpdate, spaces, audit, queue, stock, settings };
 }

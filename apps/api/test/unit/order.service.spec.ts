@@ -231,6 +231,11 @@ function makeService(
     // The list's parcel read — one call per page (WMS-1).
     { summariesForOrders } as never,
     { isShown: async () => opts.namePrefix ?? true } as never,
+    // Which courier the client asked for (requested-courier.spec.ts owns the rule).
+    {
+      resolveForOrder: async (_s: string, c?: string) =>
+        c === undefined || c === 'DEFAULT' ? null : c,
+    } as never,
   );
   return {
     svc,

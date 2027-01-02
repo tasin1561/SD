@@ -54,6 +54,7 @@ import { useOrderAddressCheck } from '@/lib/address-check-hooks';
 import { ResellerMoneyPanel } from '../[id]/_components/reseller-money-panel';
 import { UnreachableCustomerPanel } from '../[id]/_components/unreachable-customer-panel';
 import { useT, useLocale } from '@/i18n/client';
+import { COURIER_CELL } from '@/lib/courier-choice';
 import { richMessage } from '@/i18n/rich';
 import { DetailCard } from './detail/detail-card';
 import { CopyButton } from './detail/copy-button';
@@ -829,6 +830,17 @@ function PaymentCard({ order }: { readonly order: OrderView }): ReactElement {
               <span className="cod-faint">{t('orderPage.pay.notSet')}</span>
             ),
           },
+          ...(order.requestedCourier == null
+            ? []
+            : [
+                {
+                  label: t('courierChoice.asked'),
+                  value:
+                    order.requestedCourier === 'OTHER'
+                      ? t('courierChoice.other')
+                      : COURIER_CELL[order.requestedCourier],
+                },
+              ]),
           {
             label: t('orderPage.pay.special'),
             value: order.isUrgent ? (

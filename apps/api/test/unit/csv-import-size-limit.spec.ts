@@ -96,6 +96,7 @@ describe('order CSV import — CSV_MAX_BYTES', () => {
       // stock check nor the settings writer is reached here.
       { check: jest.fn(async () => null) } as never,
       { setOverride: jest.fn() } as never,
+      { isEnabled: jest.fn(async () => false) } as never,
     );
     return { svc, spaces };
   }

@@ -50,6 +50,13 @@ export type OrderCsvField =
   */
   | 'paymentMode'
   /*
+    The courier the client asks for (2027-01-02): Delhivery, Shiprocket,
+    Other or Default. Only for a client with courier choice turned on; for
+    everybody else the column is taken OUT of the mapping before a row is
+    read (`withoutRequestedCourier`), so it can neither act nor fail a row.
+  */
+  | 'requestedCourier'
+  /*
     The three figures the collectable was BUILT FROM — recorded for
     readback, never re-applied and never used to derive the COD.
     `OrderService.create` says so in its own words at the write.
@@ -164,6 +171,7 @@ export const ORDER_CSV_ALIAS_MAP: Record<OrderCsvField, string[]> = {
     'order number',
   ],
   paymentMode: ['payment mode', 'payment type', 'payment method'],
+  requestedCourier: ['courier', 'courier name', 'courier partner', 'send with'],
   // `advanced amount` is the owner's template spelling (2026-10-27); the
   // `(Optional)` suffix on it is stripped by `normalizeHeader`.
   advanceAmount: ['advance amount', 'advanced amount', 'amount paid', 'advance', 'paid amount'],
@@ -224,7 +232,7 @@ export const ORDER_CSV_IGNORED_HEADERS: Record<string, string> = {
   email: 'we do not email the customer — the call centre rings them',
   'pickup location': 'we choose the warehouse and the pickup location ourselves, per parcel',
   'pickup location name': 'we choose the warehouse and the pickup location ourselves, per parcel',
-  'transport mode': 'we choose the courier and the service level, per your courier settings',
+  'transport mode': 'we choose the service level (surface or air) ourselves',
   'item sku name':
     'the product name comes from your catalogue, snapshotted when the order is placed',
   'package name': 'packaging is ours',
@@ -388,4 +396,19 @@ export function suggestFieldForHeader(header: string): OrderCsvField | null {
     }
   }
   return null;
+}
+
+/** Why a Courier column is not used for a client who cannot choose. */
+export const COURIER_CHOICE_OFF_REASON = 'we choose the courier for your orders';
+
+/**
+ * The mapping for a client who may NOT choose the courier: no Courier
+ * column at all, and the header that would have been one.
+ */
+export function withoutRequestedCourier(mapping: Partial<Record<OrderCsvField, string>>): {
+  mapping: Partial<Record<OrderCsvField, string>>;
+  dropped: string | null;
+} {
+  const { requestedCourier, ...rest } = mapping;
+  return { mapping: rest, dropped: requestedCourier ?? null };
 }

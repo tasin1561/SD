@@ -740,6 +740,25 @@ export const SETTING_GUIDE: Readonly<Record<string, SettingGuide>> = {
   },
 
   // ── Courier ─────────────────────────────────────────────────────────
+  'orders.client_courier_choice_enabled': {
+    name: 'Client may choose the courier',
+    group: 'Orders',
+    what: 'Whether a client may pick the courier for an order: Delhivery, Shiprocket, Other (placed by hand) or Default (Skydrop chooses). Turn it on for one client from their page. If the chosen courier does not take the parcel, it goes to manual placement.',
+    example:
+      'On for one client: their bulk upload file gets a Courier column, and a row saying Shiprocket is booked with Shiprocket only.',
+    values: {
+      true: opt(
+        'Yes',
+        'The choice shows on the order form, the edit form, the bulk upload file and the rows waiting to be fixed.',
+        'The client picks Delhivery on one order and leaves the rest on Default.',
+      ),
+      false: opt(
+        'No',
+        'The client never sees the choice, and a Courier column in their file is not used.',
+        'A file with a Courier column still imports; Skydrop chooses the courier.',
+      ),
+    },
+  },
   'ops.default_courier_code': {
     name: 'Courier for this client’s parcels',
     group: 'Courier',

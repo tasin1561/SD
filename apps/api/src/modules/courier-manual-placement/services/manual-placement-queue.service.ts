@@ -1,8 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { ActorType, OrderStatus, ShipmentStatus } from '@skydrop/db';
+import { ActorType, OrderStatus, ShipmentStatus, SupersedeReason } from '@skydrop/db';
 
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { StockReservationService } from '../../inventory-stock/services/stock-reservation.service';
+import {
+  asStoredRequestedCourier,
+  type StoredRequestedCourier,
+} from '../../requested-courier/requested-courier';
 
 export interface ManualPlacementQueueRow {
   readonly orderId: string;
@@ -27,6 +31,10 @@ export interface ManualPlacementQueueRow {
    */
   readonly reason: string | null;
   readonly reasonCode: string | null;
+  /** The courier the client asked for: DELHIVERY | SHIPROCKET | OTHER; null = Default. */
+  readonly requestedCourier: StoredRequestedCourier | null;
+  /** Every courier that was asked and said no, in order, in its own words. */
+  readonly tried: ReadonlyArray<{ readonly courierCode: string; readonly message: string | null }>;
   /**
    * Does it still need picking? Two genuinely different jobs share this
    * queue: a parcel packed and waiting on a courier goes out today,
@@ -54,6 +62,17 @@ export interface ManualPlacementQueueRow {
  *  Both arrival paths — a refusal at confirmation and one at manifest
  *  close — write it, so every row in the queue can say why it is here. */
 const ROUTING_AUDIT_ACTION = 'order.awb_at_confirmation_non_serviceable';
+
+/** The `tried` list off an audit row; undefined when the row predates it. */
+function readTried(raw: unknown): ManualPlacementQueueRow['tried'] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  return raw.flatMap((t: unknown) => {
+    const { courierCode, message } = (t ?? {}) as { courierCode?: unknown; message?: unknown };
+    return typeof courierCode === 'string'
+      ? [{ courierCode, message: typeof message === 'string' ? message : null }]
+      : [];
+  });
+}
 
 @Injectable()
 export class ManualPlacementQueueService {
@@ -85,6 +104,7 @@ export class ManualPlacementQueueService {
             orderNumber: true,
             sellerId: true,
             codAmountInr: true,
+            requestedCourier: true,
             updatedAt: true,
             seller: { select: { companyName: true } },
           },
@@ -127,9 +147,12 @@ export class ManualPlacementQueueService {
     // recent refusal per order rather than the one it was first
     // refused for.
     const errorByOrder = new Map<string, string>();
+    const triedByOrder = new Map<string, ManualPlacementQueueRow['tried']>();
     for (const a of audits) {
       if (a.entityId === null || errorByOrder.has(a.entityId)) continue;
-      const meta = a.metadata as { error?: unknown } | null;
+      const meta = a.metadata as { error?: unknown; tried?: unknown } | null;
+      const tried = readTried(meta?.tried);
+      if (tried !== undefined) triedByOrder.set(a.entityId, tried);
       const err = typeof meta?.error === 'string' ? meta.error : null;
       if (err !== null) errorByOrder.set(a.entityId, err);
     }
@@ -163,7 +186,7 @@ export class ManualPlacementQueueService {
         ? []
         : await this.prisma.client.shipment.findMany({
             where: { id: { in: retiredIds } },
-            select: { id: true, supersedeReason: true },
+            select: { id: true, supersedeReason: true, courierCode: true },
           });
     const reasonById = new Map(retired.map((r) => [r.id, r]));
 
@@ -197,6 +220,17 @@ export class ManualPlacementQueueService {
         arrivedAt,
         reason: errorByOrder.get(link.orderId) ?? null,
         reasonCode: prior?.supersedeReason ?? null,
+        requestedCourier: asStoredRequestedCourier(link.order.requestedCourier),
+        // Rows routed before attempts were recorded name the courier on the
+        // retired shipment: the first one asked. A hand-booked or hand-moved
+        // parcel was never refused by anybody.
+        tried:
+          triedByOrder.get(link.orderId) ??
+          (prior !== undefined &&
+          prior.supersedeReason !== SupersedeReason.MANUAL_REPLACEMENT &&
+          prior.courierCode !== 'manual'
+            ? [{ courierCode: prior.courierCode, message: errorByOrder.get(link.orderId) ?? null }]
+            : []),
         needsPicking,
       });
     }

@@ -351,6 +351,19 @@ function PaymentPackage({ order }: { readonly order: OrderView }): ReactElement 
       value: <span className="sk-figure">{order.totalWeightGrams ?? '—'}</span>,
     },
     { key: 'package', label: t('orderDetail.package'), value: order.packageType },
+    ...(order.requestedCourier == null
+      ? []
+      : [
+          {
+            key: 'askedCourier',
+            label: t('courierChoice.askedFor'),
+            value: {
+              DELHIVERY: 'Delhivery',
+              SHIPROCKET: 'Shiprocket',
+              OTHER: t('courierChoice.other'),
+            }[order.requestedCourier],
+          },
+        ]),
     {
       key: 'flags',
       label: t('orderDetail.flags'),

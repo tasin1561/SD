@@ -32,6 +32,7 @@ function buildSellerTemplateForTest(): string {
     UNUSED,
     UNUSED,
     UNUSED,
+    UNUSED,
   ).buildTemplate();
 }
 function buildStoreTemplateForTest(): string {

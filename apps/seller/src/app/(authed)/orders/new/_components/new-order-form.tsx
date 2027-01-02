@@ -60,6 +60,8 @@ import {
   toLocalDigits,
 } from '@/lib/phone';
 import { verdict } from '@/i18n/verdict';
+import { CourierChoiceField } from '@/components/courier-choice-field';
+import type { RequestedCourier } from '@/lib/courier-choice';
 import { useT } from '@/i18n/client';
 import { richMessage } from '@/i18n/rich';
 
@@ -102,6 +104,8 @@ interface FormState {
   sellerNotes: string;
   /** Which shopfront. Pre-filled with the default. */
   storeId: string;
+  /** DEFAULT unless the client may choose, and did. */
+  requestedCourier: RequestedCourier;
 }
 
 /**
@@ -131,6 +135,7 @@ const INITIAL: FormState = {
   sellerOrderRef: '',
   sellerNotes: '',
   storeId: '',
+  requestedCourier: 'DEFAULT',
 };
 
 export function NewOrderForm(): ReactElement {
@@ -490,6 +495,7 @@ export function NewOrderForm(): ReactElement {
       // server falls back to the default store, which is the same
       // answer this form would have pre-filled.
       ...(form.storeId === '' ? {} : { storeId: form.storeId }),
+      ...(form.requestedCourier === 'DEFAULT' ? {} : { requestedCourier: form.requestedCourier }),
       ...(form.sellerNotes.trim() ? { sellerNotes: form.sellerNotes.trim() } : {}),
       ...(acknowledgeDuplicate ? { acknowledgeDuplicate: true } : {}),
     };
@@ -852,6 +858,10 @@ export function NewOrderForm(): ReactElement {
                   <span className="ord-faint">{storeHint}</span>
                 </div>
               )}
+              <CourierChoiceField
+                value={form.requestedCourier}
+                onChange={(v) => set('requestedCourier', v)}
+              />
               <TextArea
                 label={t('orderNew.deliveryNotes')}
                 hint={t('orderNew.readOutOnThe')}

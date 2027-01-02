@@ -28,6 +28,7 @@ import { buildTemplateXlsx, XLSX_CONTENT_TYPE } from '../order-xlsx';
 import { xlsxReportKeyFor } from '../order-csv-key';
 import { presignContentType } from './order-csv-import.service';
 import { CSV_TEMPLATE_PREFIX } from '../../../common/text/csv-separator-hint';
+import { COURIER_CHOICE_OFF_REASON, withoutRequestedCourier } from '../order-csv-fields';
 
 /**
  * The store's template: the seller's columns plus the SELLING PRICE.
@@ -149,7 +150,10 @@ export class StoreOrderCsvImportService {
     const buffer = await this.loadOwnedCsv(user, input.spacesKey);
     const parsed = await this.parser.parseUpload(buffer, this.env.csvMaxRows);
     const detected = this.parser.detectMapping(parsed.headers);
-    const mapping = resolveMapping(parsed.headers, detected.mapping, input.mappingOverride);
+    // The courier is the client's choice, never their member store's.
+    const { mapping, dropped } = withoutRequestedCourier(
+      resolveMapping(parsed.headers, detected.mapping, input.mappingOverride),
+    );
     // The importer's OWN grouping, over the whole file — the only way a
     // preview can promise that a clean check means a clean import.
     const dry = this.parser.groupRows(parsed.rows, mapping);
@@ -160,8 +164,13 @@ export class StoreOrderCsvImportService {
       sampleRows: parsed.rows.slice(0, 5),
       mapping,
       missingRequired: ORDER_CSV_STORE_REQUIRED_FIELDS.filter((f) => mapping[f] === undefined),
-      unmatchedHeaders: detected.unmatchedHeaders,
-      ignoredHeaders: detected.ignoredHeaders,
+      unmatchedHeaders: detected.unmatchedHeaders.map((h) =>
+        h.suggestion === 'requestedCourier' ? { ...h, suggestion: null } : h,
+      ),
+      ignoredHeaders:
+        dropped === null
+          ? detected.ignoredHeaders
+          : [...detected.ignoredHeaders, { header: dropped, reason: COURIER_CHOICE_OFF_REASON }],
       rowsWithProblems: dry.rowErrors.length,
       problems: dry.rowErrors.slice(0, 10).map((r) => ({
         rowNumber: r.rowNumber,
@@ -201,7 +210,9 @@ export class StoreOrderCsvImportService {
     const head = await this.spaces.headObject(input.spacesKey);
     const parsed = await this.parser.parseUpload(buffer, this.env.csvMaxRows);
     const detected = this.parser.detectMapping(parsed.headers);
-    const mapping = resolveMapping(parsed.headers, detected.mapping, input.mappingOverride);
+    const { mapping } = withoutRequestedCourier(
+      resolveMapping(parsed.headers, detected.mapping, input.mappingOverride),
+    );
     const missing = ORDER_CSV_STORE_REQUIRED_FIELDS.filter((f) => mapping[f] === undefined);
     if (missing.length > 0) {
       throw new BadRequestException({

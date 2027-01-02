@@ -572,6 +572,7 @@ export function CsvImportPanel({
   const guideNotes = {
     externalRef: t('csvcols.d.externalRef'),
     paymentMode: t('csvcols.d.paymentMode'),
+    requestedCourier: t('csvcols.d.requestedCourier'),
     customerName: t('csvcols.d.customerName'),
     customerPhone: t('csvcols.d.customerPhone'),
     addressLine1: t('csvcols.d.addressLine1'),

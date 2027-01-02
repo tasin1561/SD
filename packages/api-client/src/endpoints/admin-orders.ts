@@ -203,6 +203,9 @@ export interface OrderView {
   readonly totalWeightGrams: number | null;
   readonly packageType: PackageType;
 
+  /** The courier the client asked for; null/absent = Default (Skydrop chooses). */
+  readonly requestedCourier?: 'DELHIVERY' | 'SHIPROCKET' | 'OTHER' | null;
+
   // Flags
   readonly isUrgent: boolean;
   readonly isHighRisk: boolean;

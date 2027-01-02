@@ -24,6 +24,10 @@ import {
   CUSTOMER_BRAND_ORDER_SELECT,
   customerFacingBrand,
 } from '../../../common/brand/customer-facing-brand';
+import {
+  asStoredRequestedCourier,
+  requestedCourierLabel,
+} from '../../requested-courier/requested-courier';
 
 /** Magic bytes of the two image formats a courier label may arrive as. */
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -88,7 +92,16 @@ export type AwbGenerationOutcome =
       serviceable: boolean;
       errorCode: string | null;
       errorMessage: string | null;
+      /** Every courier asked, in order, each with its OWN words — what the
+       *  manual placement desk shows. Empty when no courier was asked. */
+      tried: readonly CourierAttempt[];
     };
+
+/** One courier's answer to one booking request. */
+export interface CourierAttempt {
+  readonly courierCode: string;
+  readonly message: string | null;
+}
 
 /** Why the label-only leg declined to fetch anything. */
 export type LabelSkipReason =
@@ -212,6 +225,8 @@ export class AwbGenerationService {
                 // second barcode is captioned from (owner, 2026-11-10).
                 sellerOrderRef: true,
                 paymentMode: true,
+                // The courier the client asked for: never failed over from.
+                requestedCourier: true,
                 // RS-10 — who the customer bought from ("sold by").
                 ...CUSTOMER_BRAND_ORDER_SELECT,
               },
@@ -469,6 +484,10 @@ export class AwbGenerationService {
     // shipment was provisioned with and changes only on a successful
     // failover.
     let carriedBy = { courierCode: shipment.courierCode, courierAccountId };
+    const tried: CourierAttempt[] =
+      dispatched.ok || !this.dispatch.hasAdapter(shipment.courierCode)
+        ? []
+        : [{ courierCode: shipment.courierCode, message: dispatched.errorMessage ?? null }];
 
     // ── FAILOVER ─────────────────────────────────────────────────────
     //
@@ -535,7 +554,28 @@ export class AwbGenerationService {
     ) {
       dispatched = { ...dispatched, serviceable: false };
     }
+    // ── THE CLIENT CHOSE THIS COURIER (owner, 2027-01-02) ────────────
+    // "If the selected courier rejects then go for manual placement": no
+    // other courier is offered a parcel whose client named one. Everything
+    // that would have failed over (a refusal, or an empty wallet that has
+    // waited out its window) therefore ends here as a refusal, and the
+    // reason says whose choice it was so the placement desk knows.
+    const askedFor = asStoredRequestedCourier(
+      shipment.orderShipments[0]?.order.requestedCourier ?? null,
+    );
+    if (askedFor !== null && !dispatched.ok && (!dispatched.serviceable || walletStarved)) {
+      dispatched = {
+        ...dispatched,
+        serviceable: false,
+        errorMessage:
+          askedFor === 'OTHER'
+            ? 'The client chose "Other" for this order: book it by hand.'
+            : `The client chose ${requestedCourierLabel(askedFor)} and it did not take this parcel, ` +
+              `so no other courier was tried. ${dispatched.errorMessage ?? ''}`.trim(),
+      };
+    }
     if (
+      askedFor === null &&
       !dispatched.ok &&
       (!dispatched.serviceable || walletStarved) &&
       !noCarrierToAsk &&
@@ -649,6 +689,10 @@ export class AwbGenerationService {
           // Both refused. Keep the FIRST courier's reason — it is the
           // one that answers "why is this in manual placement", and the
           // alternate's message is about a courier nobody chose.
+          tried.push({
+            courierCode: alternate.courierCode,
+            message: second.errorMessage ?? null,
+          });
           this.logger.warn(
             { shipmentId, alternate: alternate.courierCode, reason: second.errorMessage },
             'The alternate courier refused it too; routing to manual placement',
@@ -694,6 +738,7 @@ export class AwbGenerationService {
         serviceable: awb.serviceable,
         errorCode: awb.errorCode ?? null,
         errorMessage: awb.errorMessage ?? null,
+        tried,
       };
     }
 

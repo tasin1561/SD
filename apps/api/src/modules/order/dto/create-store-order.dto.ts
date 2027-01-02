@@ -69,6 +69,8 @@ export class CreateStoreOrderDto extends OmitType(CreateOrderDto, [
   'items',
   'internalNotes',
   'sellerNotes',
+  // The courier is the client's choice, never their member store's.
+  'requestedCourier',
 ] as const) {
   @ApiProperty({
     required: false,

@@ -1,4 +1,5 @@
 import {
+  COURIER_CHOICE_OFF_REASON,
   ignoredReasonForHeader,
   lookupFieldForHeader,
   type OrderCsvField,
@@ -80,9 +81,14 @@ export function buildCsvExtras(
       const header = rawHeader.slice(0, CSV_EXTRAS_MAX_HEADER_CHARS);
       const cut = value.length > CSV_EXTRAS_MAX_VALUE_CHARS;
       const shown = cut ? value.slice(0, CSV_EXTRAS_MAX_VALUE_CHARS) : value;
+      const field = lookupFieldForHeader(rawHeader);
       const reason =
         ignoredReasonForHeader(rawHeader) ??
-        (lookupFieldForHeader(rawHeader) !== null ? DUPLICATE_REASON : null);
+        (field === 'requestedCourier' && mapping.requestedCourier === undefined
+          ? COURIER_CHOICE_OFF_REASON
+          : field !== null
+            ? DUPLICATE_REASON
+            : null);
       if (reason !== null) {
         entry.unused.push({ header, value: shown, reason, ...(cut ? { truncated: true } : {}) });
       } else {

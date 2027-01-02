@@ -294,6 +294,8 @@ export class OrderWriteService {
         recipientCountryCode: true,
         declaredValueInr: true,
         codAmountInr: true,
+        // The courier the client asked for: the provision books with it.
+        requestedCourier: true,
         items: {
           select: {
             id: true,

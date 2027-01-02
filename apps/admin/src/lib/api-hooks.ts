@@ -1041,6 +1041,10 @@ export interface ManualPlacementQueueRow {
   arrivedAt: string;
   reason: string | null;
   reasonCode: SupersedeReasonCode | null;
+  /** The courier the client asked for; null = Default. */
+  requestedCourier?: 'DELHIVERY' | 'SHIPROCKET' | 'OTHER' | null;
+  /** Every courier that was asked and said no, in order. */
+  tried?: ReadonlyArray<{ courierCode: string; message: string | null }>;
   needsPicking: boolean;
 }
 

@@ -18,7 +18,13 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { SpacesService } from '../../../infrastructure/spaces/spaces.service';
 import { AuditLogService } from '../../auth-common/services/audit-log.service';
 import { OrderCsvParserService } from './order-csv-parser.service';
-import { ORDER_CSV_REQUIRED_FIELDS, type OrderCsvField } from '../order-csv-fields';
+import {
+  COURIER_CHOICE_OFF_REASON,
+  ORDER_CSV_REQUIRED_FIELDS,
+  withoutRequestedCourier,
+  type OrderCsvField,
+} from '../order-csv-fields';
+import { RequestedCourierService } from '../../requested-courier/requested-courier.service';
 import { buildOrderCsvKey, parseOrderCsvKey, xlsxReportKeyFor } from '../order-csv-key';
 import { OrderCsvImportQueue } from '../queue/order-csv-import.queue';
 import type {
@@ -202,11 +208,38 @@ export const TEMPLATE_ROWS: ReadonlyArray<readonly string[]> = [
   ],
 ];
 
+/**
+ * The Courier column, for a client who may choose the courier. It sits
+ * right after Payment Mode. One cell per template row; the two rows of
+ * `SD-1003` agree, because they are one order.
+ */
+export const COURIER_TEMPLATE_HEADER = 'Courier(Optional)';
+const COURIER_TEMPLATE_CELLS: readonly string[] = ['Delhivery', 'Shiprocket', 'Default', 'Default'];
+const COURIER_COLUMN_AT = TEMPLATE_HEADERS.indexOf('Payment Mode') + 1;
+
+export function orderTemplate(withCourier: boolean): {
+  headers: readonly string[];
+  rows: ReadonlyArray<readonly string[]>;
+} {
+  if (!withCourier) return { headers: TEMPLATE_HEADERS, rows: TEMPLATE_ROWS };
+  const put = (cells: readonly string[], v: string): string[] => [
+    ...cells.slice(0, COURIER_COLUMN_AT),
+    v,
+    ...cells.slice(COURIER_COLUMN_AT),
+  ];
+  return {
+    headers: put(TEMPLATE_HEADERS, COURIER_TEMPLATE_HEADER),
+    rows: TEMPLATE_ROWS.map((r, i) => put(r, COURIER_TEMPLATE_CELLS[i] ?? '')),
+  };
+}
+
 /** `[header, sample row 1, sample row 2, …]` per column — derived, never restated. */
-export const TEMPLATE_COLUMNS: Array<[string, ...string[]]> = TEMPLATE_HEADERS.map((h, i) => [
-  h,
-  ...TEMPLATE_ROWS.map((r) => r[i] ?? ''),
-]);
+export function templateColumns(withCourier: boolean): Array<[string, ...string[]]> {
+  const { headers, rows } = orderTemplate(withCourier);
+  return headers.map((h, i) => [h, ...rows.map((r) => r[i] ?? '')]);
+}
+
+export const TEMPLATE_COLUMNS: Array<[string, ...string[]]> = templateColumns(false);
 
 export interface CsvPresignResult {
   spacesKey: string;
@@ -304,17 +337,25 @@ export class OrderCsvImportService {
     private readonly queue: OrderCsvImportQueue,
     private readonly stock: OrderCsvStockCheckService,
     private readonly settings: SettingsResolverService,
+    private readonly requestedCouriers: RequestedCourierService,
   ) {}
 
   /** The same sheet as the CSV, as `.xlsx`, with the phone column formatted as Text. */
-  buildTemplateXlsx(): Promise<Buffer> {
-    return buildTemplateXlsx(TEMPLATE_HEADERS, TEMPLATE_ROWS);
+  buildTemplateXlsx(withCourier = false): Promise<Buffer> {
+    const { headers, rows } = orderTemplate(withCourier);
+    return buildTemplateXlsx(headers, rows);
   }
 
-  buildTemplate(): string {
+  /** May this client choose the courier, and so see the Courier column? */
+  courierColumnFor(sellerId: string): Promise<boolean> {
+    return this.requestedCouriers.isEnabled(sellerId);
+  }
+
+  buildTemplate(withCourier = false): string {
+    const { headers, rows } = orderTemplate(withCourier);
     const cell = (v: string): string => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
     const line = (cells: readonly string[]): string => cells.map(cell).join(',');
-    return `${CSV_TEMPLATE_PREFIX}${[TEMPLATE_HEADERS, ...TEMPLATE_ROWS].map(line).join('\n')}\n`;
+    return `${CSV_TEMPLATE_PREFIX}${[headers, ...rows].map(line).join('\n')}\n`;
   }
 
   async presign(sellerId: string, input: PresignOrderCsvDto): Promise<CsvPresignResult> {
@@ -340,11 +381,22 @@ export class OrderCsvImportService {
     return mapping;
   }
 
+  private forClient(
+    mapping: Partial<Record<OrderCsvField, string>>,
+    courierOn: boolean,
+  ): { mapping: Partial<Record<OrderCsvField, string>>; dropped: string | null } {
+    return courierOn ? { mapping, dropped: null } : withoutRequestedCourier(mapping);
+  }
+
   async preview(sellerId: string, input: PreviewOrderCsvDto): Promise<OrderCsvPreviewResult> {
     const buffer = await this.loadOwnedCsv(sellerId, input.spacesKey);
     const parsed = await this.parser.parseUpload(buffer, this.env.csvMaxRows);
     const detected = this.parser.detectMapping(parsed.headers);
-    const mapping = this.resolveMapping(parsed.headers, detected.mapping, input.mappingOverride);
+    const courierOn = await this.requestedCouriers.isEnabled(sellerId);
+    const { mapping, dropped } = this.forClient(
+      this.resolveMapping(parsed.headers, detected.mapping, input.mappingOverride),
+      courierOn,
+    );
     const missingRequired = ORDER_CSV_REQUIRED_FIELDS.filter((f) => mapping[f] === undefined);
     const dry = this.parser.groupRows(parsed.rows, mapping);
     const stockCheck = await this.stock.check(sellerId, dry.groups);
@@ -355,8 +407,16 @@ export class OrderCsvImportService {
       sampleRows: parsed.rows.slice(0, 5),
       mapping,
       missingRequired,
-      unmatchedHeaders: detected.unmatchedHeaders,
-      ignoredHeaders: detected.ignoredHeaders,
+      // A client who cannot choose the courier is never offered the field.
+      unmatchedHeaders: courierOn
+        ? detected.unmatchedHeaders
+        : detected.unmatchedHeaders.map((h) =>
+            h.suggestion === 'requestedCourier' ? { ...h, suggestion: null } : h,
+          ),
+      ignoredHeaders:
+        dropped === null
+          ? detected.ignoredHeaders
+          : [...detected.ignoredHeaders, { header: dropped, reason: COURIER_CHOICE_OFF_REASON }],
       rowsWithProblems: dry.rowErrors.length,
       problems: dry.rowErrors.slice(0, PREVIEW_PROBLEM_LIMIT).map((r) => ({
         rowNumber: r.rowNumber,
@@ -383,7 +443,10 @@ export class OrderCsvImportService {
     const head = await this.spaces.headObject(input.spacesKey);
     const parsed = await this.parser.parseUpload(buffer, this.env.csvMaxRows);
     const detected = this.parser.detectMapping(parsed.headers);
-    const mapping = this.resolveMapping(parsed.headers, detected.mapping, input.mappingOverride);
+    const { mapping } = this.forClient(
+      this.resolveMapping(parsed.headers, detected.mapping, input.mappingOverride),
+      await this.requestedCouriers.isEnabled(sellerId),
+    );
 
     const missingRequired = ORDER_CSV_REQUIRED_FIELDS.filter((f) => mapping[f] === undefined);
     if (missingRequired.length > 0) {

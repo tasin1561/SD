@@ -11,6 +11,7 @@ import { SellerRecipientAddressController } from './controllers/seller-recipient
 import { AdminOrderController } from './controllers/admin-order.controller';
 import { UatSettingsModule } from '../uat-settings/uat-settings.module';
 import { SettingsModule } from '../settings/settings.module';
+import { RequestedCourierModule } from '../requested-courier/requested-courier.module';
 import { ResellerOrderGateModule } from '../reseller-order-gate/reseller-order-gate.module';
 import { SellerOrderDefaultsController } from './controllers/seller-order-defaults.controller';
 import { OrderReadService } from './services/order-read.service';
@@ -75,6 +76,8 @@ import { BulkModule } from '../../common/bulk/bulk.module';
     InventorySharedModule,
     // The seller's own default for the delivery-fee field (SET-1).
     SettingsModule,
+    // May this client choose the courier? (GET seller/order-defaults/courier-choice)
+    RequestedCourierModule,
     // uat.recipient_name_prefix (cached reader, global in the app).
     UatSettingsModule,
     // RS-5: the reseller set-aside guard every confirmation reserves

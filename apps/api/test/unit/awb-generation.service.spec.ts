@@ -616,6 +616,47 @@ describe('AwbGenerationService — courier failover (symmetric)', () => {
     expect(txShipmentUpdate).not.toHaveBeenCalled();
   });
 
+  // Owner, 2027-01-02: "if the selected courier rejects then go for manual placement".
+  it.each([
+    ['DELHIVERY', 'delhivery', 'shiprocket'],
+    ['SHIPROCKET', 'shiprocket', 'delhivery'],
+  ])('the client chose %s and it refuses → manual placement, %s only', async (asked, code, alt) => {
+    const { svc, generate } = makeService({
+      shipment: shipmentRow({
+        courierCode: code,
+        orderShipments: [{ order: { sellerId: 'seller-1', requestedCourier: asked } }],
+      }),
+      dispatchByCourier: { [code]: REFUSED },
+      alternate: { courierCode: alt, courierAccountId: 'alt-acc-1' },
+    });
+
+    const res = await svc.generateForShipment(SHIP);
+
+    expect(res).toMatchObject({ status: 'FAILED', serviceable: false });
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate.mock.calls[0]?.[0].courierCode).toBe(code);
+    if (res.status !== 'FAILED') throw new Error('unreachable');
+    expect(res.errorMessage).toContain('no other courier was tried');
+    // The courier's own words are kept apart from ours.
+    expect(res.tried).toEqual([{ courierCode: code, message: REFUSED.errorMessage }]);
+  });
+
+  it('a refusal by both couriers records what EACH of them said', async () => {
+    const { svc } = makeService({
+      dispatchByCourier: {
+        delhivery: REFUSED,
+        shiprocket: { ...REFUSED, errorMessage: 'No courier serves this PIN' },
+      },
+      alternate: { courierCode: 'shiprocket', courierAccountId: 'sr-acc-1' },
+    });
+    const res = await svc.generateForShipment(SHIP);
+    if (res.status !== 'FAILED') throw new Error('expected FAILED');
+    expect(res.tried).toEqual([
+      { courierCode: 'delhivery', message: REFUSED.errorMessage },
+      { courierCode: 'shiprocket', message: 'No courier serves this PIN' },
+    ]);
+  });
+
   it('Delhivery refuses → Shiprocket under CHEAPEST books the chosen carrier id', async () => {
     const { svc, generate } = makeService({
       dispatchByCourier: {
