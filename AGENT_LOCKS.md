@@ -11,7 +11,8 @@ One line per claim: `path or glob — date — what for`.
 
 ## Claimed by cloud Claude
 
-_None. Order uploads page merged (22fb67cc, 873bae92); claim released 2026-12-23._
+- `apps/api/src/modules/{order,order-csv-import,courier-awb,requested-courier}/**` — 2027-01-02 — clients choose the courier per order
+- `apps/seller/src/app/(authed)/orders/**`, `apps/admin/src/app/(authed)/{sellers,orders}/**` — 2027-01-02 — same work
 
 ## Claimed by Claude Code
 
